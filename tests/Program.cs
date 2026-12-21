@@ -61,7 +61,7 @@ LocalizationApi.Publish("chinese");
 Check(config.Saves == 2 && mod.Title.Value == "辅助功能" && settings[Key.Sprint] == 2.5f &&
     sprint.Description.Description.Contains("奔跑速度") && sprint.Description.AcceptableValues == rangeBefore,
     "change language without touching settings or limits");
-Check(config.Entries.Count == 137 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
+Check(config.Entries.Count == 181 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
     "all configurations described");
 Check(config.Entries[("Highlights", "HighlightDistance")].Description.Description == "高亮显示的最大距离，单位为米。",
     "distance description applies to both highlight modes");
@@ -71,8 +71,16 @@ config.SaveOnConfigSet = false;
 LocalizationApi.Publish("english");
 Check(config.Saves == 2 && sprint.Description.Description.Contains("Sprint speed"), "manual save honored");
 mod.Reset();
-Check(mod.Pages.Select(p => p.Items.Count).SequenceEqual(new[] { 8, 5, 10, 2, 6, 3, 7 }), "menu sections");
+Check(mod.Pages.Select(p => p.Items.Count).SequenceEqual(new[] { 8, 5, 10, 3, 6, 3, 8 }), "menu sections");
 var outlines = ((SubpageSetting)mod.Pages[3].Items[0]).Child;
+var compassPage = ((SubpageSetting)mod.Pages[3].Items[1]).Child;
+Page IndicatorPage(Option option)
+{
+    var page = compassPage;
+    if (option.HudMode) return page.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.entities").Child;
+    if (option.Key == Key.CompassWarnings) return page.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.danger").Child;
+    return page;
+}
 var colors = ((SubpageSetting)mod.Pages[3].Items.Last()).Child;
 Check(outlines.Items.Count(it => it.Visible) == 11 && colors.Items.Count == 7, "independent outline and color pages");
 void Set(Key key, float value) => settings.Set(Option.All[(int)key], value);
@@ -91,12 +99,30 @@ Check(settings.AnyLight && !settings.AnyEffects, "UV alone activates light contr
 mod.Reset();
 foreach (var option in Option.All)
 {
-    var item = (option.Page == 3 ? outlines : mod.Pages[option.Page]).Items.Single(it => it.Label.Key == "option." + option.Key);
+    var item = (option.Indicator ? IndicatorPage(option) : option.Page == 3 ? outlines : mod.Pages[option.Page]).Items.Single(it => it.Label.Key == option.Label);
     LocalizationApi.Publish("english");
     var english = item.Label.Value;
     LocalizationApi.Publish("chinese");
     Check(item.Label.Value != english && item.Label.Value.Length > 0, "translated label " + option.Key);
-    if (option.Highlight)
+    if (option.HudMode)
+    {
+        var choice = (ChoiceSetting)item;
+        string[] captions = ["关闭", "视野内可见", "全向无遮挡", "穿墙显示"];
+        for (int i = 0; i < captions.Length; i++)
+        {
+            int expected = ((int)option.Default + i) % 4;
+            Check(choice.Display() == captions[expected] && settings[option.Key] == expected, "indicator mode " + option.Key);
+            choice.Advance();
+        }
+    }
+    else if (option.Indicator && option.Toggle)
+    {
+        var toggle = (ToggleSetting)item;
+        Check(toggle.Display() == (option.Default == 1 ? "开" : "关"), "indicator toggle " + option.Key);
+        toggle.Advance();
+        Check(settings[option.Key] != option.Default, "indicator switch " + option.Key);
+    }
+    else if (option.Highlight)
     {
         var choice = (ChoiceSetting)item;
         var entry = (ConfigEntry<HighlightMode>)config.Entries[("Highlights", option.Key + "Mode")];
@@ -162,7 +188,7 @@ foreach (var option in Option.All)
         string initial = option.Key switch
         {
             Key.ShadowLift or Key.HighlightCompression => "0%",
-            Key.HighlightDistance => "20 米",
+            Key.HighlightDistance or Key.CompassDistance => "20 米",
             Key.Stack => "1", Key.Drain => "1×",
             Key.BossOutlineWidth => "6",
             Key.MinionOutlineWidth => "5",
@@ -253,7 +279,6 @@ Check(categories.All(o => settings.Mode(o.Key) == (o.Key == Key.Collectables ? H
 
 EntityTests.Run(settings, colors, Check);
 NavigationTests.Run(Check);
-NavigationHudTests.Run(Check);
 var owner = new NolanBehaviour();
 var entity = new Photon.Bolt.BoltEntity();
 var loader = new CharacterLoader { entity = entity, behaviour = owner };
@@ -366,6 +391,7 @@ foreach (var category in categories) settings.Set(category, (int)HighlightMode.G
 Set(Key.HighlightDistance, 10);
 HighlightTests.Run(player, settings, Check);
 ActorTests.Run(player, settings, Check);
+NavigationHudTests.Run(player, settings, mod, Check);
 RuleTests.Run(settings, mod, Check);
 ProgressTests.Run(player, settings, entity, Check);
 Check(Camera.onPreCull == null && Camera.onPostRender == null && Camera.onPreRender == null, "all render callbacks detached");
@@ -457,6 +483,8 @@ Check(catalog.Languages.Count == 24 && catalog.Languages.ToHashSet().SetEquals(S
 foreach (string language in catalog.Languages)
 {
     LocalizationApi.Publish(language);
+    Check(Enumerable.Range(0, 8).Select(Settings.Direction).Distinct().Count() == 8 &&
+        !string.IsNullOrWhiteSpace(Settings.Metres), "direction labels and units " + language);
     Check(config.Entries.Values.All(entry => !string.IsNullOrWhiteSpace(entry.Description.Description)),
         "translated settings " + language);
     foreach (var page in mod.Pages) CheckPage(page);

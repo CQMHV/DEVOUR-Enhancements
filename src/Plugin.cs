@@ -106,6 +106,8 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
     private TonePass tone;
     private bool toneFailed;
     private ProgressHud progress;
+    private NavigationHud navigation;
+    private bool navigationFailed;
     private bool stopped, effectsFailed, beamFailed, playerFailed, itemsFailed, actorsFailed, progressFailed;
 
     private void Update()
@@ -195,6 +197,29 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
                 actors = null;
             }
         }
+        if (!navigationFailed)
+        {
+            try
+            {
+                if (!playerFailed && player.Owner && Plugin.Options.Flag(Key.Compass))
+                {
+                    navigation ??= new NavigationHud(player, Plugin.Options);
+                    navigation.Tick();
+                }
+                else if (navigation != null)
+                {
+                    navigation.Dispose();
+                    navigation = null;
+                }
+            }
+            catch (Exception e)
+            {
+                navigationFailed = true;
+                Plugin.LogError(e);
+                navigation?.Dispose();
+                navigation = null;
+            }
+        }
         if (!progressFailed)
         {
             try
@@ -279,6 +304,7 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
         tone?.Dispose();
         SurvivalTools.Reset();
         progress?.Dispose();
+        navigation?.Dispose();
         actors?.Dispose();
         items?.Dispose();
         beam?.Dispose();

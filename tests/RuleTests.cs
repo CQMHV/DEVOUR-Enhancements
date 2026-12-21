@@ -12,7 +12,8 @@ internal static class RuleTests
     internal static void Run(Settings host, Mod mod, Action<bool, string> check)
     {
         mod.Reset();
-        using var guest = new Settings(new ConfigFile());
+        var personal = new ConfigFile();
+        using var guest = new Settings(personal);
         var room = new Room(15) { Players = { [1] = new(1), [2] = new(2) } };
         var client = new LoadBalancingClient { CurrentRoom = room };
         PhotonPoller._instance = new PhotonPoller { LoadBalancerClient = client };
@@ -38,12 +39,12 @@ internal static class RuleTests
         LocalizationApi.Publish("chinese");
         check(mod.Pages[6].Title.Value == "联机规则" && all.Display() == "逐项设置", "rules page default");
         var groups = rows.Skip(1).Cast<SubpageSetting>().ToArray();
-        check(groups.Length == 6 && groups.All(g => g.Visible), "six rule links");
+        check(groups.Length == 7 && groups.All(g => g.Visible), "seven rule links");
         foreach (var o in Option.All)
         {
             var child = groups[o.Page].Child;
-            check(child.Title.Key == (o.Page == 3 ? "page.highlights" : mod.Pages[o.Page].Title.Key), "category title " + o.Key);
-            var mode = child.Items.OfType<ChoiceSetting>().Single(it => it.Label.Key == "option." + o.Key);
+            check(child.Title.Key == (o.Indicator ? o.ViewPage : o.Page == 3 ? "page.highlights" : mod.Pages[o.Page].Title.Key), "category title " + o.Key);
+            var mode = child.Items.OfType<ChoiceSetting>().Single(it => it.Label.Key == o.Label);
             var fixedRow = child.Items.SkipWhile(it => it != mode).Skip(1).First();
             if (o.Key is Key.Immunity or Key.Rescue)
             {
@@ -62,7 +63,7 @@ internal static class RuleTests
             mode.Advance();
             Sync();
             guest.Set(o, o.Min);
-            check(guest[o.Key] == (o.Highlight || o.Progress || o.Key == Key.CalmHint ? 0 : o.Default), "disable " + o.Key);
+            check(guest[o.Key] == (o.Highlight || o.Progress || o.Key == Key.CalmHint || o.Indicator && !o.Distance ? 0 : o.Default), "disable " + o.Key);
             mode.Advance();
             host.Set(o, o.Min);
             Sync();
@@ -92,6 +93,7 @@ internal static class RuleTests
         Sync();
         check(host.Allowed(Key.Stack, 21) == 1 && host.Allowed(Key.Rescue, 1) == 0, "server enforces disabled");
         check(rows.Count(r => r.Visible) == 1 && !guest.AnyProgress && !guest.AnyItems && !guest.AnyActors &&
+            !guest.CompassView.Enabled &&
             !guest.AnyEffects && !guest.AnyLight && guest[Key.Sprint] == 1, "all disabled");
         var props = room.Players[1].CustomProperties;
         string key = props.Keys.Single();
@@ -113,7 +115,7 @@ internal static class RuleTests
         mod.Reset();
         foreach (var o in Option.All)
         {
-            var row = groups[o.Page].Child.Items.OfType<ChoiceSetting>().Single(it => it.Label.Key == "option." + o.Key);
+            var row = groups[o.Page].Child.Items.OfType<ChoiceSetting>().Single(it => it.Label.Key == o.Label);
             check(row.Display() == (o.Key is Key.Immunity or Key.Rescue ? "跟随房主" : "房客自定"), "reset policy " + o.Key);
         }
     }

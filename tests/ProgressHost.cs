@@ -76,6 +76,7 @@ namespace UnityEngine
         }
     }
     internal class Font : Object { }
+    internal enum FontStyle { Normal, Bold, Italic, BoldAndItalic }
     internal enum TextureFormat { RGBA32 }
     internal enum SpriteMeshType { FullRect }
     internal record struct Rect(float x, float y, float width, float height);
@@ -102,10 +103,11 @@ namespace UnityEngine
         internal static Sprite Create(Texture2D texture, Rect rect, Vector2 pivot, float units,
             uint extrude, SpriteMeshType type) => new() { texture = texture };
     }
-    internal class CanvasGroup : MonoBehaviour { }
+    internal class CanvasGroup : MonoBehaviour { public float alpha { get; set; } }
     internal enum TextAnchor { MiddleCenter }
     internal class RectTransform : Transform
     {
+        public Vector3 localEulerAngles;
         public Vector2 anchorMin, anchorMax, sizeDelta, anchoredPosition;
         public Vector3 localScale;
         public (float width, float height) rect => parent is RectTransform r && anchorMax == Vector2.one
@@ -142,6 +144,7 @@ namespace UnityEngine.UI
 {
     internal class Image : MonoBehaviour
     {
+        public Sprite sprite;
         public bool raycastTarget = true, enabled;
         public Color color;
         public float fillAmount;
@@ -150,6 +153,7 @@ namespace UnityEngine.UI
     internal class Text : MonoBehaviour
     {
         public Font font;
+        public FontStyle fontStyle;
         public Color color;
         public string text;
         public bool raycastTarget = true, supportRichText, resizeTextForBestFit;
@@ -173,6 +177,9 @@ namespace Opsive.UltimateCharacterController.UI
 internal class GameUI : MonoBehaviour
 {
     public CanvasGroup messageMonitorCanvasGroup;
+    public CanvasGroup introModalCanvasGroup { get; set; }
+    public CanvasGroup introTextModalCanvasGroup { get; set; }
+    public CanvasGroup loadingMenuCanvasGroup { get; set; }
     public UnityEngine.UI.Image m_beingRevivedIcon { get; set; }
     public bool Open;
     public bool UIOpen() => Open;
@@ -190,8 +197,14 @@ namespace Photon.Bolt
     internal class ObjectState { public bool On = true; public BoltEntity HoldingPlayer; }
 }
 internal partial class CharacterLoader { public PlayerState state = new(); }
+internal class Survival : MonoBehaviour
+{
+    public bool m_endingPlaying { get; set; }
+    public bool m_startingToPlayFailEnding { get; set; }
+}
 internal partial class NolanBehaviour
 {
+    public Survival m_Survival { get; set; }
     public BoltEntity entity;
     public GameUI gameUI;
     public AttributeValue<float> poisonAttribute = new();

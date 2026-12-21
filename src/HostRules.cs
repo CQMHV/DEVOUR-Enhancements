@@ -55,7 +55,7 @@ internal sealed partial class Settings
         {
             int i = (int)o.Key;
             var name = o.Key.ToString();
-            var label = Text["option." + name];
+            var label = o.HudMode ? Text.Bind("config.indicator", Text[o.ViewPage], Text[o.Label]) : Text[o.Label];
             policies[i] = config.Bind("HostRules", name, DefaultPolicy(o.Key), string.Empty);
             fixedValues[i] = config.Bind("HostValues", name, o.Default,
                 new ConfigDescription(string.Empty, new AcceptableValueRange<float>(o.Min, o.Max)));
@@ -77,7 +77,8 @@ internal sealed partial class Settings
         page.AddChoice(Text["rule.all"], new[] { Text["rule.individual"], free, follow, Text["rule.offAll"] }, 0,
             () => Array.IndexOf(order, All()), i => { if (Editable()) overall.Value = order[i]; });
         page.ConfigureLast(null, Editable, locked);
-        string[] categories = ["page.flashlight", "page.movement", "page.effects", "page.highlights", "page.progress", "page.survival"];
+        string[] categories = ["page.flashlight", "page.movement", "page.effects", "page.highlights",
+            "page.progress", "page.survival", "page.compass"];
         for (int index = 0; index < categories.Length; index++)
         {
             int category = index;
@@ -91,7 +92,7 @@ internal sealed partial class Settings
         void AddRule(PageBuilder child, Option o)
         {
             int i = (int)o.Key;
-            var label = Text["option." + o.Key];
+            var label = Text[o.Label];
             Policy ModeForRow() => remote?[i].Mode ?? policies[i].Value;
             child.AddChoice(label, new[] { free, off, follow, Text["rule.fixed"] },
                 (int)DefaultPolicy(o.Key), () => (int)ModeForRow(),

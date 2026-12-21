@@ -12,31 +12,44 @@ internal enum Key
     Grain, Aberration, Depth, Distortion, Vignette, Bloom, MotionBlur, RadialBlur, ShadowLift, HighlightCompression,
     Items, Keys, Collectables, Offerings, Teammates, Bosses, Minions, HighlightDistance,
     BossOutlineWidth, MinionOutlineWidth, TeammateOutlineWidth,
-    SelfProgress, TeammateProgress, BossProgress, MinionProgress, ObstacleProgress, CalmHint, Drain, Immunity, Stack, Rescue
+    SelfProgress, TeammateProgress, BossProgress, MinionProgress, ObstacleProgress, CalmHint, Drain, Immunity, Stack, Rescue,
+    Compass, CompassDistance, CompassWarnings, CompassBosses, CompassMinions, CompassTeammates,
+    CompassOfferings, CompassKeys, CompassItems, CompassCollectables
 }
 
 internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
 {
     private const int LastMode = (int)HighlightMode.ThroughWalls;
     public bool Progress => Key is >= Key.SelfProgress and <= Key.ObstacleProgress;
-    public bool Toggle => Key is Key.Immunity or Key.Rescue || Progress || Key is >= Key.Grain and <= Key.RadialBlur;
+    public bool Toggle => Key is Key.Immunity or Key.Rescue or Key.Compass or Key.CompassWarnings ||
+        Progress || Key is >= Key.Grain and <= Key.RadialBlur;
+    public bool Indicator => Key >= Key.Compass;
+    public bool CompassMode => Key is >= Key.CompassBosses and <= Key.CompassCollectables;
+    public bool HudMode => CompassMode;
+    public bool Distance => Key is Key.HighlightDistance or Key.CompassDistance;
+    public string Label => "option." + (HudMode ? Settings.Categories[Key - Key.CompassBosses] : Key);
+    public string ViewPage => "page.compass";
     public bool Highlight => Key is >= Key.Items and <= Key.Minions;
     public bool OutlineWidth => Key is Key.BossOutlineWidth or Key.MinionOutlineWidth or Key.TeammateOutlineWidth;
-    public int Page => Key == Key.Drain ? 0 : Key >= Key.Immunity ? 5 : Progress || Key == Key.CalmHint ? 4 : Key >= Key.Items ? 3 : Key >= Key.Grain ? 2 : Key >= Key.Walk ? 1 : 0;
+    public int Page => Indicator ? 6 : Key == Key.Drain ? 0 : Key >= Key.Immunity ? 5 :
+        Progress || Key == Key.CalmHint ? 4 : Key >= Key.Items ? 3 : Key >= Key.Grain ? 2 : Key >= Key.Walk ? 1 : 0;
     public float Default => Key switch
     {
         Key.ShadowLift or Key.HighlightCompression => 0,
         Key.CalmHint => (int)CalmHintMode.Aim,
-        Key.HighlightDistance => 20,
+        _ when Distance => 20,
+        Key.Compass or Key.CompassWarnings => 1,
+        >= Key.CompassBosses and <= Key.CompassTeammates => (int)IndicatorMode.Unobstructed,
+        _ when HudMode => (int)IndicatorMode.Off,
+        Key.Collectables => (int)HighlightMode.GameDefault,
         Key.BossOutlineWidth => 6,
         Key.MinionOutlineWidth => 5,
         Key.TeammateOutlineWidth => 3,
-        Key.Collectables => (int)HighlightMode.GameDefault,
         _ when Highlight => (int)HighlightMode.VisibleOnly,
         _ when Progress => 1,
         _ => Toggle ? 0 : 1
     };
-    public float DisabledValue => Highlight || Progress || Key == Key.CalmHint ? 0 : Default;
+    public float DisabledValue => Highlight || Progress || Key == Key.CalmHint || Indicator && !Distance ? 0 : Default;
     public float Normalize(float value) => !float.IsFinite(value) ? Default :
         Math.Clamp(MathF.Round(Math.Clamp(value, Min, Max) / Step) * Step, Min, Max);
 
@@ -84,7 +97,17 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
         new(Key.Drain, 0, 2, .05f),
         new(Key.Immunity),
         new(Key.Stack, 1, Supplies.Unlimited),
-        new(Key.Rescue)
+        new(Key.Rescue),
+        new(Key.Compass),
+        new(Key.CompassDistance, 5, 100, 5),
+        new(Key.CompassWarnings),
+        new(Key.CompassBosses, Max: 3),
+        new(Key.CompassMinions, Max: 3),
+        new(Key.CompassTeammates, Max: 3),
+        new(Key.CompassOfferings, Max: 3),
+        new(Key.CompassKeys, Max: 3),
+        new(Key.CompassItems, Max: 3),
+        new(Key.CompassCollectables, Max: 3)
     ];
 }
 

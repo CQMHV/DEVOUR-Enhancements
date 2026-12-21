@@ -13,6 +13,7 @@ internal sealed partial class Settings : IDisposable
     private readonly ConfigEntry<float>[] values = new ConfigEntry<float>[Option.All.Length];
     private readonly ConfigEntry<bool>[] flags = new ConfigEntry<bool>[Option.All.Length];
     private readonly ConfigEntry<HighlightMode>[] modes = new ConfigEntry<HighlightMode>[Option.All.Length];
+    private readonly ConfigEntry<IndicatorMode>[] indicators = new ConfigEntry<IndicatorMode>[Option.All.Length];
     private readonly ConfigEntry<CalmHintMode> hint;
     public Settings(ConfigFile config)
     {
@@ -20,8 +21,29 @@ internal sealed partial class Settings : IDisposable
         foreach (var option in Option.All)
         {
             int i = (int)option.Key;
-            var label = Text["option." + option.Key];
-            if (option.Key == Key.CalmHint)
+            var label = Text[option.Label];
+            if (option.Indicator)
+            {
+                string section = "Compass";
+                var name = option.Key.ToString();
+                if (option.HudMode)
+                {
+                    indicators[i] = config.Bind(section, name, (IndicatorMode)option.Default, string.Empty);
+                    entries.Add((indicators[i], Text.Bind("config.indicator", Text[option.ViewPage], label)));
+                }
+                else if (option.Toggle)
+                {
+                    flags[i] = config.Bind(section, name, option.Default != 0, string.Empty);
+                    entries.Add((flags[i], label));
+                }
+                else
+                {
+                    values[i] = config.Bind(section, name, option.Default, new ConfigDescription(string.Empty,
+                        new AcceptableValueRange<float>(option.Min, option.Max)));
+                    entries.Add((values[i], label));
+                }
+            }
+            else if (option.Key == Key.CalmHint)
             {
                 hint = config.Bind("Progress", option.Key.ToString(), CalmHintMode.Aim, string.Empty);
                 entries.Add((hint, label));
@@ -56,6 +78,7 @@ internal sealed partial class Settings : IDisposable
             }
         }
         BindColors(config, entries);
+        CompassStyle = new ViewStyle(config, entries, "Compass");
         BindRules(config, entries);
         descriptions = ConfigDescriptions.Bind(entries.ToArray());
     }
@@ -67,6 +90,7 @@ internal sealed partial class Settings : IDisposable
     {
         { Key: Key.CalmHint } => (int)hint.Value,
         { Highlight: true } => (int)modes[(int)key].Value,
+        { HudMode: true } => (int)indicators[(int)key].Value,
         { Toggle: true } => flags[(int)key].Value ? 1 : 0,
         var option => option.Normalize(values[(int)key].Value)
     };
@@ -103,6 +127,7 @@ internal sealed partial class Settings : IDisposable
         if (Locked(o.Key)) return;
         if (o.Key == Key.CalmHint) hint.Value = (CalmHintMode)(int)o.Normalize(value);
         else if (o.Highlight) modes[(int)o.Key].Value = (HighlightMode)(int)o.Normalize(value);
+        else if (o.HudMode) indicators[(int)o.Key].Value = (IndicatorMode)(int)o.Normalize(value);
         else if (o.Toggle) flags[(int)o.Key].Value = value >= .5f;
         else values[(int)o.Key].Value = o.Normalize(value);
     }
@@ -123,15 +148,16 @@ internal sealed partial class Settings : IDisposable
             {
                 foreach (var option in Option.All.Where(o => o.Page == 3)) PersonalRow(page, option);
             });
+            pages[3].AddSubpage(Text["page.compass"], AddCompass);
             pages[3].AddSubpage(Text["page.colors"], AddColors);
-            foreach (var o in Option.All.Where(o => o.Page != 3))
+            foreach (var o in Option.All.Where(o => o.Page != 3 && !o.Indicator))
                 PersonalRow(pages[o.Page], o);
             AddRules(mod.AddPage(Text["rule.title"]));
         });
 
     private void PersonalRow(PageBuilder page, Option o)
     {
-        AddValue(page, o, Text["option." + o.Key], () => this[o.Key], v => Set(o, v));
+        AddValue(page, o, Text[o.Label], () => this[o.Key], v => Set(o, v));
         page.ConfigureLast(null, () => !Locked(o.Key), Text["rule.locked"]);
     }
 
@@ -143,6 +169,11 @@ internal sealed partial class Settings : IDisposable
         else if (o.Highlight)
             page.AddChoice(label, new[] { Text["state.default"], Text["state.visibleOnly"], Text["state.throughWalls"] },
                 (int)o.Default, () => (int)read(), i => write(i));
+        else if (o.HudMode)
+            page.AddChoice(label, new[] { Text["hint.off"], Text["view.screen"], Text["view.clear"], Text["view.walls"] },
+                (int)o.Default, () => (int)read(), i => write(i));
+        else if (o.Toggle && o.Indicator)
+            page.AddToggle(label, o.Default != 0, () => read() != 0, value => write(value ? 1 : 0));
         else if (o.Toggle)
             page.AddToggle(label, o.Default != 0, () => read() != 0, value => write(value ? 1 : 0),
                 o.Progress || o.Page == 5 ? null : Text["state.disabled"], o.Progress || o.Page == 5 ? null : Text["state.default"]);
@@ -155,7 +186,7 @@ internal sealed partial class Settings : IDisposable
         else
             page.AddSlider(label, o.Min, o.Max, o.Step, o.Default, read, write, o switch
             {
-                { Key: Key.HighlightDistance } => Text["unit.metres"],
+                { Distance: true } => Text["unit.metres"],
                 { OutlineWidth: true } => null,
                 _ => Text["unit.multiplier"]
             });

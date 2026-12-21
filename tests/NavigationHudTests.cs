@@ -9,7 +9,7 @@ using Object = UnityEngine.Object;
 
 internal static class NavigationHudTests
 {
-    internal static void Run(Action<bool, string> check)
+    internal static void Run(Player player, Settings settings, Mod mod, Action<bool, string> check)
     {
         var layout = new NavigationLayout();
         var east = Bearing.From(default, new(5, 0, 0), 90);
@@ -73,6 +73,7 @@ internal static class NavigationHudTests
                 NavigationArt.MarkerSize(far with { Kind = Key.Items }, size, unit, true) == size * .65f,
                 "keep the ritual circle legible without changing regular items");
         }
+        var owner = player.Owner;
         using (var art = new NavigationArt())
         {
             foreach (var glyph in Enum.GetValues<Glyph>())
@@ -84,5 +85,217 @@ internal static class NavigationHudTests
                     "bounded, non-rectangular cached mask " + glyph);
             }
         }
+        var before = Time.unscaledTime;
+        mod.Reset();
+        void Set(Key k, float v) => settings.Set(Option.All[(int)k], v);
+        foreach (var key in Settings.Categories)
+        {
+            Set(key, 0);
+            var mode = key is Key.Teammates or Key.Bosses or Key.Minions ? IndicatorMode.Unobstructed : IndicatorMode.Off;
+            check(settings.CompassView.Mode(key) == mode, "compass default " + key);
+        }
+        check(!settings.AnyItems && !settings.AnyActors && settings.CompassView.Enabled &&
+            settings.CompassView.Range == 20 && settings.Discovery.Has(Key.Bosses), "compass without outlines");
+        var page = mod.Pages[3].Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.compass").Child;
+        var basic = page.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.basic").Child;
+        var threshold = basic.Items.OfType<SliderSetting>().Single();
+        check(threshold.Count == 45 && threshold.Tick == 19 && settings.CompassStyle.Height == 2.4f, "height default");
+        for (int tick = 0; tick <= threshold.Count; tick++)
+        {
+            threshold.Change(tick);
+            check(Math.Abs(settings.CompassStyle.Height - (5 + tick) / 10f) < .0001f, "height grid");
+        }
+        threshold.Reset();
+        var danger = page.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.danger").Child;
+        var blood = (ToggleSetting)danger.Items.Single(s => s.Label.Key == "view.Blood");
+        var pulses = (ToggleSetting)danger.Items.Single(s => s.Label.Key == "view.Pulse");
+        var exclamation = (ToggleSetting)danger.Items.Single(s => s.Label.Key == "view.Exclamation");
+
+        GameObject Rect(string name) => new(name, typeof(RectTransform));
+        var canvas = Rect("test canvas");
+        ((RectTransform)canvas.transform).sizeDelta = new(1280, 720);
+        var prompt = Rect("message monitor");
+        prompt.transform.SetParent(canvas.transform, false);
+        var monitor = prompt.AddComponent<SurvivalMessageMonitor>();
+        var group = prompt.AddComponent<CanvasGroup>();
+        group.Component = monitor;
+        var ui = owner.gameUI = new GameUI { messageMonitorCanvasGroup = group };
+        monitor.m_Text = Rect("caption").AddComponent<Text>();
+        monitor.m_Text.font = new Font();
+        monitor.m_Text.fontStyle = FontStyle.Bold;
+        var boss = new SurvivalAzazelBehaviour();
+        boss.transform.position = new(0, 0, 4);
+        var minion = new GhostBehaviour();
+        minion.transform.position = new(-3, 0, -4);
+        Object.Scene = [boss, minion];
+        UnityEngine.SceneManagement.SceneManager.Current++;
+        LocalizationApi.Publish("chinese");
+        using var hud = new NavigationHud(player, settings);
+        GameObject Root() => GameObject.Widgets.Single(g => g.Name == "Tactical compass" && g);
+        IEnumerable<GameObject> Active(string name) => GameObject.Widgets.Where(o =>
+            o.Name == name && o.activeInHierarchy && o.transform.IsChildOf(Root().transform));
+        IEnumerable<Image> Icons() => Active("Symbol").Where(o => o.transform.Parent.gameObject.Name == "Markers")
+            .Select(o => o.GetComponent<Image>());
+        IEnumerable<Image> Graduations() => Active("Symbol").Where(o => o.transform.Parent.gameObject.Name == "Background")
+            .Select(o => o.GetComponent<Image>());
+        void Tick()
+        {
+            Time.unscaledTime += .05f;
+            Time.frameCount++;
+            hud.Tick();
+            Camera.onPreRender.Invoke(player.Camera);
+        }
+        hud.Tick();
+        Camera.onPreRender.Invoke(new Camera());
+        check(!GameObject.Widgets.Any(o => o.Name == "Tactical compass" && o), "ignore other cameras");
+        Tick();
+        check(Root().activeInHierarchy && Active("Label").Any(o => o.GetComponent<Text>().text == "北") &&
+            Active("Label").Any(o => o.GetComponent<Text>().text == "4 米"), "localized direction and range");
+        check(Active("Label").All(o => o.GetComponent<Text>().fontStyle == FontStyle.Bold),
+            "direction and range labels follow native prompt styling");
+        var marks = Graduations().ToArray();
+        check(marks.Length == 39 && marks.All(i => i.sprite && !i.raycastTarget) &&
+            marks.Skip(2).Select(i => i.sprite).Distinct().Count() == 1 &&
+            marks.Skip(2).Select(i => i.rectTransform.localEulerAngles.z).Distinct().Count() > 1,
+            "two feathered strokes and 37 textured marks sharing one tally mask");
+        foreach (var brush in marks.Take(2).Select(i => i.sprite.texture))
+            check(brush.Width > brush.Height && brush.Pixels.Where((_, index) => index % brush.Width == 0 ||
+                index % brush.Width == brush.Width - 1).All(c => c.a < .01f), "no hard ends on compass strokes");
+        var icons = Icons().ToList();
+        check(icons.Count == 8 && icons.All(i => !i.raycastTarget && i.sprite.texture.Pixels.Any(c => c.a > .9f) &&
+            i.sprite.texture.Pixels.Any(c => c.a == 0)), "two icons, rear edge, center tick, stain, exclamation and two drops");
+        int widgets = GameObject.Widgets.Count;
+        var drop = icons[2].rectTransform.anchoredPosition;
+        Tick();
+        check(GameObject.Widgets.Count == widgets && icons[2].rectTransform.anchoredPosition != drop,
+            "animated blood without allocating nodes");
+        var primary = icons[2];
+        var secondary = icons[3];
+        var stain = icons[4];
+        var warning = icons[5];
+        float first = float.NegativeInfinity, last = float.PositiveInfinity, widest = 0;
+        for (int frame = 0; frame < 60; frame++)
+        {
+            Time.unscaledTime = before + frame / 60f;
+            Tick();
+            var pos = primary.rectTransform.anchoredPosition;
+            first = Math.Max(first, pos.y);
+            last = Math.Min(last, pos.y);
+            widest = Math.Max(widest, primary.rectTransform.sizeDelta.x);
+            check(stain.color.a == 1 && stain.color.r > .85f && stain.rectTransform.sizeDelta.x >= 28 &&
+                warning.color == Color.white && Math.Max(primary.color.a, secondary.color.a) == 1 &&
+                GameObject.Widgets.Count == widgets, "persistent alert across the full drip cycle " + frame);
+        }
+        check(first - last > 21 && widest >= 14 && primary.sprite == secondary.sprite,
+            "distinct, elongated drops with a shared texture and sufficient travel");
+        exclamation.Advance();
+        Tick();
+        check(Icons().Count() == 7 && Icons().Contains(stain) && stain.color.a == 1,
+            "blood remains visible without exclamation");
+        blood.Advance();
+        Tick();
+        check(Icons().Count() == 4, "no remnants when both alert components are off");
+        exclamation.Reset();
+        pulses.Advance();
+        Tick();
+        check(Icons().Count() == 5 && Icons().ElementAt(2).rectTransform.sizeDelta.y == 22 &&
+            Icons().ElementAt(2).color.g < .2f,
+            "disable blood and pulse independently of warning");
+        blood.Reset();
+        boss.transform.position = new(0, 0, 10.01f);
+        Tick();
+        check(Icons().Count() == 4 && Active("Label").Any(o => o.GetComponent<Text>().text == "11 米"),
+            "no premature ten-metre label or alert");
+        boss.transform.position = new(0, 0, 10);
+        Tick();
+        check(Icons().Count() == 5 && Icons().ElementAt(2).color.g < .2f, "red warning only at ten metres");
+        boss.transform.position = new(0, 0, 5.4f);
+        Tick();
+        check(Icons().Count() == 5 && Active("Label").Any(o => o.GetComponent<Text>().text == "6 米"),
+            "no premature five-metre label or blood");
+        boss.transform.position = new(0, 0, 5);
+        Tick();
+        check(Icons().Count() == 8 && Icons().ElementAt(5).color == Color.white &&
+            Active("Label").Count(o => o.GetComponent<Text>().text == "5 米") == 2, "blood at 5 m");
+        foreach (int direction in new[] { -1, 1 })
+        {
+            boss.transform.position = new(direction, 2.5f, -3);
+            Tick();
+            var skull = Icons().ElementAt(1).rectTransform.anchoredPosition;
+            var mark = Icons().Single(i => i.rectTransform.sizeDelta.x == 30).rectTransform.anchoredPosition;
+            check((skull.x - mark.x) * direction == 26, "rear stain faces inward " + direction);
+        }
+        boss.transform.position = new(0, 0, 5);
+        Set(Key.CompassWarnings, 0);
+        Tick();
+        check(Icons().Count() == 4, "warnings disabled but marker remains");
+        Set(Key.CompassBosses, 0);
+        Tick();
+        check(Icons().Count() == 3, "disabled category removes marker in same frame");
+        var ticks = basic.Items.OfType<ToggleSetting>().Single(s => s.Label.Key == "view.Ticks");
+        var degrees = basic.Items.OfType<ToggleSetting>().Single(s => s.Label.Key == "view.Degrees");
+        var directions = basic.Items.OfType<ToggleSetting>().Single(s => s.Label.Key == "view.Directions");
+        bool HasLabel(string caption) => Active("Label").Any(o => o.GetComponent<Text>().text == caption);
+        var bounds = (RectTransform)canvas.transform;
+        bounds.sizeDelta = new(480, 270);
+        monitor.m_Text.fontStyle = FontStyle.Normal;
+        Tick();
+        check(HasLabel("北") && HasLabel("45°") && !HasLabel("东北") &&
+            Active("Label").All(o => o.GetComponent<Text>().fontStyle == FontStyle.Normal),
+            "compact scale keeps both directions and degrees while following changes in font weight");
+        ticks.Advance();
+        degrees.Advance();
+        Tick();
+        check(!Graduations().Any() && HasLabel("东北") && !HasLabel("45°"), "directions only, no hidden backing bar");
+        directions.Advance();
+        Tick();
+        check(!HasLabel("北") && Icons().Count() == 2 && !Graduations().Any(), "markers alone, no dangling pointer");
+        degrees.Reset();
+        Tick();
+        check(!HasLabel("北") && HasLabel("0°") && HasLabel("45°"), "only numbers on a narrow compass");
+        bounds.sizeDelta = new(1280, 720);
+        ticks.Reset();
+        directions.Reset();
+        Tick();
+        check(HasLabel("东北") && HasLabel("30°") && Graduations().Select(i => i.sprite)
+            .SequenceEqual(marks.Select(i => i.sprite)), "regular scale restores the direction and degree layout");
+        ui.Open = true;
+        Tick();
+        check(!Root().activeInHierarchy, "menu hides compass");
+        ui.Open = false;
+        owner.jumpScareActive = true;
+        Tick();
+        check(!Root().activeInHierarchy, "jumpscare hides compass");
+        owner.jumpScareActive = false;
+        owner.m_Survival = new Survival { m_startingToPlayFailEnding = true };
+        Tick();
+        check(!Root().activeInHierarchy, "no markers during the transition to defeat");
+        owner.m_Survival.m_startingToPlayFailEnding = false;
+        owner.m_Survival.m_endingPlaying = true;
+        Tick();
+        check(!Root().activeInHierarchy, "no markers over endings");
+        owner.m_Survival = null;
+        ui.introModalCanvasGroup = new CanvasGroup { alpha = 1 };
+        Tick();
+        check(!Root().activeInHierarchy, "no markers over the intro");
+        ui.introModalCanvasGroup.alpha = 0;
+        ui.loadingMenuCanvasGroup = new CanvasGroup { alpha = .5f };
+        Tick();
+        check(!Root().activeInHierarchy, "no markers while loading");
+        ui.loadingMenuCanvasGroup.gameObject.SetActive(false);
+        prompt.SetActive(false);
+        Tick();
+        check(Root().activeInHierarchy, "hidden prompts do not suppress a visible HUD");
+        prompt.SetActive(true);
+        LocalizationApi.Publish("english");
+        Tick();
+        check(Active("Label").Any(o => o.GetComponent<Text>().text == "N"), "live HUD translation");
+        var top = Root();
+        hud.Dispose();
+        check(!top && icons.All(i => !i.sprite && !i.sprite.texture) && Camera.onPreRender == null, "dispose layers, art and event");
+        owner.gameUI = null;
+        Time.unscaledTime = before;
+        Object.Scene = [];
+        mod.Reset();
     }
 }
