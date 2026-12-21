@@ -21,7 +21,7 @@ foreach (var o in Option.All)
 {
     var policy = (ConfigEntry<Policy>)config.Entries[("HostRules", o.Key.ToString())];
     Check(policy.Value == (o.Key is Key.Immunity or Key.Rescue ? Policy.Follow : Policy.Free), "fresh rule " + o.Key);
-    if (o.Highlight) Check(settings.Mode(o.Key) == HighlightMode.VisibleOnly, "fresh mode " + o.Key);
+    if (o.Highlight) Check(settings.Mode(o.Key) == (o.Key == Key.Collectables ? HighlightMode.GameDefault : HighlightMode.VisibleOnly), "fresh mode " + o.Key);
 }
 Check(settings[Key.HighlightDistance] == 20, "fresh highlight range");
 Check(Supplies.Battery(40, 36, 0, true) == 40 && Supplies.Battery(40, 36, .5f, true) == 38 &&
@@ -97,6 +97,11 @@ foreach (var option in Option.All)
     {
         var choice = (ChoiceSetting)item;
         var entry = (ConfigEntry<HighlightMode>)config.Entries[("Highlights", option.Key + "Mode")];
+        if (option.Key == Key.Collectables)
+        {
+            Check(choice.Display() == "跟随游戏", "collectibles follow game on a new profile");
+            choice.Advance();
+        }
         Check(choice.Display() == "可见时高亮" && mod.Pages[3].Title.Value == "高亮显示" &&
             entry.Value == HighlightMode.VisibleOnly, "default mode " + option.Key);
         Check(choice.Display() == "可见时高亮" && entry.Value == HighlightMode.VisibleOnly &&
@@ -239,7 +244,7 @@ for (int combination = 0; combination < 729; combination++)
         "independent widths, radius and active categories " + combination);
 }
 mod.Reset();
-Check(categories.All(o => settings.Mode(o.Key) == HighlightMode.VisibleOnly) && settings[Key.HighlightDistance] == 20 &&
+Check(categories.All(o => settings.Mode(o.Key) == (o.Key == Key.Collectables ? HighlightMode.GameDefault : HighlightMode.VisibleOnly)) && settings[Key.HighlightDistance] == 20 &&
     settings[Key.BossOutlineWidth] == 6 && settings[Key.MinionOutlineWidth] == 5 &&
     settings[Key.TeammateOutlineWidth] == 3, "reset modes, widths and radius");
 

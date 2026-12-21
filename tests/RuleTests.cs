@@ -75,7 +75,7 @@ internal static class RuleTests
             if (fixedRow is SliderSetting slider) slider.Change(0);
             else ((ButtonSetting)fixedRow).Advance();
             Sync();
-            check(guest[o.Key] == (o.Highlight ? (int)HighlightMode.ThroughWalls : o.Min) || (!o.Progress && o.Toggle && guest.Flag(o.Key)),
+            check(guest[o.Key] == (fixedRow is SliderSetting ? o.Min : (o.Default + 1) % (o.Max + 1)),
                 "fixed value " + o.Key);
             mode.Advance();
             Sync();

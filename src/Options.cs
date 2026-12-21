@@ -31,6 +31,7 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
         Key.BossOutlineWidth => 6,
         Key.MinionOutlineWidth => 5,
         Key.TeammateOutlineWidth => 3,
+        Key.Collectables => (int)HighlightMode.GameDefault,
         _ when Highlight => (int)HighlightMode.VisibleOnly,
         _ when Progress => 1,
         _ => Toggle ? 0 : 1
