@@ -2,7 +2,7 @@
 
 [English](README.md) · [更新日志](CHANGELOG.md) · [许可与来源](NOTICE.md)
 
-Windows x64 桌面版 DEVOUR 的 BepInEx 6 IL2CPP 插件。1.0.0，依赖 [DEVOUR Localization API](https://github.com/CQMHV/DEVOUR-LocalizationAPI) 和 [DEVOUR Mod Settings Menu](https://github.com/CQMHV/DEVOUR-ModSettingsMenu)。默认由房客自行设置，非致死伤害免疫和自救跟随房主。联机堆叠与自救需要房主和使用者都安装新版。房主也安装时可同步怪物与受困进度。无需 VRM 模组。
+Windows x64 桌面版 DEVOUR 的 BepInEx 6 IL2CPP 插件。1.1.0，依赖 [DEVOUR Localization API](https://github.com/CQMHV/DEVOUR-LocalizationAPI) 和 [DEVOUR Mod Settings Menu](https://github.com/CQMHV/DEVOUR-ModSettingsMenu)。默认由房客自行设置，非致死伤害免疫和自救跟随房主。联机堆叠与自救需要房主和使用者都安装新版。房主也安装时可同步怪物与受困进度。无需 VRM 模组。
 
 ## 玩家安装
 
