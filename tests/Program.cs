@@ -370,6 +370,35 @@ using (var beam = new Beam(player, settings))
 }
 Check(light.intensity == 2 && Camera.onPreCull == null && Camera.onPostRender == null, "missing post and disposal");
 
+PostProcessEffectSettings[] fx = [new Grain(), new ChromaticAberration(), new DepthOfField(),
+    new LensDistortion(), new Vignette(), new Bloom(), new MotionBlur()];
+var profile = new PostProcessProfile { settings = fx };
+var blur = new RadialBlur { blurStrength = 2 };
+UnityEngine.Object.Scene = [new PostProcessVolume { profileRef = profile }, new PostProcessVolume { profileRef = profile }, blur];
+var effects = new Effects(settings);
+foreach (var o in Option.All.Where(o => o.Page == 2))
+{
+    Set(o.Key, 1);
+    effects.Apply();
+    for (int i = 0; i < fx.Length; i++) Check(fx[i].active == (o.Key != Key.Grain + i), "isolated " + o.Key);
+    Check(blur.blurStrength == (o.Key == Key.RadialBlur ? 0 : 2), "radial isolation");
+    effects.Restore();
+    Check(fx.All(f => f.active) && blur.blurStrength == 2, "shared profile restore");
+    Set(o.Key, 0);
+}
+fx[0].active = false;
+Set(Key.Grain, 1);
+effects.Apply();
+effects.Restore();
+Check(!fx[0].active, "preserve inactive effect");
+Set(Key.Bloom, 1);
+var newBloom = new Bloom();
+UnityEngine.Object.Scene = [new PostProcessVolume { profileRef = new() { settings = [newBloom] } }];
+Time.unscaledTime = 1;
+effects.Apply();
+Check(!newBloom.active && fx[5].active, "new scene replaces old volumes");
+effects.Restore();
+Check(newBloom.active, "restore new scene");
 player.Release();
 handle.Dispose();
 Check(SettingsMenu.Mods.Count == 0, "unregister on unload");

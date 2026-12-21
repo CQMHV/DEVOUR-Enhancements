@@ -61,7 +61,8 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
 {
     private Player player;
     private Beam beam;
-    private bool stopped, beamFailed, playerFailed;
+    private Effects effects;
+    private bool stopped, effectsFailed, beamFailed, playerFailed;
 
     private void Update()
     {
@@ -98,6 +99,32 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
                 beam = null;
             }
         }
+        if (!effectsFailed)
+        {
+            try
+            {
+                effects ??= new Effects(Plugin.Options);
+                effects.Restore();
+            }
+            catch (Exception e) { StopEffects(e); }
+        }
+    }
+
+    private void LateUpdate()
+    {
+        if (stopped) return;
+        try { effects?.Apply(); }
+        catch (Exception e) { StopEffects(e); }
+    }
+
+    [Il2CppInterop.Runtime.Attributes.HideFromIl2Cpp]
+    private void StopEffects(Exception e)
+    {
+        effectsFailed = true;
+        Plugin.LogError(e);
+        var failed = effects;
+        effects = null;
+        failed?.Restore();
     }
 
     private void OnDestroy()
@@ -105,6 +132,7 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
         if (stopped) return;
         stopped = true;
         beam?.Dispose();
+        effects?.Restore();
         player?.Release();
     }
 }
