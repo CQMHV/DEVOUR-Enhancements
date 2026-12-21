@@ -26,6 +26,7 @@ internal static class RuleTests
             (server ? host : guest).PollRules(time++);
         }
         void Sync() { Poll(true); Poll(false); }
+        foreach (var o in Option.All) guest.Set(o, o.Max);
         host.SupplyChannel = 5;
         guest.SupplyChannel = 6;
         Sync();
@@ -38,14 +39,24 @@ internal static class RuleTests
         check(mod.Pages[6].Title.Value == "联机规则" && all.Display() == "逐项设置", "rules page default");
         var groups = rows.Skip(1).Cast<SubpageSetting>().ToArray();
         check(groups.Length == 6 && groups.All(g => g.Visible), "six rule links");
-        foreach (var o in Option.All) guest.Set(o, o.Max);
-        Sync();
         foreach (var o in Option.All)
         {
             var child = groups[o.Page].Child;
             check(child.Title.Key == mod.Pages[o.Page].Title.Key, "category title " + o.Key);
             var mode = child.Items.OfType<ChoiceSetting>().Single(it => it.Label.Key == "option." + o.Key);
             var fixedRow = child.Items.SkipWhile(it => it != mode).Skip(1).First();
+            if (o.Key is Key.Immunity or Key.Rescue)
+            {
+                check(mode.Display() == "跟随房主" && guest[o.Key] == 0 && host.Allowed(o.Key, 1) == 0,
+                    "default follows disabled host " + o.Key);
+                host.Set(o, 1);
+                Sync();
+                check(guest[o.Key] == 1 && host.Allowed(o.Key, 0) == 1, "follow enabled host " + o.Key);
+                host.Set(o, 0);
+                mode.Advance();
+                mode.Advance();
+                Sync();
+            }
             check(mode.Visible && mode.Display() == "房客自定", "category " + o.Key);
             check(!fixedRow.Visible && guest[o.Key] == o.Max, "guest default " + o.Key);
             mode.Advance();
@@ -100,5 +111,10 @@ internal static class RuleTests
         check(Option.All.All(o => guest[o.Key] == o.Max), "leave restores");
         PhotonPoller._instance = null;
         mod.Reset();
+        foreach (var o in Option.All)
+        {
+            var row = groups[o.Page].Child.Items.OfType<ChoiceSetting>().Single(it => it.Label.Key == "option." + o.Key);
+            check(row.Display() == (o.Key is Key.Immunity or Key.Rescue ? "跟随房主" : "房客自定"), "reset policy " + o.Key);
+        }
     }
 }

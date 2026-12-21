@@ -2,7 +2,7 @@
 
 [English](README.md) · [更新日志](CHANGELOG.md) · [许可与来源](NOTICE.md)
 
-Windows x64 桌面版 DEVOUR 的 BepInEx 6 IL2CPP 插件。1.0.0，依赖 [DEVOUR Localization API](https://github.com/CQMHV/DEVOUR-LocalizationAPI) 和 [DEVOUR Mod Settings Menu](https://github.com/CQMHV/DEVOUR-ModSettingsMenu)。默认每位玩家自行设置。联机堆叠与自救需要房主和使用者都安装新版。房主也安装时可同步怪物与受困进度。无需 VRM 模组。
+Windows x64 桌面版 DEVOUR 的 BepInEx 6 IL2CPP 插件。1.0.0，依赖 [DEVOUR Localization API](https://github.com/CQMHV/DEVOUR-LocalizationAPI) 和 [DEVOUR Mod Settings Menu](https://github.com/CQMHV/DEVOUR-ModSettingsMenu)。默认由房客自行设置，非致死伤害免疫和自救跟随房主。联机堆叠与自救需要房主和使用者都安装新版。房主也安装时可同步怪物与受困进度。无需 VRM 模组。
 
 ## 玩家安装
 
@@ -52,13 +52,13 @@ Windows x64 桌面版 DEVOUR 的 BepInEx 6 IL2CPP 插件。1.0.0，依赖 [DEVOU
 
 打开「模组设置 → 辅助功能 → 联机规则」。可以在开房前配置，作为房主时自动应用，房主自己的 40 项设置不受限制。只影响安装了支持这套规则的辅助功能插件的房客。
 
-「全部选项」依次为「逐项设置」「房客自定」「跟随房主」「全部禁用」。默认选择「逐项设置」，每项默认「房客自定」。其余三种模式会覆盖所有分类。切回逐项设置后，之前的分类规则仍然保留。
+「全部选项」依次为「逐项设置」「房客自定」「跟随房主」「全部禁用」。默认选择「逐项设置」，非致死伤害免疫和自救默认「跟随房主」，其余选项默认「房客自定」。其余三种模式会覆盖所有分类。切回逐项设置后，之前的分类规则仍然保留。
 
 「逐项设置」下有六个分类入口。进入子页后点击具体选项切换规则，按返回键回到「联机规则」。选择其他全局模式时，分类入口会隐藏。
 
 | 规则 | 房客的实际效果 |
 | --- | --- |
-| 房客自定 | 默认。使用房客保存的个人设置 |
+| 房客自定 | 使用房客保存的个人设置 |
 | 禁用 | 移动、跳跃和灯光恢复原版倍率，保留游戏画面效果，高亮跟随游戏，操作进度关闭。高亮距离和三项宽度锁定为各自默认值 |
 | 跟随房主 | 随房主的对应个人设置更新 |
 | 指定值 | 下面会显示独立的滑条、开关或多选项。只修改房客的生效值 |

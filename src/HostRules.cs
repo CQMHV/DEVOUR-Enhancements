@@ -45,6 +45,8 @@ internal sealed partial class Settings
         };
     }
 
+    private static Policy DefaultPolicy(Key key) => key is Key.Immunity or Key.Rescue ? Policy.Follow : Policy.Free;
+
     private void BindRules(ConfigFile config, List<(ConfigEntryBase, LocalizedText)> entries)
     {
         overall = config.Bind("HostRules", "All", RoomPolicy.Individual, string.Empty);
@@ -54,7 +56,7 @@ internal sealed partial class Settings
             int i = (int)o.Key;
             var name = o.Key.ToString();
             var label = Text["option." + name];
-            policies[i] = config.Bind("HostRules", name, Policy.Free, string.Empty);
+            policies[i] = config.Bind("HostRules", name, DefaultPolicy(o.Key), string.Empty);
             fixedValues[i] = config.Bind("HostValues", name, o.Default,
                 new ConfigDescription(string.Empty, new AcceptableValueRange<float>(o.Min, o.Max)));
             entries.Add((policies[i], label));
@@ -91,7 +93,8 @@ internal sealed partial class Settings
             int i = (int)o.Key;
             var label = Text["option." + o.Key];
             Policy ModeForRow() => remote?[i].Mode ?? policies[i].Value;
-            child.AddChoice(label, new[] { free, off, follow, Text["rule.fixed"] }, 0, () => (int)ModeForRow(),
+            child.AddChoice(label, new[] { free, off, follow, Text["rule.fixed"] },
+                (int)DefaultPolicy(o.Key), () => (int)ModeForRow(),
                 index => { if (Editable()) policies[i].Value = (Policy)index; });
             child.ConfigureLast(null, Editable, locked);
             AddValue(child, o, Text.Bind("rule.value", label), () => remote?[i].Value ?? o.Normalize(fixedValues[i].Value),

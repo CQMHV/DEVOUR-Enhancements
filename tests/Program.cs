@@ -19,6 +19,8 @@ using var settings = new Settings(config);
 LocalizationApi.Report = error => throw error;
 foreach (var o in Option.All)
 {
+    var policy = (ConfigEntry<Policy>)config.Entries[("HostRules", o.Key.ToString())];
+    Check(policy.Value == (o.Key is Key.Immunity or Key.Rescue ? Policy.Follow : Policy.Free), "fresh rule " + o.Key);
     if (o.Highlight) Check(settings.Mode(o.Key) == HighlightMode.VisibleOnly, "fresh mode " + o.Key);
 }
 Check(settings[Key.HighlightDistance] == 20, "fresh highlight range");
