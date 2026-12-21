@@ -29,7 +29,7 @@ Merge the `BepInEx` folder from each ZIP into the folder containing `DEVOUR.exe`
 | Mod Settings Menu | `Devour.ModSettingsMenu.dll`, `Devour.ModSettingsMenu.Localization.json` |
 | Enhancements | `Devour.Enhancements.dll`, `Devour.Enhancements.Localization.json` |
 
-Missing a dependency prevents the plugin from loading. All 40 options follow the game's 24 languages. Avoid running multiple mods that change the same values. To uninstall, exit DEVOUR and remove the two Enhancements files. Keep shared plugins needed by other mods.
+Missing a dependency prevents the plugin from loading. All 42 options follow the game's 24 languages. Avoid running multiple mods that change the same values. To uninstall, exit DEVOUR and remove the two Enhancements files. Keep shared plugins needed by other mods.
 
 ## Choose what to change
 
@@ -37,7 +37,7 @@ Missing a dependency prevents the plugin from loading. All 40 options follow the
 | --- | --- |
 | Flashlight | Brightness, range, angle, red, green, blue, UV brightness and UV drain |
 | Movement and jump | Walk, sprint, crouch, air control and jump force |
-| Visual effects | Disable grain, chromatic aberration, depth of field, distortion, vignette, bloom, motion blur or radial blur individually |
+| Visual effects | Adjust shadow lift and highlight compression independently (0–100%, both off by default). Disable grain, chromatic aberration, depth of field, distortion, vignette, bloom, motion blur or radial blur individually |
 | Highlights | Six independent modes, a shared distance and three outline widths |
 | Action progress | Personal and teammate injuries and restraints, boss calming, UV damage to minions, obstacle destruction and calm status |
 | Survival | Gradual damage protection, stack limit and co-op self-revive |
@@ -105,3 +105,5 @@ Each project writes to its own `src/bin/Release/net6.0/` directory. Tests exerci
 ## License
 
 Unofficial DEVOUR mod. See [LICENSE](LICENSE) for AGPL-3.0-only terms and [NOTICE](NOTICE.md) for attribution.
+
+The DLL embeds the shader bundle. See [shader build and GPU tests](shader/README.md).

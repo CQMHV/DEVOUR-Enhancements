@@ -61,7 +61,7 @@ LocalizationApi.Publish("chinese");
 Check(config.Saves == 2 && mod.Title.Value == "辅助功能" && settings[Key.Sprint] == 2.5f &&
     sprint.Description.Description.Contains("奔跑速度") && sprint.Description.AcceptableValues == rangeBefore,
     "change language without touching settings or limits");
-Check(config.Entries.Count == 121 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
+Check(config.Entries.Count == 127 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
     "all configurations described");
 Check(config.Entries[("Highlights", "HighlightDistance")].Description.Description == "高亮显示的最大距离，单位为米。",
     "distance description applies to both highlight modes");
@@ -71,7 +71,7 @@ config.SaveOnConfigSet = false;
 LocalizationApi.Publish("english");
 Check(config.Saves == 2 && sprint.Description.Description.Contains("Sprint speed"), "manual save honored");
 mod.Reset();
-Check(mod.Pages.Select(p => p.Items.Count).SequenceEqual(new[] { 8, 5, 8, 10, 6, 3, 7 }), "menu sections");
+Check(mod.Pages.Select(p => p.Items.Count).SequenceEqual(new[] { 8, 5, 10, 10, 6, 3, 7 }), "menu sections");
 void Set(Key key, float value) => settings.Set(Option.All[(int)key], value);
 foreach (var key in Enum.GetValues<Key>())
 {
@@ -153,6 +153,7 @@ foreach (var option in Option.All)
         var slider = (SliderSetting)item;
         string initial = option.Key switch
         {
+            Key.ShadowLift or Key.HighlightCompression => "0%",
             Key.HighlightDistance => "20 米",
             Key.Stack => "1", Key.Drain => "1×",
             Key.BossOutlineWidth => "6",
@@ -357,6 +358,33 @@ ActorTests.Run(player, settings, Check);
 RuleTests.Run(settings, mod, Check);
 ProgressTests.Run(player, settings, entity, Check);
 Check(Camera.onPreCull == null && Camera.onPostRender == null && Camera.onPreRender == null, "all render callbacks detached");
+
+UnityEngine.Rendering.CommandBuffer toneBuffer;
+using (var tone = new TonePass(player, settings))
+{
+    Camera.onPreCull.Invoke(camera);
+    Check(camera.Buffer == null && !AssetBundle.Current, "neutral tone skips GPU resources");
+    Camera.onPostRender.Invoke(camera);
+    Set(Key.ShadowLift, 35);
+    Camera.onPreCull.Invoke(new Camera());
+    Check(!AssetBundle.Current, "ignore non-player camera");
+    Camera.onPreCull.Invoke(camera);
+    toneBuffer = camera.Buffer;
+    var numbers = toneBuffer.Tone.Numbers;
+    Check(numbers["_Shadows"] == .35f && numbers["_Highlights"] == 0, "shadow lift only");
+    Camera.onPostRender.Invoke(camera);
+    Check(camera.Buffer == null, "tone removed after render");
+    Set(Key.HighlightCompression, 100);
+    Camera.onPreCull.Invoke(camera);
+    Check(camera.Buffer == toneBuffer && numbers["_Shadows"] == .35f && numbers["_Highlights"] == 1, "combined live change");
+    tone.Restore();
+    Check(camera.Buffer == null, "missed post-render");
+    Set(Key.ShadowLift, 0);
+    Camera.onPreCull.Invoke(camera);
+    Check(numbers["_Shadows"] == 0 && numbers["_Highlights"] == 1, "compression alone");
+}
+Check(camera.Buffer == null && toneBuffer.Released && !toneBuffer.Tone && !AssetBundle.Current, "dispose active tone");
+Set(Key.HighlightCompression, 0);
 
 var light = owner.flashlightSpot;
 light.spotAngle = 50;

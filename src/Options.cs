@@ -9,7 +9,7 @@ internal enum Key
 {
     Brightness, Range, Angle, Red, Green, Blue, UV,
     Walk, Sprint, Crouch, Air, Jump,
-    Grain, Aberration, Depth, Distortion, Vignette, Bloom, MotionBlur, RadialBlur,
+    Grain, Aberration, Depth, Distortion, Vignette, Bloom, MotionBlur, RadialBlur, ShadowLift, HighlightCompression,
     Items, Keys, Collectables, Teammates, Bosses, Minions, HighlightDistance,
     BossOutlineWidth, MinionOutlineWidth, TeammateOutlineWidth,
     SelfProgress, TeammateProgress, BossProgress, MinionProgress, ObstacleProgress, CalmHint, Drain, Immunity, Stack, Rescue
@@ -25,6 +25,7 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
     public int Page => Key == Key.Drain ? 0 : Key >= Key.Immunity ? 5 : Progress || Key == Key.CalmHint ? 4 : Key >= Key.Items ? 3 : Key >= Key.Grain ? 2 : Key >= Key.Walk ? 1 : 0;
     public float Default => Key switch
     {
+        Key.ShadowLift or Key.HighlightCompression => 0,
         Key.CalmHint => (int)CalmHintMode.Aim,
         Key.HighlightDistance => 20,
         Key.BossOutlineWidth => 6,
@@ -60,6 +61,8 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
         new(Key.Bloom),
         new(Key.MotionBlur),
         new(Key.RadialBlur),
+        new(Key.ShadowLift, Max: 100),
+        new(Key.HighlightCompression, Max: 100),
         new(Key.Items, Max: LastMode),
         new(Key.Keys, Max: LastMode),
         new(Key.Collectables, Max: LastMode),

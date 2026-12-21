@@ -10,8 +10,9 @@
     <ItemGroup>
         <Core Include="0Harmony;BepInEx.Core;BepInEx.Unity.IL2CPP;BepInEx.Unity.Common;Il2CppInterop.Runtime;Il2CppInterop.Common"/>
         <Interop Include="udpkit;udpkit.common;udpkit.platform.dotnet;Rewired_Core;PhotonRealtime;Photon3Unity3D;udpkit.platform.photon;Il2CppSystem.Core;BehaviorDesigner.Runtime;UnityEngine.UIModule;UnityEngine.UI;UnityEngine.TextRenderingModule"/>
-        <Interop Include="Assembly-CSharp;Vendor;UnityEngine.CoreModule;UnityEngine.AnimationModule;UnityEngine.PhysicsModule;Unity.Postprocessing.Runtime;Il2Cppmscorlib;PhotonBolt;bolt;bolt.user;Opsive.UltimateCharacterController;Opsive.Shared"/>
+        <Interop Include="Assembly-CSharp;Vendor;UnityEngine.CoreModule;UnityEngine.AssetBundleModule;UnityEngine.AnimationModule;UnityEngine.PhysicsModule;Unity.Postprocessing.Runtime;Il2Cppmscorlib;PhotonBolt;bolt;bolt.user;Opsive.UltimateCharacterController;Opsive.Shared"/>
         <ProjectReference Include="../../DEVOUR-LocalizationAPI/src/Devour.LocalizationAPI.csproj" Private="false"/>
+        <EmbeddedResource Include="../shader/devour.tone" LogicalName="devour.tone"/>
         <None Update="Devour.Enhancements.Localization.json" CopyToOutputDirectory="PreserveNewest"/>
         <ProjectReference Include="../../DEVOUR-ModSettingsMenu/src/Devour.ModSettingsMenu.csproj" Private="false"/>
         <Reference Include="@(Core->'$(BepRoot)/core/%(Identity).dll');@(Interop->'$(BepRoot)/interop/%(Identity).dll')" Private="false"/>

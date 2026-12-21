@@ -43,13 +43,13 @@ internal sealed partial class Settings : IDisposable
             }
             else
             {
-                values[i] = config.Bind(option.Page switch { 0 => "Flashlight", 1 => "Movement", 5 => "Survival", _ => "Highlights" },
+                values[i] = config.Bind(option.Page switch { 0 => "Flashlight", 1 => "Movement", 2 => "Effects", 5 => "Survival", _ => "Highlights" },
                     option.Key.ToString(), option.Default, new ConfigDescription(string.Empty,
                         new AcceptableValueRange<float>(option.Min, option.Max)));
                 entries.Add((values[i], option switch
                 {
                     { Key: Key.HighlightDistance } => Text["config.distance"],
-                    { Key: Key.Stack } => label,
+                    { Key: Key.Stack or Key.ShadowLift or Key.HighlightCompression } => label,
                     { OutlineWidth: true } => Text.Bind("config.outlineWidth", label),
                     _ => Text.Bind("config.multiplier", label)
                 }));
@@ -138,6 +138,8 @@ internal sealed partial class Settings : IDisposable
         else if (o.Toggle)
             page.AddToggle(label, o.Default != 0, () => read() != 0, value => write(value ? 1 : 0),
                 o.Progress || o.Page == 5 ? null : Text["state.disabled"], o.Progress || o.Page == 5 ? null : Text["state.default"]);
+        else if (o.Key is Key.ShadowLift or Key.HighlightCompression)
+            page.AddFormattedSlider(label, o.Min, o.Max, o.Step, o.Default, read, write, v => $"{v:0}%");
         else if (o.Key is Key.Drain or Key.Stack)
             page.AddFormattedSlider(label, o.Min, o.Max, o.Step, o.Default, read, write, v =>
                 o.Key == Key.Stack ? v == Supplies.Unlimited ? "∞" : v.ToString("0") :

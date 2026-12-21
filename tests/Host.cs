@@ -268,7 +268,19 @@ namespace UnityEngine
         public void Clear(bool keepVertexLayout) { vertexCount = subMeshCount = 0; }
     }
     internal class MeshFilter : MonoBehaviour { public Mesh sharedMesh; }
-    internal sealed class Shader
+    internal enum HideFlags { HideAndDontSave }
+    internal enum FilterMode { Point }
+    internal enum RenderTextureFormat { ARGBHalf }
+    internal enum RenderTextureReadWrite { Linear }
+    internal class AssetBundle : Object
+    {
+        public static AssetBundle Current;
+        public static AssetBundle LoadFromMemory(byte[] data) =>
+            data.AsSpan().StartsWith("UnityFS"u8) ? Current = new() : throw new Exception("invalid bundle");
+        public T LoadAsset<T>(string path) where T : class => path == "Assets/Tone.shader" ? new Shader() as T : null;
+        public void Unload(bool all) { if (all) Current = null; }
+    }
+    internal sealed class Shader : Object
     {
         public bool isSupported => true;
         public static int PropertyToID(string name) => name.GetHashCode();
@@ -277,6 +289,8 @@ namespace UnityEngine
     {
         public Shader shader = new();
         public string Source;
+        public HideFlags hideFlags;
+        public Material(Shader source) => shader = source;
         public Material() { }
         public Material(Material original) => Source = original.Source;
         public Dictionary<string, float> Numbers = new();
@@ -309,8 +323,32 @@ namespace UnityEngine.Rendering
     internal enum ShadowCastingMode { Off, ShadowsOnly }
     internal enum CompareFunction { LessEqual = 4, Always = 8 }
     internal enum CameraEvent { AfterForwardAlpha }
+    internal enum BuiltinRenderTextureType { CameraTarget }
+    internal record struct RenderTargetIdentifier(int Id)
+    {
+        public RenderTargetIdentifier(BuiltinRenderTextureType type) : this(-1) { }
+    }
     internal class CommandBuffer
     {
+        public Material Tone;
+        private int temporary;
+        private bool copied;
+        public void GetTemporaryRT(int id, int width, int height, int depth, FilterMode filter, RenderTextureFormat format, RenderTextureReadWrite read)
+        {
+            if (width != -1 || height != -1 || depth != 0) throw new Exception("invalid HDR target");
+            temporary = id;
+        }
+        public void Blit(RenderTargetIdentifier from, RenderTargetIdentifier to) => copied = from.Id == -1 && to.Id == temporary;
+        public void Blit(RenderTargetIdentifier from, RenderTargetIdentifier to, Material material, int pass)
+        {
+            if (!copied || from.Id != temporary || to.Id != -1 || pass != 0) throw new Exception("invalid tone pass");
+            Tone = material;
+        }
+        public void ReleaseTemporaryRT(int id)
+        {
+            if (!Tone || temporary != id) throw new Exception("invalid RT cleanup");
+            temporary = 0;
+        }
         public string name;
         public bool Released;
         public int sizeInBytes => Calls.Count * 8;

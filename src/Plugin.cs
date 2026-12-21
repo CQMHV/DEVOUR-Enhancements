@@ -73,6 +73,8 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
     private ItemHighlights items;
     private ActorHighlights actors;
     private Effects effects;
+    private TonePass tone;
+    private bool toneFailed;
     private ProgressHud progress;
     private bool stopped, effectsFailed, beamFailed, playerFailed, itemsFailed, actorsFailed, progressFailed;
 
@@ -189,6 +191,29 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
                 progress = null;
             }
         }
+        if (!toneFailed)
+        {
+            try
+            {
+                if (!playerFailed && player.Owner && (Plugin.Options.Flag(Key.ShadowLift) || Plugin.Options.Flag(Key.HighlightCompression)))
+                {
+                    tone ??= new TonePass(player, Plugin.Options);
+                    tone.Restore();
+                }
+                else if (tone != null)
+                {
+                    tone.Dispose();
+                    tone = null;
+                }
+            }
+            catch (Exception e)
+            {
+                toneFailed = true;
+                Plugin.LogError(e);
+                tone?.Dispose();
+                tone = null;
+            }
+        }
         if (!effectsFailed)
         {
             try
@@ -221,6 +246,7 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
     {
         if (stopped) return;
         stopped = true;
+        tone?.Dispose();
         SurvivalTools.Reset();
         progress?.Dispose();
         actors?.Dispose();
