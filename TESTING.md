@@ -1,0 +1,51 @@
+# Entity indicator verification
+
+Run the Release builds and tests in the [build guide](README.md#build-and-test). The tests use simulated scenes and Photon peers. They do not exercise the native renderer, actual map colliders or a live lobby.
+
+## Offline checks
+
+- [x] All seven highlight modes vary independently across 2,187 combinations. Turning off outlines still allows HUD discovery.
+- [x] Distinguish offerings from supplies and avoid duplicate marks from controllers, metadata and extra meshes. Check loose heads, headless dolls and complete dolls.
+- [x] Test the four indicator modes, unobstructed rear targets, uncertain fixtures, full walls, the 0.29/0.30 s boundary, and visibility recovery.
+- [x] Check the 10 m and 5 m transitions, vertical threshold, wrap across north, priority and grouped counts.
+- [x] Check all five strokes of the inverted pentagram, its continuous outer circle and its shared use on the compass and radar. Sample a full drip cycle, both rear edges, adjacent rows, and independent controls for blood, pulse and the exclamation mark.
+- [x] Check the 5 m and 20 m radial positions in a 20 m radar, compass warning effects, north-up rotation and cleanup.
+- [x] Compare the complete compass and center warning groups at the 5 m and 10 m boundaries. Switch targets, enter cover, down or detach the teammate, disable individual cues, and keep normal proximity alerts.
+- [x] Exercise active boss tasks, minion exclusion, special map actions, incomplete paths, circle clipping and route orientation at 360 headings. Suppress stale data during path recalculation.
+- [x] Simulate simultaneous progress, compass-only and full radar subscriptions. Verify targeted delivery, permission changes, invalid packets, host loss, expiry and an unmodded peer.
+- [x] Receive a scene-only chase as a guest with all other indicators off. Retain elevation, follow local movement between snapshots, and clear an expired path. Check range and visibility limits and independent local width and opacity.
+- [x] Check split and sloping surfaces, eight risers in both directions, overlapping floor colliders, a missing floor, a full ray buffer, sharp turns, sample limits, camera selection and cleanup after an interrupted render.
+- [x] Run the [world route GPU checks](shader/README.md#world-routes) in Unity 2022.3.22f1 on Windows. Verify arrow spacing, direction, speed on long and short segments, dashed lines, clipping and both depth modes. Render a separate two-level staircase scene in both directions.
+- [x] Check transparent brush edges, cached symbol masks, live prompt text weight, narrow layouts and separate switches for ticks, headings, degrees and range rings.
+- [x] Turn through 360° in one-degree steps at each corner with the smallest, default and largest radar. Check that the range and all four direction labels stay on screen and do not intersect.
+- [x] Test same-build host and guest rules, invalid values, master changes, caps, solo play and reconnects. Keep personal choices intact.
+- [x] Verify menu color drafts, cancellation, language changes and read-only limit rows in the menu test project.
+
+## In DEVOUR
+
+Leave these unchecked until they have been observed in the game.
+
+- [ ] Enable only World routes. Check full and partial cover in both display modes, separate floors, real stair edges, low overhangs and moving platforms. Check that the route stays on the correct floor in first and third person.
+- [ ] Compare chase direction to the moving boss at a turn and when stopping, staggering, calming or using a special link. Check the search destination. Verify that minions never leave a line.
+- [ ] In a private session, disable the host's own overlays. With only guest world routes enabled, change targets and range limits, then interrupt updates. Verify that guest routes expire, no stale line survives a map change, and personal styling is unchanged. Measure ground probes and frame times with and without the effect.
+
+| Map | Cases to exercise |
+| --- | --- |
+| Farmhouse | Goat pickup, pen bars, the basement stairs and a solid floor |
+| Asylum | Rat pickup, upstairs teammates, wheelchairs and partial doorways |
+| Inn | Clean and dirty eggs, petals, Zara changing form and screens |
+| Town | Loose and stolen ritual books, ghosts, boss LOD switches and window frames |
+| Slaughterhouse | Pigs, bones, boars, hanging bodies, grates and the execution camera |
+| Manor | Wandering and cleaned heads, crows, upper rooms and narrow landings |
+| Carnival | Headless and assembled dolls, loose heads, head attachment, cake and mirrors |
+
+- [ ] Compare 16:9, 16:10 and ultrawide at different UI scales. Check text, direction labels, screen edges, the flashlight meter and action rings. Test keyboard input in the color editor and gamepad focus on return.
+- [ ] With the radar off, walk towards a boss at 10 m and 5 m. Turn around and check both rear edges. Cross a 2.4 m height difference, then put a floor between you. Check alerts again with Through walls. Repeat in first person and with F5.
+- [ ] On each map, compare the active boss chase, stagger, search and wander transitions with the compass, central copy and radar. Check corners, doors, shortcuts, special movement, hiding places, the red pulse and destination circle.
+- [ ] In a private room, switch the chase between host and guest. Confirm names and reticles on both clients. Disable the host's own radar, change allowed cues, then repeat without the host mod. Check the independent action progress display.
+- [ ] Against bright and dark backgrounds, check the 5 m warning with and without the exclamation mark. Watch for drips covering the range, another target or an arrow. Verify that the inverted pentagram is legible beside the four-pointed collectable at both ends of the range.
+- [ ] Verify a fence or hanging body favors visibility. Add a wall behind it. Move back into view before and after 0.3 s. Record extra or missing markers with map, position, target and display mode.
+- [ ] Turn off the compass and enable radar. Turn east and compare an eastern target in both orientations. Test all four corners, ranges, height thresholds, color edits and resets. Check that no warning art appears.
+- [ ] Watch moving targets, death, respawn, pickup, drop, carry, knockouts, emotes, cinematics, return to lobby and repeated map changes. Repeat with VRM replacements. Verify the original interaction prompt and action progress still work.
+- [ ] In a private session with two matching installations, join late with 50 m Through walls, cap at 20 m Clear line of sight, then select 10 m Visible on screen. Check a tighter cap, removal, master change and rejoin. Confirm colors, position and the saved guest values stay local.
+- [ ] On one reproducible route, compare both displays off, compass only and both on. Record frame-time percentiles, allocations per frame and ray counts in dense item groups and multi-enemy encounters. Measure the first activation separately from steady state.

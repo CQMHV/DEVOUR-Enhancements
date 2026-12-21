@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- Add a tactical compass and optional terrain-free radar. Both have independent per-category visibility, range and height controls.
+- Show boss pursuit with claw marks, teammate names and reticles. Mirror the compass alert at screen center when the boss chases you within warning range.
+- Show current boss chase paths, wandering routes and confirmed search destinations on radar. Use separate host rules and send only requested pursuit details to subscribed guests.
+- Add optional ground routes for bosses with visible-only and through-wall modes. Arrows move with the boss at 1 m spacing when chasing you, 2 m when chasing teammates and 3 m while wandering. Each player can set line width and opacity.
+- Include elevation in route updates and add independent multiplayer rules for world routes. Hosts and guests need matching builds.
+- Use brush strokes for compass ticks and radar arcs, hand-cut marker silhouettes and the game's prompt font style. Keep the radar range clear of rotating direction labels.
+- Mark all offerings with a circled inverted pentagram. At 5 m, a persistent bloodstain and alternating drops distinguish immediate danger from the 10 m warning.
+- Separate offerings, including loose Carnival doll heads, from regular items. Collectables follow the game on new profiles. Existing choices are preserved.
+- Share seven editable colors across highlights, compass and radar through the updated Mod Settings Menu.
+- Let hosts cap guest indicator modes and ranges without replacing personal preferences. The room rule format requires matching builds.
+- Add translations and configuration descriptions for all 24 game languages.
+
 ## 1.1.0
 
 - New installations highlight visible targets within 20 metres in all six categories.

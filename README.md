@@ -2,9 +2,11 @@
 
 [简体中文](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Attribution](NOTICE.md)
 
-**1.1.0 · Windows x64 · BepInEx 6 IL2CPP**
+**Development build · Windows x64 · BepInEx 6 IL2CPP**
 
-Adjust flashlight behavior, movement, visual effects, highlights, action progress and survival settings in DEVOUR. Most features work locally. A participating host can set rules for guests and share progress data. VRM avatars are optional.
+The compass, radar, shared palette and multiplayer limits described here require matching development builds of Enhancements and Mod Settings Menu. The download links point to the latest published releases. For this build use the source instructions below.
+
+Adjust flashlight behavior, movement, visual effects, entity indicators, action progress and survival settings in DEVOUR. Most features work locally. A participating host can set rules for guests and share progress data. VRM avatars are optional.
 
 ## Install
 
@@ -21,7 +23,7 @@ Merge the `BepInEx` folder from each ZIP into the folder containing `DEVOUR.exe`
 
 1. Check the plugin subfolders under `BepInEx/plugins/` against the file list below.
 2. Start DEVOUR. Open **Options → Mod Settings → DEVOUR Enhancements** in the main menu or from Esc during a match.
-3. Choose a category. Changes are saved to `BepInEx/config/devour.enhancements.cfg`. Use **Reset** on one row or reset the selected mod, including its editable multiplayer rules.
+3. Choose a category. Changes are saved to `BepInEx/config/devour.enhancements.cfg`. **Reset** restores one row. To reset every editable setting, including multiplayer rules, go back to the Enhancements category list and select **Reset all mod settings**.
 
 | Plugin | Files |
 | --- | --- |
@@ -29,7 +31,7 @@ Merge the `BepInEx` folder from each ZIP into the folder containing `DEVOUR.exe`
 | Mod Settings Menu | `Devour.ModSettingsMenu.dll`, `Devour.ModSettingsMenu.Localization.json` |
 | Enhancements | `Devour.Enhancements.dll`, `Devour.Enhancements.Localization.json` |
 
-Missing a dependency prevents the plugin from loading. All 42 options follow the game's 24 languages. Avoid running multiple mods that change the same values. To uninstall, exit DEVOUR and remove the two Enhancements files. Keep shared plugins needed by other mods.
+Missing a dependency prevents the plugin from loading. The settings follow the game's 24 languages. Avoid running multiple mods that change the same values. To uninstall, exit DEVOUR and remove the two Enhancements files. Keep shared plugins needed by other mods.
 
 ## Choose what to change
 
@@ -38,21 +40,68 @@ Missing a dependency prevents the plugin from loading. All 42 options follow the
 | Flashlight | Brightness, range, angle, red, green, blue, UV brightness and UV drain |
 | Movement and jump | Walk, sprint, crouch, air control and jump force |
 | Visual effects | Adjust shadow lift and highlight compression independently (0–100%, both off by default). Disable grain, chromatic aberration, depth of field, distortion, vignette, bloom, motion blur or radial blur individually |
-| Highlights | Six independent modes, a shared distance and three outline widths |
+| Entity indicators | Highlights, tactical compass, radar minimap, world routes and seven shared colors |
 | Action progress | Personal and teammate injuries and restraints, boss calming, UV damage to minions, obstacle destruction and calm status |
 | Survival | Gradual damage protection, stack limit and co-op self-revive |
 
 A multiplier of 1 preserves the game value. Ground movement uses crouch, sprint or walk in that order. The plugin scales acceleration during each motor calculation. Collisions, inertia and network corrections still affect speed. Light adjustments apply during local camera rendering. UV brightness leaves range and battery use unchanged. **UV drain** separately ranges from no drain to 2× and never replenishes spent energy.
 
-### Highlights
+### Entity indicators
 
-Cycle **Game default → Visible only → Through walls** separately for ground items, keys, collectables, teammates, bosses and minions. All six start at **Visible only** and reset to that mode. Visible only respects opaque obstacles. Transparent surfaces may still show outlines.
+Open **Entity indicators**. Highlights, Tactical compass and Radar minimap each have independent category modes and ranges. All three start at 20 m and adjust from 5 to 100 m in 5 m steps. Existing preferences take precedence over fresh defaults.
 
-- Range starts at 20 m and adjusts from 5 to 100 m in 5 m steps. Reduce it if many actors are on screen. The last metre fades actor outlines. New drops can take about 0.75 seconds to appear.
-- Ground items include ritual targets such as goats, rats, eggs, books, pigs, heads and dolls. Inn petals follow collectables.
-- Teammates are cyan, bosses red and minions orange. Their default widths are 3, 6 and 5 respectively, adjustable from 1 to 10. Width alone never enables highlighting.
-- The local player is excluded. Crawling, knockout and purgatory use the game's original behavior. Highlights leave interaction range and item ownership unchanged.
-- If a boss outline is missing, check `[Highlights]` in `BepInEx/LogOutput.log`. A submitted outline confirms a draw request, not the on-screen result.
+| Category | Highlights | Compass (on) | Radar (off until enabled) | Color |
+| --- | --- | --- | --- | --- |
+| Bosses | Visible only | Clear line of sight | Clear line of sight | `#FF3030` |
+| Minions | Visible only | Clear line of sight | Clear line of sight | `#FF8C20` |
+| Teammates, including downed allies | Visible only | Clear line of sight | Clear line of sight | `#40E0FF` |
+| Offerings | Visible only | Off | Clear line of sight | `#D080FF` |
+| Keys | Visible only | Off | Clear line of sight | `#FFD040` |
+| Regular items | Visible only | Off | Off | `#FFFFFF` |
+| Collectables | Game default | Off | Off | `#60FF80` |
+
+**Indicator colors** changes one category across all three displays. Choose a preset, use the RGB sliders or paste `#RRGGBB`. Confirm with **Apply**. Back discards the draft. Flashlight RGB multipliers remain separate.
+
+**Highlights** cycle through Game default, Visible only and Through walls. Visible only uses the game's depth test. Transparent objects can still show outlines. Teammate, boss and minion widths default to 3, 6 and 5 and adjust from 1 to 10. The last metre fades actor outlines. The local character is excluded. Crawling, knockout and purgatory use normal game behavior.
+
+An **inverted pentagram inside a circle** marks all offerings on the compass and radar. These include goats, rats, spider eggs, ritual books, pigs, wandering and cleaned heads, Carnival dolls with or without heads, and loose doll heads. Bait and ordinary supplies stay under Regular items. Collectables such as Inn petals use a four-pointed star. A newly dropped object can take about 0.75 seconds to appear. Picking up, consuming or losing a tracked object removes its marker when the local game reports the change.
+
+#### Read the compass and radar
+
+Choose each category under **Entity visibility** in either display. **Off** hides it. **Visible on screen** requires it to be in the camera view without confirmed obstruction. **Clear line of sight (360°)** includes targets behind you. **Through walls** also shows obstructed targets. The settings are independent of outlines.
+
+- The top compass covers the forward 180°. Rear cues sit at the edges. The camera sets heading. Three-dimensional distance from your character controls range, size, fading and alerts. Bosses and minions take priority over all teammates. Nearby items of the same type and elevation can share a count.
+- The gold pointer marks the camera heading. Each tick represents 5°. Ticks, direction names and degrees can be switched off independently. With both kinds of label enabled on narrow screens, the four cardinal directions keep their names and the diagonals show degrees.
+- **Danger alerts** appear on the compass. A red exclamation mark appears when a boss is within **10 m**. At **5 m** or closer, the mark turns white over a red stain with two alternating blood drips. The compass rounds boss distances up to whole metres. Both alerts use the exact distance and include the boundary. The mark, pulse and blood effect have separate switches. The stain and drops can appear on their own.
+- When a boss meets the height threshold, confirmed full obstruction suppresses the extra alert, even in Through walls mode. Clear or uncertain sight keeps the warning, including behind you if permitted.
+- The radar shows relative positions without terrain. It rotates with the view by default. With **North up**, east is right and the player arrow turns. Horizontal distance determines radius. The 20 m setting has rings every 5 m. The outer rim marks the range even when the inner rings are off. Adjust corner, diameter and opacity under **Basic settings**.
+- Each display has its own height threshold, initially 2.4 m, adjustable from 0.5 to 5 m in 0.1 m steps. Arrows indicate relative height, even on stairs. Hiding arrows does not change the warning threshold.
+- Both displays check multiple points. Uncertain obstructions such as fences and hanging bodies favor showing the marker. A solid wall behind them can still hide it. Already visible markers and related alerts require 0.3 seconds of continuous confirmed obstruction to disappear. Initially obstructed targets do not flash. Leaving range or losing permission has no grace period. This conservative test can show extra markers.
+
+#### Boss pursuit
+
+Open **Boss pursuit** inside **Tactical compass** or **Radar minimap**. The switches start on within each display. The radar itself starts off. Only bosses have pursuit cues.
+
+- On the compass, red claw marks flank the skull when the boss chases you. When a 10 m or 5 m warning applies, **Center alert when chased** repeats the same skull, claws and warning at the same size. It uses the compass height, visibility and alert settings. A nearby boss chasing someone else can still trigger the normal compass warning.
+- When the boss chases a teammate, their name appears below the skull on the compass. Each display has a switch for the red reticle on that teammate's icon. Both the boss and teammate must be eligible for that display.
+- On the radar, a solid line in the boss color shows the remaining chase path. It pulses red when you are the target. A faint dashed path indicates wandering. A hollow circle marks a confirmed search destination. The route can change as the game replans. There is no line while the path is stale or unavailable.
+
+Solo and host play read the current AI task. In multiplayer, guests need a host running the same build for these cues. The host sends boss and target IDs only to subscribers over Photon, up to ten times per second. Radar and world routes can also request path corners with elevation or a search point. Names come from the local game. If updates stop for over half a second, pursuit cues and routes disappear. Ordinary proximity warnings still work.
+
+#### World routes
+
+Open **Entity indicators → World routes** and choose a display mode. The default is **Off**. **Visible only** draws the parts of the route visible in the camera's depth buffer. **Through walls** also reveals segments behind walls and floors. This works independently of highlights, the compass and radar. Only bosses inside the selected range qualify, and the line ends at the range boundary.
+
+| Boss action | Ground marker | Arrow spacing |
+| --- | --- | --- |
+| Chasing you | Solid line with optional red pulse | 1 m |
+| Chasing a teammate | Solid line | 2 m |
+| Wandering | Faint dashed line | 3 m |
+| Searching | Hollow circle at the destination | None |
+
+Lines use your boss color. Arrows advance with the boss's observed movement along the path. The line follows changes to the AI path and disappears when navigation stops, the boss traverses a special link or the path becomes stale. Sections without reliable ground support are left blank.
+
+The default range is 20 m (5–100 m). Switch chase routes, wandering routes, search destinations, moving arrows and the pulse independently. Hosts can manage these switches, display mode and range in **Multiplayer rules → World routes**. Line width (0.03–0.20 m, default 0.08 m) and opacity (10–100%, default 70%) stay local.
 
 ### Read action progress
 
@@ -80,16 +129,19 @@ Co-op stacks and self-revival require matching installations on the host and par
 
 ### Multiplayer rules
 
-Configure **Multiplayer rules → All settings** before hosting. Choose **Per setting** (default), **Guest choice**, **Match host** or **Disable all**. Global overrides preserve your individual rules. In **Per setting**, open one of the six categories and select a policy.
+Configure **Multiplayer rules → All settings** before hosting. Choose **Per setting** (default), **Guest choice**, **Match host** or **Disable all**. Global overrides preserve your individual rules. In **Per setting**, open one of the nine categories and select a policy.
 
 | Policy | Guest experience |
 | --- | --- |
 | Guest choice | Use personal settings. This is the default except for non-lethal damage immunity and self-revive, which default to **Match host**. |
 | Disable | Restore ordinary game behavior or disable the extra indicator. Disabling width alone locks the default width. |
 | Match host | Follow changes to the host's personal value. |
-| Fixed value | Set a separate value for participating guests. |
+| Fixed value | Set a separate locked value for participating guests. |
+| Limit maximum | Set a ceiling on a highlight, compass, radar or world route visibility mode or range. Guests can choose less. |
 
-The host advertises rules through Photon player properties. Locked settings show **Host**. Joining a room leaves personal configuration intact. Leaving the room or lifting a restriction restores the guest's values. Movement still travels through the game's normal synchronization. Test solo first and agree on settings with your group.
+For example, a 50 m Through walls preference limited to 20 m and Clear line of sight becomes 20 m and Clear line of sight. A 10 m Visible on screen preference stays unchanged. The guest sees their personal selection, room limit and effective value. Colors, radar orientation and size, route width, opacity and height thresholds stay local.
+
+Use the same Enhancements build on both ends for room rules. This build changes the rule and route formats. The host advertises rules through Photon player properties. Individual pursuit settings are in the compass, radar and world route rule groups. Ordinary marker positions come from the local scene. The optional boss path data is described under [Boss pursuit](#boss-pursuit). Locked settings show **Host**. Joining a room leaves personal configuration intact. Leaving the room or lifting a restriction restores the guest's values. Movement still travels through the game's normal synchronization. Test solo first and agree on settings with your group.
 
 ## Build and test
 
@@ -100,7 +152,7 @@ dotnet build src/Devour.Enhancements.csproj -c Release "-p:BepRoot=$root/BepInEx
 dotnet run --project tests/Tests.csproj -c Release
 ```
 
-Each project writes to its own `src/bin/Release/net6.0/` directory. Tests exercise settings, movement, highlights, progress and multiplayer messages with simulated game objects. Check lighting, input, collision and host/client behavior in DEVOUR with consenting players.
+Each project writes to its own `src/bin/Release/net6.0/` directory. Tests exercise settings, movement, highlights, progress and multiplayer messages with simulated game objects. See the [verification checklist](TESTING.md) for the single-player, co-op and performance checks still needed in DEVOUR.
 
 ## License
 
