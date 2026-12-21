@@ -26,7 +26,8 @@ internal sealed partial class Settings
             entries.Add((Threshold, Text["view.height"]));
             foreach (var key in Enum.GetValues<Detail>())
             {
-                if (key == Detail.Rings) continue;
+                if (section == "Radar" ? key is Detail.Ticks or Detail.Degrees or Detail.Rear or >= Detail.Exclamation
+                    : key == Detail.Rings) continue;
                 var entry = config.Bind(section, key.ToString(), true, string.Empty);
                 toggles[(int)key] = entry;
                 entries.Add((entry, Text["view." + key]));
@@ -58,6 +59,52 @@ internal sealed partial class Settings
     }
 
     internal ViewStyle CompassStyle { get; }
+    internal ViewStyle RadarStyle { get; }
+    internal ViewLimits RadarView => Flag(Key.Radar)
+        ? new ViewLimits(ReadModes(Key.RadarBosses), this[Key.RadarDistance], RadarStyle.Height) : default;
+
+    internal enum Corner { TopLeft, TopRight, BottomLeft, BottomRight }
+    private ConfigEntry<Corner> corner;
+    private ConfigEntry<bool> north;
+    private ConfigEntry<float> diameter, opacity;
+
+    internal Corner Position => corner.Value;
+    internal bool NorthUp => north.Value;
+    internal float Diameter => float.IsFinite(diameter.Value) ? Math.Clamp(diameter.Value, 140, 340) : 200;
+    internal float Opacity => float.IsFinite(opacity.Value) ? Math.Clamp(opacity.Value, 30, 100) / 100 : .85f;
+
+    private void BindRadar(ConfigFile config, List<(ConfigEntryBase, LocalizedText)> entries)
+    {
+        corner = config.Bind("Radar", "Position", Corner.TopLeft, string.Empty);
+        north = config.Bind("Radar", "NorthUp", false, string.Empty);
+        diameter = config.Bind("Radar", "Size", 200f, new ConfigDescription(string.Empty, new AcceptableValueRange<float>(140, 340)));
+        opacity = config.Bind("Radar", "Opacity", 85f, new ConfigDescription(string.Empty, new AcceptableValueRange<float>(30, 100)));
+        entries.Add((corner, Text["radar.position"]));
+        entries.Add((north, Text["radar.north"]));
+        entries.Add((diameter, Text["radar.size"]));
+        entries.Add((opacity, Text["view.opacity"]));
+    }
+
+    private void AddRadar(PageBuilder page)
+    {
+        PersonalRow(page, Option.All[(int)Key.Radar]);
+        PersonalRow(page, Option.All[(int)Key.RadarDistance]);
+        page.AddSubpage(Text["page.basic"], child =>
+        {
+            child.AddChoice(Text["radar.orientation"], new[] { Text["radar.rotate"], Text["radar.north"] }, 0,
+                () => NorthUp ? 1 : 0, value => north.Value = value == 1);
+            child.AddChoice(Text["radar.position"], Enum.GetValues<Corner>().Select(c => Text["radar." + c]).ToArray(),
+                (int)Corner.TopLeft, () => (int)Position, i => corner.Value = (Corner)i);
+            child.AddSlider(Text["radar.size"], 140, 340, 10, 200, () => Diameter, v => diameter.Value = v);
+            child.AddFormattedSlider(Text["view.opacity"], 30, 100, 5, 85, () => Opacity * 100,
+                v => opacity.Value = v, v => $"{v:0}%");
+            RadarStyle.Basic(child);
+        });
+        page.AddSubpage(Text["page.entities"], child =>
+        {
+            foreach (var o in Option.All.Where(o => o.RadarMode)) PersonalRow(child, o);
+        });
+    }
     internal ViewLimits CompassView => Flag(Key.Compass)
         ? new ViewLimits(ReadModes(Key.CompassBosses), this[Key.CompassDistance], CompassStyle.Height, Flag(Key.CompassWarnings))
         : default;

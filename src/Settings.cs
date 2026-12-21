@@ -24,7 +24,7 @@ internal sealed partial class Settings : IDisposable
             var label = Text[option.Label];
             if (option.Indicator)
             {
-                string section = "Compass";
+                string section = option.Page == 7 ? "Radar" : "Compass";
                 var name = option.Key.ToString();
                 if (option.HudMode)
                 {
@@ -79,6 +79,8 @@ internal sealed partial class Settings : IDisposable
         }
         BindColors(config, entries);
         CompassStyle = new ViewStyle(config, entries, "Compass");
+        RadarStyle = new ViewStyle(config, entries, "Radar");
+        BindRadar(config, entries);
         BindRules(config, entries);
         descriptions = ConfigDescriptions.Bind(entries.ToArray());
     }
@@ -149,6 +151,7 @@ internal sealed partial class Settings : IDisposable
                 foreach (var option in Option.All.Where(o => o.Page == 3)) PersonalRow(page, option);
             });
             pages[3].AddSubpage(Text["page.compass"], AddCompass);
+            pages[3].AddSubpage(Text["page.radar"], AddRadar);
             pages[3].AddSubpage(Text["page.colors"], AddColors);
             foreach (var o in Option.All.Where(o => o.Page != 3 && !o.Indicator))
                 PersonalRow(pages[o.Page], o);

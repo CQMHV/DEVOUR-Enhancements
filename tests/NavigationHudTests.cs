@@ -291,8 +291,146 @@ internal static class NavigationHudTests
         Tick();
         check(Active("Label").Any(o => o.GetComponent<Text>().text == "N"), "live HUD translation");
         var top = Root();
+        check(!settings.RadarView.Enabled && settings.Position == Settings.Corner.TopLeft && !settings.NorthUp &&
+            !GameObject.Widgets.Any(g => g.Name == "Radar"), "no radar cost until enabled");
+        mod.Reset();
+        Set(Key.Radar, 1);
+        foreach (var key in Settings.Categories)
+            check(settings.RadarView.Mode(key) == (key is Key.Items or Key.Collectables ? IndicatorMode.Off : IndicatorMode.Unobstructed),
+                "radar category default " + key);
+        var radar = mod.Pages[3].Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.radar").Child;
+        var mapBasic = radar.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.basic").Child;
+        check(radar.Items.All(s => s.Label.Key != "page.danger") &&
+            mapBasic.Items.All(s => s.Label.Key is not ("view.Blood" or "view.Exclamation" or "view.Pulse")),
+            "no radar warning options");
+        var mapThreshold = (SliderSetting)mapBasic.Items.Single(s => s.Label.Key == "view.height");
+        mapThreshold.Change(32);
+        check(settings.CompassView.Height == 2.4f && settings.RadarView.Height == 3.7f, "independent height settings");
+        var north = (ChoiceSetting)mapBasic.Items.Single(s => s.Label.Key == "radar.orientation");
+        var corner = (ChoiceSetting)mapBasic.Items.Single(s => s.Label.Key == "radar.position");
+        player.Camera.transform.forward = new(1, 0, 0);
+        boss.transform.position = new(5, 0, 0);
+        minion.gameObject.SetActive(false);
+        Tick();
+        var map = GameObject.Widgets.Single(g => g.Name == "Radar");
+        IEnumerable<Image> MapIcons() => GameObject.Widgets.Where(o => o.Name == "Symbol" && o.activeInHierarchy &&
+            o.transform.IsChildOf(map.transform) && o.transform.Parent.gameObject.Name == "Markers").Select(o => o.GetComponent<Image>());
+        check(top.activeInHierarchy && map.activeInHierarchy && MapIcons().Count() == 2 &&
+            MapIcons().Last().rectTransform.anchoredPosition.y - MapIcons().First().rectTransform.anchoredPosition.y == 25,
+            "radar has only center and target, no extra threat effects");
+        IEnumerable<Image> Backdrop() => GameObject.Widgets.Where(g => g.Name == "Symbol" &&
+            g.activeInHierarchy && g.transform.IsChildOf(map.transform) && g.transform.Parent.gameObject.Name == "Background")
+            .Select(o => o.GetComponent<Image>());
+        var backdrop = Backdrop().ToArray();
+        check(backdrop.Length == 5 && backdrop.All(i => i.sprite && !i.raycastTarget) &&
+            backdrop.Select(i => (int)MathF.Round(i.rectTransform.sizeDelta.x * NavigationBrush.Radius / 2))
+                .SequenceEqual([100, 100, 25, 50, 75]), "soft shade, calibrated rim and three measured arcs without a crosshair");
+        var rings = mapBasic.Items.OfType<ToggleSetting>().Single(s => s.Label.Key == "view.Rings");
+        rings.Advance();
+        Tick();
+        check(Backdrop().SequenceEqual(backdrop.Take(2)) && MapIcons().Count() == 2,
+            "toggling measurement rings leaves the rim, player and target");
+        rings.Reset();
+        Set(Key.Compass, 0);
+        var diameter = mapBasic.Items.OfType<SliderSetting>().Single(s => s.Label.Key == "radar.size");
+        var captions = GameObject.Widgets.Where(g => g.Name == "Label" && g.activeInHierarchy &&
+            g.transform.IsChildOf(map.transform)).ToArray();
+        var scale = (RectTransform)captions.Single(g => g.GetComponent<Text>().text == "20" + Settings.Metres).transform;
+        var headings = captions.Select(o => (RectTransform)o.transform).Where(t => t != scale).ToArray();
+        bool InBounds(RectTransform t) =>
+            Math.Abs(t.anchoredPosition.x) * 2 + t.sizeDelta.x <= bounds.sizeDelta.x &&
+            Math.Abs(t.anchoredPosition.y) * 2 + t.sizeDelta.y <= bounds.sizeDelta.y;
+        bool ClearOfScale(RectTransform t) =>
+            Math.Abs(t.anchoredPosition.x - scale.anchoredPosition.x) * 2 >= t.sizeDelta.x + scale.sizeDelta.x ||
+            Math.Abs(t.anchoredPosition.y - scale.anchoredPosition.y) * 2 >= t.sizeDelta.y + scale.sizeDelta.y;
+        check(headings.Length == 4, "four moving headings and one stationary range label");
+        foreach (int size in new[] { 0, diameter.Tick, diameter.Count })
+        {
+            diameter.Change(size);
+            for (int quadrant = 0; quadrant < 4; quadrant++)
+            {
+                for (int angle = 0; angle < 360; angle++)
+                {
+                    var (x, z) = NavigationLayout.Polar(angle, 1);
+                    player.Camera.transform.forward = new(x, 0, z);
+                    Tick();
+                    check(InBounds(scale) && headings.All(t => InBounds(t) && ClearOfScale(t)),
+                        $"radar caption clearance at size {size}, corner {quadrant}, heading {angle}");
+                }
+                corner.Advance();
+            }
+        }
+        diameter.Reset();
+        player.Camera.transform.forward = new(1, 0, 0);
+        corner.Advance();
+        north.Advance();
+        Tick();
+        check(!top.activeInHierarchy && map.activeInHierarchy && MapIcons().Count() == 2 &&
+            MapIcons().First().rectTransform.localEulerAngles.z == -90 &&
+            MapIcons().Last().rectTransform.anchoredPosition.x - MapIcons().First().rectTransform.anchoredPosition.x == 25 &&
+            MapIcons().First().rectTransform.anchoredPosition.x > 0, "radar only, north up, upper right");
+        boss.transform.position = new(20.1f, 0, 0);
+        Tick();
+        check(MapIcons().Count() == 1, "instant range exit");
+        player.Camera.transform.forward = new(0, 0, 1);
+        // Exercise both render paths and the HUD against the same Carnival scene.
+        mod.Reset();
+        Set(Key.Radar, 1);
+        Set(Key.CompassOfferings, (int)IndicatorMode.Unobstructed);
+        Set(Key.Offerings, (int)HighlightMode.ThroughWalls);
+        var doll = new DollBehaviour();
+        var torso = new SkinnedMeshRenderer();
+        var head = new SkinnedMeshRenderer { enabled = false };
+        torso.transform.SetParent(doll.transform, false);
+        head.transform.SetParent(doll.transform, false);
+        doll.transform.position = new(3, 0, 3);
+        var line = new Outline();
+        var loose = new SurvivalInteractable { Component = new DollHeadBehaviour(), Children = [line] };
+        loose.transform.position = new(-3, 0, 3);
+        Object.Scene = [doll, torso, head, loose];
+        UnityEngine.SceneManagement.SceneManager.Current++;
+        using (var props = new ItemHighlights(player, settings))
+        using (var actors = new ActorHighlights(player, settings))
+        {
+            var purple = settings.Tint(Key.Offerings);
+            bool Offering(Image icon) => icon.color.r == purple.r && icon.color.g == purple.g && icon.color.b == purple.b;
+            void Frame()
+            {
+                Camera.onPreCull.Invoke(player.Camera);
+                Tick();
+            }
+            void Restore() => Camera.onPostRender.Invoke(player.Camera);
+            Frame();
+            var calls = player.Camera.Buffer.Calls;
+            check(calls.Count == 2 && calls.Last().Material.Tint == purple &&
+                line.OutlineColor == purple && line.OutlineMode == Outline.Mode.OutlineAll &&
+                Icons().Count(Offering) == 2 && MapIcons().Count(Offering) == 2,
+                "loose head and headless doll share both HUD colors and both outline paths");
+            check(Icons().Where(Offering).Concat(MapIcons().Where(Offering)).Select(i => i.sprite)
+                .Distinct().Single().texture.GeneratedMips, "one shared mipmapped ritual circle on both displays");
+            Restore();
+            head.enabled = true;
+            loose.startingCarry = true;
+            Frame();
+            check(calls.Count == 4 && calls.Any(c => c.Mesh.Source == head && c.Material.Tint == purple) &&
+                line.OutlineColor == default && Icons().Count(Offering) == 1 && MapIcons().Count(Offering) == 1,
+                "attached head adds a mesh but no duplicate marker in either view");
+            Restore();
+            head.enabled = loose.startingCarry = false;
+            Set(Key.Offerings, 0);
+            Set(Key.CompassOfferings, 0);
+            Set(Key.Items, (int)HighlightMode.ThroughWalls);
+            Set(Key.CompassItems, (int)IndicatorMode.ThroughWalls);
+            Set(Key.RadarItems, (int)IndicatorMode.ThroughWalls);
+            Frame();
+            check(player.Camera.Buffer == null && line.OutlineColor == default && Icons().Count() == 1 &&
+                MapIcons().Count(Offering) == 2 && MapIcons().Count() == 3,
+                "only radar sees the offerings even with ordinary items enabled everywhere");
+            Restore();
+        }
+        mod.Reset();
         hud.Dispose();
-        check(!top && icons.All(i => !i.sprite && !i.sprite.texture) && Camera.onPreRender == null, "dispose layers, art and event");
+        check(!top && !map && icons.All(i => !i.sprite && !i.sprite.texture) && Camera.onPreRender == null, "dispose layers, art and event");
         owner.gameUI = null;
         Time.unscaledTime = before;
         Object.Scene = [];

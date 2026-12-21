@@ -39,7 +39,7 @@ internal static class RuleTests
         LocalizationApi.Publish("chinese");
         check(mod.Pages[6].Title.Value == "联机规则" && all.Display() == "逐项设置", "rules page default");
         var groups = rows.Skip(1).Cast<SubpageSetting>().ToArray();
-        check(groups.Length == 7 && groups.All(g => g.Visible), "seven rule links");
+        check(groups.Length == 8 && groups.All(g => g.Visible), "eight rule links");
         foreach (var o in Option.All)
         {
             var child = groups[o.Page].Child;
@@ -93,7 +93,7 @@ internal static class RuleTests
         Sync();
         check(host.Allowed(Key.Stack, 21) == 1 && host.Allowed(Key.Rescue, 1) == 0, "server enforces disabled");
         check(rows.Count(r => r.Visible) == 1 && !guest.AnyProgress && !guest.AnyItems && !guest.AnyActors &&
-            !guest.CompassView.Enabled &&
+            !guest.CompassView.Enabled && !guest.RadarView.Enabled &&
             !guest.AnyEffects && !guest.AnyLight && guest[Key.Sprint] == 1, "all disabled");
         var props = room.Players[1].CustomProperties;
         string key = props.Keys.Single();

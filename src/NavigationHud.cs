@@ -21,7 +21,7 @@ internal sealed partial class NavigationHud : IDisposable
     private readonly string[] metres = new string[101];
     private static readonly string[] Numbers = Enumerable.Range(0, 360).Select(i => i.ToString()).ToArray();
     private static readonly string[] Degrees = Numbers.Select(n => n + "°").ToArray();
-    private NavigationLayer compass;
+    private NavigationLayer compass, radar;
     private SurvivalMessageMonitor monitor;
     private int lastRender, language = -1;
     private bool failed;
@@ -55,7 +55,7 @@ internal sealed partial class NavigationHud : IDisposable
 
     internal void Tick()
     {
-        bool hud = !failed && settings.Flag(Key.Compass);
+        bool hud = !failed && (settings.Flag(Key.Compass) || settings.Flag(Key.Radar));
         if (!hud || !Ready()) { Hide(); return; }
         var group = player.Owner.gameUI.messageMonitorCanvasGroup;
         if (!monitor || monitor.gameObject != group.gameObject)
@@ -77,16 +77,23 @@ internal sealed partial class NavigationHud : IDisposable
                 return;
             }
             var top = settings.CompassView;
-            if (!top.Enabled) { Hide(); return; }
+            var map = settings.RadarView;
+            if (!top.Enabled && !map.Enabled) { Hide(); return; }
             var parent = monitor.transform.parent;
-            if (compass != null && (!compass.Root || compass.Root.parent != parent)) ReleaseLayers();
-            if (compass == null)
+            if (compass != null && (!compass.Root || compass.Root.parent != parent) ||
+                radar != null && (!radar.Root || radar.Root.parent != parent)) ReleaseLayers();
+            if (top.Enabled && compass == null)
             {
                 compass = new NavigationLayer(parent, art, "Tactical compass");
                 compass.Root.SetSiblingIndex(monitor.transform.GetSiblingIndex());
             }
+            if (map.Enabled && radar == null)
+            {
+                radar = new NavigationLayer(parent, art, "Radar");
+                radar.Root.SetSiblingIndex(monitor.transform.GetSiblingIndex());
+            }
             lastRender = Time.frameCount;
-            var rect = compass.Root.rect;
+            var rect = (top.Enabled ? compass : radar).Root.rect;
             if (rect.width < 320 || rect.height < 200) { Hide(); return; }
             if (language != LocalizationApi.Revision)
             {
@@ -100,9 +107,12 @@ internal sealed partial class NavigationHud : IDisposable
             var entities = player.Entities;
             entities.Update(player.Owner, settings.Discovery);
             float now = Time.unscaledTime;
-            tracker.Read(entities, player.Owner, camera, top, default, settings.CompassStyle[Detail.Rear], now);
+            tracker.Read(entities, player.Owner, camera, top, map, settings.CompassStyle[Detail.Rear], now);
             float unit = Math.Clamp(Math.Min(rect.width / 1280, rect.height / 720), .65f, 1.55f);
-            DrawCompass(face, rect.width, rect.height, unit, now);
+            if (top.Enabled) DrawCompass(face, rect.width, rect.height, unit, now);
+            else compass?.Hide();
+            if (map.Enabled) DrawRadar(face, rect.width, rect.height, unit, now, map.Range, top.Enabled);
+            else radar?.Hide();
         }
         catch (Exception error)
         {
@@ -232,12 +242,15 @@ internal sealed partial class NavigationHud : IDisposable
     private void Hide()
     {
         compass?.Hide();
+        radar?.Hide();
         tracker.Clear();
     }
 
     private void ReleaseLayers()
     {
         compass?.Dispose();
+        radar?.Dispose();
+        radar = null;
         compass = null;
         tracker.Clear();
     }

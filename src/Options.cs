@@ -14,24 +14,26 @@ internal enum Key
     BossOutlineWidth, MinionOutlineWidth, TeammateOutlineWidth,
     SelfProgress, TeammateProgress, BossProgress, MinionProgress, ObstacleProgress, CalmHint, Drain, Immunity, Stack, Rescue,
     Compass, CompassDistance, CompassWarnings, CompassBosses, CompassMinions, CompassTeammates,
-    CompassOfferings, CompassKeys, CompassItems, CompassCollectables
+    CompassOfferings, CompassKeys, CompassItems, CompassCollectables,
+    Radar, RadarDistance, RadarBosses, RadarMinions, RadarTeammates, RadarOfferings, RadarKeys, RadarItems, RadarCollectables
 }
 
 internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
 {
     private const int LastMode = (int)HighlightMode.ThroughWalls;
     public bool Progress => Key is >= Key.SelfProgress and <= Key.ObstacleProgress;
-    public bool Toggle => Key is Key.Immunity or Key.Rescue or Key.Compass or Key.CompassWarnings ||
+    public bool Toggle => Key is Key.Immunity or Key.Rescue or Key.Compass or Key.CompassWarnings or Key.Radar ||
         Progress || Key is >= Key.Grain and <= Key.RadialBlur;
     public bool Indicator => Key >= Key.Compass;
     public bool CompassMode => Key is >= Key.CompassBosses and <= Key.CompassCollectables;
-    public bool HudMode => CompassMode;
-    public bool Distance => Key is Key.HighlightDistance or Key.CompassDistance;
-    public string Label => "option." + (HudMode ? Settings.Categories[Key - Key.CompassBosses] : Key);
-    public string ViewPage => "page.compass";
+    public bool RadarMode => Key is >= Key.RadarBosses and <= Key.RadarCollectables;
+    public bool HudMode => CompassMode || RadarMode;
+    public bool Distance => Key is Key.HighlightDistance or Key.CompassDistance or Key.RadarDistance;
+    public string Label => "option." + (HudMode ? Settings.Categories[Key - (CompassMode ? Key.CompassBosses : Key.RadarBosses)] : Key);
+    public string ViewPage => Page == 7 ? "page.radar" : "page.compass";
     public bool Highlight => Key is >= Key.Items and <= Key.Minions;
     public bool OutlineWidth => Key is Key.BossOutlineWidth or Key.MinionOutlineWidth or Key.TeammateOutlineWidth;
-    public int Page => Indicator ? 6 : Key == Key.Drain ? 0 : Key >= Key.Immunity ? 5 :
+    public int Page => Key >= Key.Radar ? 7 : Indicator ? 6 : Key == Key.Drain ? 0 : Key >= Key.Immunity ? 5 :
         Progress || Key == Key.CalmHint ? 4 : Key >= Key.Items ? 3 : Key >= Key.Grain ? 2 : Key >= Key.Walk ? 1 : 0;
     public float Default => Key switch
     {
@@ -40,6 +42,7 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
         _ when Distance => 20,
         Key.Compass or Key.CompassWarnings => 1,
         >= Key.CompassBosses and <= Key.CompassTeammates => (int)IndicatorMode.Unobstructed,
+        >= Key.RadarBosses and <= Key.RadarKeys => (int)IndicatorMode.Unobstructed,
         _ when HudMode => (int)IndicatorMode.Off,
         Key.Collectables => (int)HighlightMode.GameDefault,
         Key.BossOutlineWidth => 6,
@@ -107,7 +110,16 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
         new(Key.CompassOfferings, Max: 3),
         new(Key.CompassKeys, Max: 3),
         new(Key.CompassItems, Max: 3),
-        new(Key.CompassCollectables, Max: 3)
+        new(Key.CompassCollectables, Max: 3),
+        new(Key.Radar),
+        new(Key.RadarDistance, 5, 100, 5),
+        new(Key.RadarBosses, Max: 3),
+        new(Key.RadarMinions, Max: 3),
+        new(Key.RadarTeammates, Max: 3),
+        new(Key.RadarOfferings, Max: 3),
+        new(Key.RadarKeys, Max: 3),
+        new(Key.RadarItems, Max: 3),
+        new(Key.RadarCollectables, Max: 3)
     ];
 }
 

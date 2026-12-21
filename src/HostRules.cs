@@ -78,7 +78,7 @@ internal sealed partial class Settings
             () => Array.IndexOf(order, All()), i => { if (Editable()) overall.Value = order[i]; });
         page.ConfigureLast(null, Editable, locked);
         string[] categories = ["page.flashlight", "page.movement", "page.effects", "page.highlights",
-            "page.progress", "page.survival", "page.compass"];
+            "page.progress", "page.survival", "page.compass", "page.radar"];
         for (int index = 0; index < categories.Length; index++)
         {
             int category = index;

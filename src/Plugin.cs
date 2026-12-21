@@ -201,7 +201,7 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
         {
             try
             {
-                if (!playerFailed && player.Owner && Plugin.Options.Flag(Key.Compass))
+                if (!playerFailed && player.Owner && (Plugin.Options.Flag(Key.Compass) || Plugin.Options.Flag(Key.Radar)))
                 {
                     navigation ??= new NavigationHud(player, Plugin.Options);
                     navigation.Tick();
