@@ -10,7 +10,7 @@ internal enum Key
     Brightness, Range, Angle, Red, Green, Blue, UV,
     Walk, Sprint, Crouch, Air, Jump,
     Grain, Aberration, Depth, Distortion, Vignette, Bloom, MotionBlur, RadialBlur, ShadowLift, HighlightCompression,
-    Items, Keys, Collectables, Teammates, Bosses, Minions, HighlightDistance,
+    Items, Keys, Collectables, Offerings, Teammates, Bosses, Minions, HighlightDistance,
     BossOutlineWidth, MinionOutlineWidth, TeammateOutlineWidth,
     SelfProgress, TeammateProgress, BossProgress, MinionProgress, ObstacleProgress, CalmHint, Drain, Immunity, Stack, Rescue
 }
@@ -67,6 +67,7 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
         new(Key.Items, Max: LastMode),
         new(Key.Keys, Max: LastMode),
         new(Key.Collectables, Max: LastMode),
+        new(Key.Offerings, Max: LastMode),
         new(Key.Teammates, Max: LastMode),
         new(Key.Bosses, Max: LastMode),
         new(Key.Minions, Max: LastMode),

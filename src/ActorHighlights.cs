@@ -14,8 +14,10 @@ internal sealed class ActorHighlights(Player player, Settings settings) : Camera
     // Draw into the camera's scene target before image effects can replace
     // its depth/stencil attachment. OutlineMask and OutlineFill share stencil.
     private const CameraEvent Stage = CameraEvent.AfterForwardAlpha;
-    private sealed record Actor(MonoBehaviour Root, Key Kind, CharacterLoader Loader)
+    private sealed record Actor(WorldTarget Target)
     {
+        internal MonoBehaviour Root => Target.Root;
+        internal Key Kind => Target.Kind;
         internal readonly Dictionary<int, SkinnedMeshRenderer> Parts = new();
         internal readonly List<DetailGroup> Groups = new();
     }
@@ -37,10 +39,17 @@ internal sealed class ActorHighlights(Player player, Settings settings) : Camera
         internal readonly Material Mask = mask, Fill = fill;
         private HighlightMode mode;
         private float width;
+        private Color color;
 
         internal void Update(Settings settings, Key category)
         {
-            float nextWidth = category == Key.Items ? 3 : settings[widthKey];
+            var tint = settings.Tint(category);
+            if (color != tint)
+            {
+                Fill.SetColor("_OutlineColor", tint);
+                color = tint;
+            }
+            float nextWidth = category == Key.Offerings ? 3 : settings[widthKey];
             if (width != nextWidth)
             {
                 Fill.SetFloat("_OutlineWidth", nextWidth);
@@ -67,20 +76,19 @@ internal sealed class ActorHighlights(Player player, Settings settings) : Camera
     private CommandBuffer commands;
     private Camera attached;
     private NolanBehaviour owner;
-    private float nextScan, lastDistance;
+    private float lastDistance;
 
-    private (bool Teammates, bool Bosses, bool Minions, bool Items) selected;
+    private int revision = -1;
     private bool reportedSearch, reportedBoss, reportedDraw;
 
-    private void Collect<T>(Key kind) where T : MonoBehaviour
+    private void Collect()
     {
-        // The active gameplay component owns the model. Monster rendering
-        // does not require an attached, locally controlled network entity.
-        foreach (var root in Object.FindObjectsOfType<T>())
+        foreach (var target in Player.Entities.Actors)
         {
-            if (!root || !root.gameObject.activeInHierarchy) continue;
-            var loader = kind == Key.Teammates ? root.TryCast<CharacterLoader>() : null;
-            var actor = new Actor(root, kind, loader);
+            if (!settings.Highlighted(target.Kind) || !target.Root) continue;
+            var root = target.Root;
+            var loader = target.Loader;
+            var actor = new Actor(target);
             var parent = root.transform;
             foreach (var skin in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
@@ -96,7 +104,7 @@ internal sealed class ActorHighlights(Player player, Settings settings) : Camera
             int skins = actor.Parts.Count;
             ReadLevels(actor);
             actors.Add(actor);
-            if (kind == Key.Bosses && !reportedBoss && skins > 0)
+            if (target.Kind == Key.Bosses && !reportedBoss && skins > 0)
             {
                 Plugin.LogInfo($"[Highlights] Boss found: {skins} skinned parts, {actor.Groups.Count} LOD groups.");
                 reportedBoss = true;
@@ -132,28 +140,11 @@ internal sealed class ActorHighlights(Player player, Settings settings) : Camera
     private void Scan()
     {
         actors.Clear();
-        if (selected.Items) Collect<GoatBehaviour>(Key.Items);
-        if (selected.Bosses)
+        Collect();
+        if (settings.Highlighted(Key.Bosses) && !reportedSearch && !reportedBoss)
         {
-            Collect<SurvivalAzazelBehaviour>(Key.Bosses);
-            if (!reportedSearch && !reportedBoss)
-            {
-                Plugin.LogInfo($"[Highlights] Initial boss scan: {actors.Count} controller(s), no skinned parts yet.");
-                reportedSearch = true;
-            }
-        }
-        if (selected.Teammates) Collect<CharacterLoader>(Key.Teammates);
-        if (selected.Minions)
-        {
-            Collect<SurvivalDemonBehaviour>(Key.Minions);
-            Collect<GhostBehaviour>(Key.Minions);
-            Collect<PurgatoryGhostBehaviour>(Key.Minions);
-            Collect<PurgatoryCorpseBehaviour>(Key.Minions);
-            Collect<SpiderBehaviour>(Key.Minions);
-            Collect<BoarBehaviour>(Key.Minions);
-            Collect<CorpseBehaviour>(Key.Minions);
-            Collect<CrowBehaviour>(Key.Minions);
-            Collect<MonkeyBehaviour>(Key.Minions);
+            Plugin.LogInfo("[Highlights] Initial boss scan: no skinned parts yet.");
+            reportedSearch = true;
         }
         foreach (var (id, pose) in poses)
             if (Time.unscaledTime - pose.LastSeen >= .75f)
@@ -161,16 +152,11 @@ internal sealed class ActorHighlights(Player player, Settings settings) : Camera
                 if (pose.Baked) Object.Destroy(pose.Baked);
                 poses.Remove(id);
             }
-        nextScan = Time.unscaledTime + .75f;
+        revision = Player.Entities.Revision;
+        outlined = settings.OutlineMask;
     }
 
-    private static bool Remote(Actor actor, NolanBehaviour local)
-    {
-        var loader = actor.Loader;
-        var entity = loader ? loader.entity : null;
-        return entity && entity.IsAttached && loader.behaviour && loader.behaviour != local && loader.hasLoadedOutfit &&
-            !Rules.Local(entity.HasControl, entity.IsOwner, entity.IsControlled);
-    }
+    private EntityMask outlined;
 
     private void Prepare(float distance)
     {
@@ -179,10 +165,10 @@ internal sealed class ActorHighlights(Player player, Settings settings) : Camera
             commands = new CommandBuffer { name = "DEVOUR character outlines" };
             var mask = Resources.Load<Material>("Materials/OutlineMask");
             var fill = Resources.Load<Material>("Materials/OutlineFill");
-            AddStyle(mask, fill, Key.Items, Key.Items, new Color(.4f, 1f, .45f, 1f));
-            AddStyle(mask, fill, Key.Teammates, Key.TeammateOutlineWidth, new Color(.1f, .9f, 1f, 1f));
-            AddStyle(mask, fill, Key.Bosses, Key.BossOutlineWidth, new Color(1f, .12f, .16f, 1f));
-            AddStyle(mask, fill, Key.Minions, Key.MinionOutlineWidth, new Color(1f, .58f, .08f, 1f));
+            AddStyle(mask, fill, Key.Offerings, Key.Offerings);
+            AddStyle(mask, fill, Key.Teammates, Key.TeammateOutlineWidth);
+            AddStyle(mask, fill, Key.Bosses, Key.BossOutlineWidth);
+            AddStyle(mask, fill, Key.Minions, Key.MinionOutlineWidth);
         }
         foreach (var (key, style) in styles)
         {
@@ -196,11 +182,10 @@ internal sealed class ActorHighlights(Player player, Settings settings) : Camera
         lastDistance = distance;
     }
 
-    private void AddStyle(Material mask, Material source, Key key, Key widthKey, Color color)
+    private void AddStyle(Material mask, Material source, Key key, Key widthKey)
     {
         var fill = new Material(source);
         styles.Add(key, new OutlineStyle(new Material(mask), fill, widthKey));
-        fill.SetColor("_OutlineColor", color);
     }
 
     private static bool Eligible(Actor actor, SkinnedMeshRenderer skin, int layers) =>
@@ -279,12 +264,8 @@ internal sealed class ActorHighlights(Player player, Settings settings) : Camera
             ClearActors();
             owner = Player.Owner;
         }
-        var categories = (settings.Highlighted(Key.Teammates), settings.Highlighted(Key.Bosses), settings.Highlighted(Key.Minions), settings.Highlighted(Key.Items));
-        if (selected != categories || Time.unscaledTime >= nextScan)
-        {
-            selected = categories;
-            Scan();
-        }
+        Player.Entities.Update(owner, settings.Discovery);
+        if (revision != Player.Entities.Revision || outlined != settings.OutlineMask) Scan();
         float distance = settings[Key.HighlightDistance];
         var origin = camera.transform.position;
         int layers = camera.cullingMask;
@@ -293,8 +274,7 @@ internal sealed class ActorHighlights(Player player, Settings settings) : Camera
         int bossParts = 0;
         foreach (var actor in actors)
         {
-            if (!actor.Root || !actor.Root.gameObject.activeInHierarchy ||
-                (actor.Kind == Key.Teammates && !Remote(actor, owner))) continue;
+            if (!actor.Target.Available(owner) || !settings.Highlighted(actor.Kind)) continue;
             float rangeSquared = (actor.Root.transform.position - origin).sqrMagnitude;
             if (rangeSquared > distance * distance) continue;
             int start = draws.Count;
@@ -343,7 +323,7 @@ internal sealed class ActorHighlights(Player player, Settings settings) : Camera
     private void ClearActors()
     {
         owner = null;
-        nextScan = 0;
+        revision = -1;
         foreach (var pose in poses.Values)
             if (pose.Baked) Object.Destroy(pose.Baked);
         poses.Clear();

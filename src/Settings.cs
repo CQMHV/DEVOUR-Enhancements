@@ -72,8 +72,8 @@ internal sealed partial class Settings : IDisposable
     public bool Flag(Key key) => this[key] != 0;
     public HighlightMode Mode(Key key) => (HighlightMode)(int)this[key];
     public bool Highlighted(Key key) => Mode(key) != HighlightMode.GameDefault;
-    public bool AnyItems => Highlighted(Key.Items) || Highlighted(Key.Keys) || Highlighted(Key.Collectables);
-    public bool AnyActors => Highlighted(Key.Items) || Highlighted(Key.Teammates) || Highlighted(Key.Bosses) || Highlighted(Key.Minions);
+    public bool AnyItems => Highlighted(Key.Items) || Highlighted(Key.Keys) || Highlighted(Key.Collectables) || Highlighted(Key.Offerings);
+    public bool AnyActors => Highlighted(Key.Offerings) || Highlighted(Key.Teammates) || Highlighted(Key.Bosses) || Highlighted(Key.Minions);
     public bool AnyProgress => Flag(Key.SelfProgress) || Flag(Key.TeammateProgress) ||
         Flag(Key.BossProgress) || Flag(Key.MinionProgress) || Flag(Key.ObstacleProgress);
     internal static string CaptionForRescue => Text.Get("option.Rescue");

@@ -41,6 +41,7 @@ namespace UnityEngine
     internal enum QueryTriggerInteraction { Ignore }
     internal class Collider : MonoBehaviour
     {
+        public bool isTrigger { get; set; }
         public bool enabled = true;
         public Bounds bounds;
         public bool Aimed { get; set; }

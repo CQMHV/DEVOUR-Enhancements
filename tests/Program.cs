@@ -61,7 +61,7 @@ LocalizationApi.Publish("chinese");
 Check(config.Saves == 2 && mod.Title.Value == "辅助功能" && settings[Key.Sprint] == 2.5f &&
     sprint.Description.Description.Contains("奔跑速度") && sprint.Description.AcceptableValues == rangeBefore,
     "change language without touching settings or limits");
-Check(config.Entries.Count == 127 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
+Check(config.Entries.Count == 130 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
     "all configurations described");
 Check(config.Entries[("Highlights", "HighlightDistance")].Description.Description == "高亮显示的最大距离，单位为米。",
     "distance description applies to both highlight modes");
@@ -71,7 +71,8 @@ config.SaveOnConfigSet = false;
 LocalizationApi.Publish("english");
 Check(config.Saves == 2 && sprint.Description.Description.Contains("Sprint speed"), "manual save honored");
 mod.Reset();
-Check(mod.Pages.Select(p => p.Items.Count).SequenceEqual(new[] { 8, 5, 10, 10, 6, 3, 7 }), "menu sections");
+Check(mod.Pages.Select(p => p.Items.Count).SequenceEqual(new[] { 8, 5, 10, 11, 6, 3, 7 }), "menu sections");
+var outlines = mod.Pages[3];
 void Set(Key key, float value) => settings.Set(Option.All[(int)key], value);
 foreach (var key in Enum.GetValues<Key>())
 {
@@ -88,7 +89,7 @@ Check(settings.AnyLight && !settings.AnyEffects, "UV alone activates light contr
 mod.Reset();
 foreach (var option in Option.All)
 {
-    var item = mod.Pages[option.Page].Items.Single(it => it.Label.Key == "option." + option.Key);
+    var item = (option.Page == 3 ? outlines : mod.Pages[option.Page]).Items.Single(it => it.Label.Key == "option." + option.Key);
     LocalizationApi.Publish("english");
     var english = item.Label.Value;
     LocalizationApi.Publish("chinese");
@@ -102,13 +103,13 @@ foreach (var option in Option.All)
             Check(choice.Display() == "跟随游戏", "collectibles follow game on a new profile");
             choice.Advance();
         }
-        Check(choice.Display() == "可见时高亮" && mod.Pages[3].Title.Value == "高亮显示" &&
+        Check(choice.Display() == "可见时高亮" && outlines.Title.Value == "高亮显示" &&
             entry.Value == HighlightMode.VisibleOnly, "default mode " + option.Key);
         Check(choice.Display() == "可见时高亮" && entry.Value == HighlightMode.VisibleOnly &&
             settings.Highlighted(option.Key), "visible only " + option.Key);
         LocalizationApi.Publish("english");
         Check(choice.Display() == "Visible only" && entry.Value == HighlightMode.VisibleOnly &&
-            mod.Pages[3].Title.Value == "Highlights", "keep mode across languages " + option.Key);
+            outlines.Title.Value == "Highlights", "keep mode across languages " + option.Key);
         choice.Advance();
         Check(choice.Display() == "Through walls" && entry.Value == HighlightMode.ThroughWalls,
             "through walls " + option.Key);
@@ -197,7 +198,7 @@ Check(Settings.Caption("risk") == "倒地风险" && Settings.Caption("held") == 
     Settings.Caption("burn") == "灼烧" && Settings.Caption("calm") == "镇静" &&
     Settings.Caption("break") == "破坏", "translated HUD labels");
 var categories = Option.All.Where(o => o.Highlight).ToArray();
-Check(categories.Length == 6 && mod.Pages[3].Items.OfType<ChoiceSetting>().Count() == 6,
+Check(categories.Length == 7 && outlines.Items.OfType<ChoiceSetting>().Count() == 7,
     "one choice per highlight category");
 foreach (var category in categories) settings.Set(category, (int)HighlightMode.GameDefault);
 var widths = new[] { Key.BossOutlineWidth, Key.MinionOutlineWidth, Key.TeammateOutlineWidth };
@@ -205,7 +206,7 @@ var labels = new[] { "主怪描边宽度", "小怪描边宽度", "队友描边�
 for (int i = 0; i < widths.Length; i++)
 {
     var entry = (ConfigEntry<float>)config.Entries[("Highlights", widths[i].ToString())];
-    var slider = (SliderSetting)mod.Pages[3].Items[7 + i];
+    var slider = (SliderSetting)outlines.Items.Where(it => it.Visible).ElementAt(8 + i);
     Check(slider.Label.Value == labels[i] && entry.Description.Description.Contains(labels[i]) &&
         slider.Count == 9, "localized width slider and config " + widths[i]);
     for (int tick = 0; tick <= slider.Count; tick++)
@@ -222,7 +223,7 @@ Check(!settings.AnyActors && !settings.AnyItems && !settings.AnyEffects && !sett
     "width settings alone never turn on rendering");
 Set(Key.HighlightDistance, 65);
 string[] modeLabels = ["跟随游戏", "可见时高亮", "穿墙高亮"];
-for (int combination = 0; combination < 729; combination++)
+for (int combination = 0; combination < 2187; combination++)
 {
     int code = combination;
     foreach (var category in categories)
@@ -233,12 +234,12 @@ for (int combination = 0; combination < 729; combination++)
     code = combination;
     for (int i = 0; i < categories.Length; i++)
     {
-        var choice = (ChoiceSetting)mod.Pages[3].Items[i];
+        var choice = (ChoiceSetting)outlines.Items.OfType<ChoiceSetting>().ElementAt(i);
         Check(choice.Display() == modeLabels[code % 3] && (int)settings.Mode(categories[i].Key) == code % 3,
             $"independent mode {combination}/{categories[i].Key}");
         code /= 3;
     }
-    Check(settings.AnyItems == (combination % 27 != 0) && settings.AnyActors == (combination / 27 != 0 || combination % 3 != 0) &&
+    Check(settings.AnyItems == (combination % 81 != 0) && settings.AnyActors == (combination / 27 != 0) &&
         settings[Key.HighlightDistance] == 65 && !settings.AnyEffects && settings[Key.BossOutlineWidth] == 2 &&
         settings[Key.MinionOutlineWidth] == 3 && settings[Key.TeammateOutlineWidth] == 4,
         "independent widths, radius and active categories " + combination);
@@ -248,6 +249,7 @@ Check(categories.All(o => settings.Mode(o.Key) == (o.Key == Key.Collectables ? H
     settings[Key.BossOutlineWidth] == 6 && settings[Key.MinionOutlineWidth] == 5 &&
     settings[Key.TeammateOutlineWidth] == 3, "reset modes, widths and radius");
 
+EntityTests.Run(Check);
 var owner = new NolanBehaviour();
 var entity = new Photon.Bolt.BoltEntity();
 var loader = new CharacterLoader { entity = entity, behaviour = owner };
@@ -445,6 +447,22 @@ Check(!newBloom.active && fx[5].active, "new scene replaces old volumes");
 effects.Restore();
 Check(newBloom.active, "restore new scene");
 player.Release();
+var catalog = ModLocalizer.LoadFor(typeof(Settings).Assembly, "Devour.Enhancements.Localization.json");
+Check(catalog.Languages.Count == 24 && catalog.Languages.ToHashSet().SetEquals(SettingsMenu.Text.Languages),
+    "same 24 languages in both catalogs");
+foreach (string language in catalog.Languages)
+{
+    LocalizationApi.Publish(language);
+    Check(config.Entries.Values.All(entry => !string.IsNullOrWhiteSpace(entry.Description.Description)),
+        "translated settings " + language);
+    foreach (var page in mod.Pages) CheckPage(page);
+    void CheckPage(Page page)
+    {
+        Check(!string.IsNullOrWhiteSpace(page.Title.Value) &&
+            page.Items.All(item => !string.IsNullOrWhiteSpace(item.Label.Value)), "page labels " + language);
+        foreach (var section in page.Items.OfType<SubpageSetting>()) CheckPage(section.Child);
+    }
+}
 handle.Dispose();
 Check(SettingsMenu.Mods.Count == 0, "unregister on unload");
 settings.Dispose();

@@ -76,6 +76,15 @@ namespace Il2CppInterop.Runtime.InteropTypes.Arrays
         public T this[int i] => Data[i];
     }
 }
+namespace UnityEngine.SceneManagement
+{
+    internal record struct Scene(int handle);
+    internal static class SceneManager
+    {
+        public static int Current;
+        public static Scene GetActiveScene() => new(Current);
+    }
+}
 namespace UnityEngine
 {
     using Il2CppInterop.Runtime.InteropTypes.Arrays;
@@ -374,7 +383,10 @@ internal partial class SurvivalDemonBehaviour : MonoBehaviour { }
 internal class PurgatoryGhostBehaviour : MonoBehaviour { }
 internal class PurgatoryCorpseBehaviour : MonoBehaviour { }
 internal class GoatBehaviour : MonoBehaviour { }
+internal class DollBehaviour : GoatBehaviour { }
+internal class DollHeadBehaviour : MonoBehaviour { }
 internal class SurvivalRitualBookController : MonoBehaviour { public Outline outline = new(); }
+internal class ManorHeadController : MonoBehaviour { public Outline outline = new(); }
 internal class SurvivalEggController : MonoBehaviour { public Outline outline = new(); }
 internal class SpiderBehaviour : MonoBehaviour { public Photon.Bolt.BoltEntity entity { get; set; } }
 internal class MonkeyBehaviour : MonoBehaviour { public Photon.Bolt.BoltEntity entity { get; set; } }
@@ -456,6 +468,8 @@ internal class Outline : MonoBehaviour
 internal class SurvivalInteractable : MonoBehaviour
 {
     public bool startingCarry, Available = true;
+    public class InteractState { public bool DisableInteract { get; set; } }
+    public InteractState interactObjectState { get; set; }
     public bool IsInteractable() => Available;
 }
 internal class KeyInteractable : MonoBehaviour { public Outline outline = new(); }

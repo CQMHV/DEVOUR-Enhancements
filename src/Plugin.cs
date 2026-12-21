@@ -44,6 +44,7 @@ public sealed class Plugin : BasePlugin
                 "OnEvent", [typeof(ExitGames.Client.Photon.EventData)]),
                 postfix: new HarmonyMethod(typeof(SnapshotEvents), nameof(SnapshotEvents.OnEvent)));
             SurvivalTools.Install(harmony);
+            TrackLifetimes();
             registration = Options.Register(Id);
             driver = AddComponent<Driver>();
         }
@@ -56,11 +57,40 @@ public sealed class Plugin : BasePlugin
         }
     }
 
+    private void TrackLifetimes()
+    {
+        // Observe the original transitions without changing returns, timers or network state.
+        var end = new HarmonyMethod(typeof(EntityLife), nameof(EntityLife.End));
+        var begin = new HarmonyMethod(typeof(EntityLife), nameof(EntityLife.Begin));
+        Type[] basic = [typeof(BoarBehaviour), typeof(CrowBehaviour), typeof(GhostBehaviour),
+            typeof(MonkeyBehaviour), typeof(SpiderBehaviour), typeof(CorpseBehaviour),
+            typeof(PurgatoryCorpseBehaviour), typeof(PurgatoryGhostBehaviour)];
+        foreach (var type in basic)
+        {
+            harmony.Patch(AccessTools.DeclaredMethod(type, "Die"), postfix: end);
+            harmony.Patch(AccessTools.DeclaredMethod(type, "Despawn"), postfix: end);
+            harmony.Patch(AccessTools.DeclaredMethod(type, "Awake"), postfix: begin);
+            if (type == typeof(PurgatoryCorpseBehaviour) || type == typeof(PurgatoryGhostBehaviour)) continue;
+            harmony.Patch(AccessTools.DeclaredMethod(type, "Attached"), postfix: begin);
+            if (type == typeof(BoarBehaviour) || type == typeof(MonkeyBehaviour))
+                harmony.Patch(AccessTools.DeclaredMethod(type, "Spawn"), postfix: begin);
+            if (type != typeof(CorpseBehaviour))
+                harmony.Patch(AccessTools.DeclaredMethod(type, "Respawn"), postfix: begin);
+        }
+        harmony.Patch(AccessTools.DeclaredMethod(typeof(CorpseBehaviour), "OnDeath"), postfix: end);
+        var demon = typeof(SurvivalDemonBehaviour);
+        harmony.Patch(AccessTools.DeclaredMethod(demon, "OnDemonKill"), postfix: end);
+        harmony.Patch(AccessTools.DeclaredMethod(demon, "Despawn"), postfix: end);
+        harmony.Patch(AccessTools.DeclaredMethod(demon, "Spawn"), postfix: begin);
+        harmony.Patch(AccessTools.DeclaredMethod(demon, "Attached"), postfix: begin);
+    }
+
     public override bool Unload()
     {
         registration?.Dispose();
         Options?.Dispose();
         harmony.UnpatchSelf();
+        EntityLife.Clear();
         if (driver) Object.Destroy(driver);
         return true;
     }

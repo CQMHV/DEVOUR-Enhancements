@@ -16,6 +16,7 @@ internal sealed class Player(Settings settings)
     private Override<float> force;
     public NolanBehaviour Owner { get; private set; }
     public Camera Camera { get; private set; }
+    internal EntityIndex Entities { get; } = new();
 
     public void Tick()
     {
@@ -132,6 +133,7 @@ internal sealed class Player(Settings settings)
     {
         if (active == this) active = null;
         binding = null;
+        Entities.Clear();
         if (motor && jump != null)
         {
             float current = jump.Force;

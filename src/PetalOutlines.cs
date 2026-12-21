@@ -64,7 +64,7 @@ internal sealed class PetalOutlines : IDisposable
         }
     }
 
-    internal void Show(Vector3 origin, float distance, int distanceProperty, Outline.Mode mode)
+    internal void Show(Vector3 origin, float distance, int distanceProperty, Outline.Mode mode, Color tint)
     {
         foreach (var (_, data) in copies)
         {
@@ -73,9 +73,10 @@ internal sealed class PetalOutlines : IDisposable
                 !surface || !surface.enabled || surface.forceRenderingOff || !lines || !outline ||
                 (original.transform.position - origin).sqrMagnitude > distance * distance ||
                 !outline.IsSetup()) continue;
-            if (outline.OutlineMode != mode)
+            if (outline.OutlineMode != mode || outline.OutlineColor != tint)
             {
                 outline.OutlineMode = mode;
+                outline.OutlineColor = tint;
                 outline.Update();
             }
             lines.allowOcclusionWhenDynamic = mode == Outline.Mode.OutlineVisible;

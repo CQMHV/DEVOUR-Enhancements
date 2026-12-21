@@ -86,11 +86,11 @@ internal static class ActorTests
         Draw();
         check(camera.Buffer == null, "no camera work by default");
         End();
-        Mode(Key.Items, HighlightMode.VisibleOnly);
+        Mode(Key.Offerings, HighlightMode.VisibleOnly);
         Draw();
         check(camera.Buffer.Calls.Any(c => c.Mesh.Source == offering), "animal offering outline without interactable");
         End();
-        Mode(Key.Items, HighlightMode.GameDefault);
+        Mode(Key.Offerings, HighlightMode.GameDefault);
         Mode(Key.Teammates, HighlightMode.ThroughWalls);
         Camera.onPreCull.Invoke(new Camera());
         check(camera.Buffer == null, "other camera");
@@ -355,6 +355,7 @@ internal static class ActorTests
         // The Town boss has null slots, static attachments and a beard
         // shared by two of its three detail levels.
         scene.Clear();
+        UnityEngine.SceneManagement.SceneManager.Current++;
         Mode(Key.Teammates, HighlightMode.GameDefault);
         Mode(Key.Bosses, HighlightMode.ThroughWalls);
         Set(Key.HighlightDistance, 100);

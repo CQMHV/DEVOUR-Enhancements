@@ -50,17 +50,21 @@ internal static class HighlightTests
             check(!Highlighted(near) && GameObject.Created.Count == 0, "opt-in only");
             End();
             Mode(Key.Items, HighlightMode.VisibleOnly);
+            Mode(Key.Offerings, HighlightMode.ThroughWalls);
             near.OutlineMode = Outline.Mode.OutlineHidden;
             near.Update();
             Draw();
-            check(book.outline.Rendered == Outline.Mode.OutlineVisible && egg.outline.Rendered == Outline.Mode.OutlineVisible,
+            check(Highlighted(book.outline) && Highlighted(egg.outline) &&
+                book.outline.OutlineColor == settings.Tint(Key.Offerings) && near.OutlineColor == settings.Tint(Key.Items),
                 "dedicated offering controllers");
             check(near.Rendered == Outline.Mode.OutlineVisible && near.outlineFillMaterial.Distance == 10 &&
                 near.renderers[0].allowOcclusionWhenDynamic && !permanent.allowOcclusionWhenDynamic &&
                 far.outlineFillMaterial.Distance == 2, "extend visible items while preserving native occlusion and radius");
+            Mode(Key.Offerings, HighlightMode.GameDefault);
             Mode(Key.Items, HighlightMode.ThroughWalls);
             End();
-            check(near.Rendered == Outline.Mode.OutlineHidden && near.outlineFillMaterial.Distance == 2,
+            check(near.Rendered == Outline.Mode.OutlineHidden && near.outlineFillMaterial.Distance == 2 &&
+                book.outline.OutlineColor == default && near.OutlineColor == default,
                 "restore exact native mode after mid-pass setting change");
             near.OutlineMode = Outline.Mode.OutlineVisible;
             near.Update();
