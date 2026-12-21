@@ -10,7 +10,7 @@
         <Compile Include="../../DEVOUR-LocalizationAPI/src/LocalizationApi.cs;../../DEVOUR-LocalizationAPI/src/ModLocalizer.cs;../../DEVOUR-LocalizationAPI/src/ConfigDescriptions.cs"/>
         <Compile Include="../src/HostRules.cs;../src/Supplies.cs;../src/Options.cs;../src/Settings.cs;../src/Player.cs;../src/Beam.cs;../src/Effects.cs"/>
         <Compile Include="../../DEVOUR-ModSettingsMenu/src/SettingsMenu.cs"/>
-        <Compile Include="../src/CameraEffect.cs"/>
+        <Compile Include="../src/CameraEffect.cs;../src/ItemHighlights.cs;../src/PetalOutlines.cs"/>
 
     </ItemGroup>
 </Project>

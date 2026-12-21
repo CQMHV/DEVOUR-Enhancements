@@ -343,6 +343,7 @@ mod.Reset();
 player.Tick();
 Check(jump.Force == 9 && motor.MotorAcceleration == original * .5f, "live defaults");
 Sample(1, 1, "defaults");
+HighlightTests.Run(player, settings, Check);
 RuleTests.Run(settings, mod, Check);
 Check(Camera.onPreCull == null && Camera.onPostRender == null && Camera.onPreRender == null, "all render callbacks detached");
 
