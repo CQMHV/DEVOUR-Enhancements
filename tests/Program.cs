@@ -346,6 +346,7 @@ Sample(1, 1, "defaults");
 HighlightTests.Run(player, settings, Check);
 ActorTests.Run(player, settings, Check);
 RuleTests.Run(settings, mod, Check);
+ProgressTests.Run(player, settings, entity, Check);
 Check(Camera.onPreCull == null && Camera.onPostRender == null && Camera.onPreRender == null, "all render callbacks detached");
 
 var light = owner.flashlightSpot;
