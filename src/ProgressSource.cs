@@ -42,3 +42,313 @@ internal readonly record struct ProgressTarget(Transform Root, Transform Anchor,
         return visible;
     }
 }
+
+// All values come from this client's running game. Never invoke an AI action,
+// change a Bolt state, or drive the game's own message monitor.
+internal sealed class ProgressSource(Settings settings) : IDisposable
+{
+    private readonly List<CharacterLoader> teammates = new();
+    private readonly List<InnWebController> webs = new();
+    private readonly List<ManorLumpController> lumps = new();
+    private readonly Dictionary<int, ProgressValue> holds = new();
+    private readonly List<ProgressEntry> outgoing = new();
+    private readonly ProgressChannel channel = new();
+    private GuestProgress guest;
+    private readonly Dictionary<int, LumpTimer> timers = new();
+    private readonly ProgressDiagnostics diagnostics = new();
+    private readonly List<SurvivalAzazelBehaviour> bosses = new();
+    private readonly Dictionary<int, (Behavior Owner, PlayersFocusingMeWait Task, int Frame)> focusTicks = new();
+    private Behavior calmTree;
+    private ShouldCalmDown calm;
+    private float nextScan;
+    private static ProgressSource active;
+
+    internal readonly List<ProgressValue> Self = new(2);
+    internal readonly List<ProgressTarget> Targets = new();
+
+    // Parallel branches can finish between HUD samples. Observe the actual timer update.
+    internal static void AfterFocusTick(PlayersFocusingMeWait __instance)
+    {
+        if (active == null) return;
+        var behavior = __instance.Owner;
+        if (behavior && behavior.GetComponentInParent<SurvivalAzazelBehaviour>()) active.focusTicks[behavior.GetInstanceID()] = (behavior, __instance, Time.frameCount);
+    }
+
+    // The manor countdown is local to this coroutine. Observe its actual
+    // remaining time, including early releases and pauses, without changing it.
+    internal static void AfterLumpTick(LumpTimer __instance, bool __result)
+    {
+        if (active == null) return;
+        var lump = __instance.__4__this;
+        if (!lump) return;
+        int id = lump.GetInstanceID();
+        if (__result) active.timers[id] = __instance;
+        else active.timers.Remove(id);
+    }
+
+    internal void Read(NolanBehaviour owner)
+    {
+        active = this;
+        Self.Clear();
+        Targets.Clear();
+        holds.Clear();
+        outgoing.Clear();
+        float now = Time.unscaledTime;
+        bool online = BoltNetwork.IsRunning && !BoltNetwork.IsSinglePlayer;
+        if (online) channel.Poll(now, settings.Flag(Key.SelfProgress) || settings.Flag(Key.TeammateProgress) ||
+            settings.Flag(Key.BossProgress) || settings.Flag(Key.MinionProgress));
+        else channel.Dispose();
+        if (!settings.AnyProgress && !channel.Publishing) return;
+        if (Time.unscaledTime >= nextScan)
+        {
+            bosses.Clear();
+            if (settings.Flag(Key.BossProgress) || channel.Publishing)
+                foreach (var boss in Object.FindObjectsOfType<SurvivalAzazelBehaviour>())
+                    if (boss) bosses.Add(boss);
+            teammates.Clear();
+            webs.Clear();
+            lumps.Clear();
+            if (settings.Flag(Key.TeammateProgress))
+                foreach (var loader in Object.FindObjectsOfType<CharacterLoader>()) teammates.Add(loader);
+            if (settings.Flag(Key.ObstacleProgress))
+            {
+                foreach (var web in Object.FindObjectsOfType<InnWebController>()) webs.Add(web);
+                foreach (var lump in Object.FindObjectsOfType<ManorLumpController>()) lumps.Add(lump);
+            }
+            nextScan = Time.unscaledTime + .5f;
+        }
+
+        foreach (var boss in bosses) if (boss) diagnostics.Track(boss);
+        diagnostics.Begin(owner, !online ? "solo" : BoltNetwork.IsServer ? "host" : "guest", settings.Flag(Key.BossProgress));
+        if (online && !BoltNetwork.IsServer)
+        {
+            guest ??= new GuestProgress(settings, diagnostics);
+            guest.Read(owner, channel.Remote(now), Targets, Hold);
+        }
+        else
+        {
+            guest = null;
+            ReadTasks();
+        }
+        focusTicks.Clear();
+        diagnostics.End();
+        if (owner && settings.Flag(Key.BossProgress) && settings.Flag(Key.CalmHint)) ReadHints(owner);
+        foreach (var (id, timer) in timers)
+        {
+            var lump = timer.__4__this;
+            if (!lump || !lump.isActiveAndEnabled || !Attached(lump.entity) || !lump.state.On ||
+                !timer.player || lump.state.HoldingPlayer != timer.player)
+            {
+                timers.Remove(id);
+                continue;
+            }
+            Hold(timer.player, new(ProgressKind.Restraint, Progress.Burn(timer._duration_5__2, lump.TIME_TO_KNOCKOUT)));
+        }
+        channel.Send(outgoing, now);
+        if (settings.Flag(Key.SelfProgress) && Ready(owner))
+            PlayerDamage(owner.entity, owner.poisonAttribute?.Value ?? 0, null);
+        if (settings.Flag(Key.TeammateProgress))
+            foreach (var loader in teammates)
+            {
+                if (!loader || !loader.hasLoadedOutfit || !loader.hipsTransform || !loader.behaviour ||
+                    loader.behaviour == owner || !Attached(loader.entity)) continue;
+                var entity = loader.entity;
+                if (Rules.Local(entity.HasControl, entity.IsOwner, entity.IsControlled) || !Ready(loader.behaviour)) continue;
+                PlayerDamage(entity, loader.state.Poison, loader);
+            }
+        if (settings.Flag(Key.ObstacleProgress)) ReadObstacles();
+    }
+
+    private static bool Attached(BoltEntity entity) => entity && entity.IsAttached;
+
+    internal static bool Ready(NolanBehaviour player) => player && player.isActiveAndEnabled &&
+        !player.IsCrawling() && !player.IsBeingKnockedOut() && !player.IsBeingCarried() && !player.jumpScareActive;
+
+    private void Hold(BoltEntity victim, ProgressValue value)
+    {
+        if (!Attached(victim) || !(value.Fraction > 0)) return;
+        int id = victim.GetInstanceID();
+        if (holds.GetValueOrDefault(id).Fraction >= value.Fraction) return;
+        holds[id] = value;
+        Publish(victim, value);
+    }
+
+    private void Publish(BoltEntity entity, ProgressValue value)
+    {
+        if (!channel.Publishing || !Attached(entity) || value.Estimated || !(value.Fraction > 0)) return;
+        var id = entity.NetworkId.PackedValue;
+        if (id == 0) return;
+        var entry = new ProgressEntry(id, value);
+        for (int i = 0; i < outgoing.Count; i++)
+            if (outgoing[i].Entity == id) { outgoing[i] = entry; return; }
+        if (outgoing.Count < ProgressProtocol.MaxTargets) outgoing.Add(entry);
+    }
+
+    private void PlayerDamage(BoltEntity entity, float damage, CharacterLoader teammate)
+    {
+        if (!Attached(entity)) return;
+        Add(new(ProgressKind.Injury, Progress.Injury(damage)));
+        Add(holds.GetValueOrDefault(entity.GetInstanceID()));
+
+        void Add(ProgressValue value)
+        {
+            if (value.Fraction <= 0) return;
+            if (teammate) Targets.Add(new(teammate.transform, teammate.hipsTransform, null, value));
+            else Self.Add(value);
+        }
+    }
+
+    private void ReadObstacles()
+    {
+        foreach (var web in webs)
+        {
+            if (!web || !web.isActiveAndEnabled || !web.webParent || !web.webParent.activeInHierarchy ||
+                !Attached(web.entity) || !web.state.On) continue;
+            float amount = Progress.Burn(web.fryDuration, web.timeToFry);
+            if (amount > 0 && amount < 1)
+                Targets.Add(new(web.transform, web.webParent.transform, web.playerBlockingCollider, new(ProgressKind.Break, amount)));
+        }
+        foreach (var lump in lumps)
+        {
+            if (!lump || !lump.isActiveAndEnabled || !lump.lump || !lump.lump.gameObject.activeInHierarchy ||
+                !Attached(lump.entity) || !lump.state.On) continue;
+            float amount = Progress.Burn(lump.fryDuration, lump.timeToFry);
+            if (amount > 0 && amount < 1)
+                Targets.Add(new(lump.transform, lump.lump, lump.triggerCollider, new(ProgressKind.Break, amount)));
+        }
+    }
+
+    private void ReadHints(NolanBehaviour owner)
+    {
+        var mode = (CalmHintMode)settings[Key.CalmHint];
+        if (mode == CalmHintMode.UV && !owner.IsFrying()) return;
+        var globals = GlobalVariables.Instance;
+        if (!globals) return;
+        float range = globals.GetVariable("FryingDistance")?.TryCast<SharedFloat>()?.Value ?? 0;
+        if (!float.IsFinite(range) || range <= 0) return;
+        foreach (var boss in bosses)
+        {
+            if (!boss || !boss.isActiveAndEnabled || !Attached(boss.entity) || boss.state.IsHidden) continue;
+            if (mode == CalmHintMode.Aim && !boss.m_CapsuleCollider) continue;
+            var root = boss.transform;
+            if ((owner.transform.position - root.position).sqrMagnitude > range * range ||
+                mode == CalmHintMode.UV && !owner.FocusHitAI(root)) continue;
+            bool activeTimer = false;
+            foreach (var target in Targets)
+                if (target.Root == root && target.Value.Kind == ProgressKind.Calm) { activeTimer = true; break; }
+            if (activeTimer) continue;
+            ProgressKind kind;
+            if (boss.IsCalmingDown() || boss.state.AbilityIntData == 912) kind = ProgressKind.Calming;
+            else if (boss.HasEnragedEyes()) kind = ProgressKind.Immune;
+            else if (boss.IsEnraged() || boss.m_IsEnraged || owner.annaEnraged ||
+                boss.state.AbilityIntData == 911) continue;
+            else kind = ProgressKind.Peaceful;
+            Targets.Add(new(root, root, boss.m_CapsuleCollider, new(kind, 1), AimRange: mode == CalmHintMode.Aim ? range : 0));
+        }
+    }
+
+    private void ReadTasks()
+    {
+        var manager = BehaviorManager.instance;
+        if (!manager) return;
+        if (channel.Publishing || settings.Flag(Key.BossProgress))
+            foreach (var (owner, task, frame) in focusTicks.Values)
+                if (owner && owner.isActiveAndEnabled && !owner.isPaused && Time.frameCount - frame <= 1)
+                    ReadFocus(manager, owner, task);
+        var trees = manager.BehaviorTrees;
+        if (trees == null) return;
+        bool readHolds = channel.Publishing || settings.Flag(Key.SelfProgress) || settings.Flag(Key.TeammateProgress);
+        bool readMinions = channel.Publishing || settings.Flag(Key.MinionProgress);
+        if (!readHolds && !readMinions) return;
+        // Like BehaviorManager.GetActiveTasks, only the top of each active
+        // branch is executing. Reading these stacks avoids a new list per AI.
+        for (int i = 0; i < trees.Count; i++)
+        {
+            var tree = trees[i];
+            var behavior = tree.behavior;
+            if (!behavior || behavior.isPaused || tree.destroyBehavior) continue;
+            var stacks = tree.activeStack;
+            var tasks = tree.taskList;
+            if (stacks == null || tasks == null) continue;
+            for (int j = 0; j < stacks.Count; j++)
+            {
+                var stack = stacks[j];
+                if (stack == null || stack.Count == 0) continue;
+                int index = stack.Peek();
+                if (index < 0 || index >= tasks.Count) continue;
+                var task = tasks[index];
+                if (readMinions && task?.TryCast<PlayersFocusingMeWait>() is { } focus &&
+                    !behavior.GetComponentInParent<SurvivalAzazelBehaviour>())
+                    ReadFocus(manager, behavior, focus);
+                else if (readHolds && task?.TryCast<Wait>() is { } wait && wait.waitTime?.Name == "DemonKnockoutDelay")
+                {
+                    var demon = behavior.GetComponent<SurvivalDemonBehaviour>();
+                    if (demon && Attached(demon.entity))
+                        Hold(demon.GetHeldPlayer(), new(ProgressKind.Restraint,
+                            Progress.Elapsed(Time.time - wait.startTime, wait.waitDuration)));
+                }
+            }
+        }
+    }
+
+    private void ReadFocus(BehaviorManager manager, Behavior behavior, PlayersFocusingMeWait task)
+    {
+        var boss = behavior.GetComponentInParent<SurvivalAzazelBehaviour>();
+        var trace = boss ? diagnostics.Track(boss) : null;
+        if (trace != null) trace.Focus = task;
+        void Skip(string reason) { if (trace != null) trace.Reason = reason; }
+        if (task.numPlayersFocusingMe?.Value is not > 0) { Skip("no-focusing-player"); return; }
+        if (task.waitTime == null || task.players?.Value == null) { Skip("missing-timer-input"); return; }
+        float amount = Progress.Focus(task.waitDuration, task.waitTime.Value, task.players.Value.Count);
+        if (amount <= 0) { Skip("timer-not-advanced"); return; }
+        if (!boss)
+        {
+            var burn = new ProgressValue(ProgressKind.Burn, amount);
+            if (channel.Publishing) Publish(behavior.GetComponent<BoltEntity>(), burn);
+            if (settings.Flag(Key.MinionProgress))
+                Targets.Add(new(behavior.transform, behavior.transform, behavior.GetComponent<Collider>(), burn));
+            return;
+        }
+        if (!settings.Flag(Key.BossProgress) && !channel.Publishing) { Skip("option-off"); return; }
+        if (!Attached(boss.entity)) { Skip("detached"); return; }
+        if (boss.IsCalmingDown()) { Skip("already-calming"); return; }
+        if (boss.HasEnragedEyes()) { Skip("enraged-eyes"); return; }
+        if (calmTree != behavior || calm == null)
+        {
+            calmTree = behavior;
+            calm = null;
+            var tasks = manager.GetTaskList(behavior);
+            if (tasks == null) { Skip("missing-task-list"); return; }
+            for (int i = 0; i < tasks.Count; i++)
+                if (tasks[i]?.TryCast<ShouldCalmDown>() is { } check) { calm = check; break; }
+        }
+        if (calm == null) { Skip("no-calm-task"); return; }
+        if (calm.disableCalmDown == null) { Skip("missing-calm-flag"); return; }
+        if (calm.disableCalmDown.Value) { Skip("calm-disabled"); return; }
+        if (calm.staggerCount == null) { Skip("missing-stagger-count"); return; }
+        int completed = calm.staggerCount.Value;
+        trace.Count = completed;
+        var thresholds = calm.staggersToCalmDown?.Value;
+        if (thresholds == null || thresholds.Count == 0) { Skip("missing-thresholds"); return; }
+        int stage = calm.mapController ? calm.mapController.GetMapProgress() :
+            calm.burnController ? calm.burnController.NumBurntObjects() : 0;
+        trace.Stage = stage;
+        if (stage < 0) { Skip("negative-stage"); return; }
+        int threshold = thresholds[Math.Min(stage, thresholds.Count - 1)];
+        trace.Threshold = threshold;
+        var value = Progress.Calm(completed, amount, threshold, BoltNetwork.IsSinglePlayer);
+        trace.Value = value;
+        trace.Reason = value.Fraction <= 0 ? "invalid-or-complete" :
+            settings.Flag(Key.BossProgress) ? "active" : "publish-only";
+        Publish(boss.entity, value);
+        if (value.Fraction > 0 && settings.Flag(Key.BossProgress))
+            Targets.Add(new(boss.transform, boss.transform, boss.m_CapsuleCollider, value, trace));
+    }
+
+    public void Dispose()
+    {
+        if (active == this) active = null;
+        channel.Dispose();
+        timers.Clear();
+    }
+}

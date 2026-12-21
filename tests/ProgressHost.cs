@@ -13,8 +13,8 @@ namespace UnityEngine
 {
     internal static partial class Time
     {
-        public static float time = default;
-        public static int frameCount = default;
+        public static float time;
+        public static int frameCount;
     }
     internal enum HumanBodyBones { Chest }
     internal class Avatar : Object { public bool isValid = true; }
@@ -22,14 +22,14 @@ namespace UnityEngine
     {
         public Avatar avatar = new();
         public bool isHuman = true;
-        public Transform Chest = default;
+        public Transform Chest;
         public Transform GetBoneTransform(HumanBodyBones bone) => Chest;
     }
     internal struct Ray { }
     internal partial class Camera
     {
         public Ray ViewportPointToRay(Vector3 point) => new();
-        public static CameraCallback onPreRender = default;
+        public static CameraCallback onPreRender;
         public Vector3 WorldToViewportPoint(Vector3 position) => position - transform.position;
     }
     internal record struct Vector2(float x, float y)
@@ -41,14 +41,14 @@ namespace UnityEngine
     internal class Collider : MonoBehaviour
     {
         public bool enabled = true;
-        public Bounds bounds = default;
+        public Bounds bounds;
         public bool Aimed { get; set; }
         public bool Raycast(Ray ray, out RaycastHit hit, float range) { hit = default; return Aimed; }
     }
     internal struct RaycastHit { public Collider collider; public Vector3 point { get; set; } }
     internal static class Physics
     {
-        public static Func<Vector3, Collider> Obstacle = default;
+        public static Func<Vector3, Collider> Obstacle;
         public static bool Linecast(Vector3 origin, Vector3 end, out RaycastHit hit, int layers, QueryTriggerInteraction mode)
         {
             hit = new RaycastHit { collider = Obstacle?.Invoke(end) };
@@ -60,8 +60,8 @@ namespace UnityEngine
     internal enum TextAnchor { MiddleCenter }
     internal class RectTransform : Transform
     {
-        public Vector2 anchorMin = default, anchorMax = default, sizeDelta, anchoredPosition = default;
-        public Vector3 localScale = default;
+        public Vector2 anchorMin, anchorMax, sizeDelta, anchoredPosition;
+        public Vector3 localScale;
         public (float width, float height) rect => parent is RectTransform r && anchorMax == Vector2.one
             ? r.rect : (sizeDelta.x, sizeDelta.y);
     }
@@ -96,39 +96,39 @@ namespace UnityEngine.UI
 {
     internal class Image : MonoBehaviour
     {
-        public bool raycastTarget = true, enabled = default;
+        public bool raycastTarget = true, enabled;
         public Color color;
         public float fillAmount;
         public RectTransform rectTransform => (RectTransform)transform;
     }
     internal class Text : MonoBehaviour
     {
-        public Font font = default;
-        public Color color = default;
-        public string text = default;
-        public bool raycastTarget = true, supportRichText = default, resizeTextForBestFit = default;
-        public int fontSize = default, resizeTextMinSize = default, resizeTextMaxSize = default;
-        public TextAnchor alignment = default;
+        public Font font;
+        public Color color;
+        public string text;
+        public bool raycastTarget = true, supportRichText, resizeTextForBestFit;
+        public int fontSize, resizeTextMinSize, resizeTextMaxSize;
+        public TextAnchor alignment;
     }
     internal class Outline : MonoBehaviour
     {
-        public Color effectColor = default;
-        public Vector2 effectDistance = default;
+        public Color effectColor;
+        public Vector2 effectDistance;
     }
 }
 namespace Opsive.UltimateCharacterController.UI
 {
     internal class SurvivalMessageMonitor : MonoBehaviour
     {
-        public UnityEngine.UI.Image m_LongInteractIcon = default, m_LongInteractIconBG = default;
-        public UnityEngine.UI.Text m_Text = default;
+        public UnityEngine.UI.Image m_LongInteractIcon, m_LongInteractIconBG;
+        public UnityEngine.UI.Text m_Text;
     }
 }
 internal class GameUI : MonoBehaviour
 {
-    public CanvasGroup messageMonitorCanvasGroup = default;
+    public CanvasGroup messageMonitorCanvasGroup;
     public UnityEngine.UI.Image m_beingRevivedIcon { get; set; }
-    public bool Open = default;
+    public bool Open;
     public bool UIOpen() => Open;
 }
 namespace Photon.Bolt
@@ -140,17 +140,17 @@ namespace Photon.Bolt
         public static BoltEntity FindEntity(NetworkId id) =>
             UnityEngine.Object.Scene.OfType<BoltEntity>().FirstOrDefault(b => b.NetworkId == id);
     }
-    internal class PlayerState { public float Poison = default; }
-    internal class ObjectState { public bool On = true; public BoltEntity HoldingPlayer = default; }
+    internal class PlayerState { public float Poison; }
+    internal class ObjectState { public bool On = true; public BoltEntity HoldingPlayer; }
 }
 internal partial class CharacterLoader { public PlayerState state = new(); }
 internal partial class NolanBehaviour
 {
-    public BoltEntity entity = default;
-    public GameUI gameUI = default;
+    public BoltEntity entity;
+    public GameUI gameUI;
     public AttributeValue<float> poisonAttribute = new();
     public bool annaEnraged { get; set; }
-    public bool Carried = default, jumpScareActive = default;
+    public bool Carried, jumpScareActive;
     public Transform transform = new GameObject("player").transform;
     public HashSet<Transform> Hits = [];
     public bool FocusHitAI(Transform other) => Hits.Contains(other);
@@ -159,17 +159,17 @@ internal partial class NolanBehaviour
 }
 internal partial class SurvivalDemonBehaviour
 {
-    public BoltEntity entity = default, victim = default;
+    public BoltEntity entity, victim;
     public bool staggered { get; set; }
     public BoltEntity GetHeldPlayer() => victim;
 }
 internal partial class SurvivalAzazelBehaviour
 {
-    public BoltEntity entity = default;
+    public BoltEntity entity;
     public Collider m_CapsuleCollider { get; set; }
     public bool m_IsEnraged { get; set; }
     public bool IsEnraged() => m_IsEnraged;
-    public bool Immune = default, Calming = default;
+    public bool Immune, Calming;
     public MapController mapController = new();
     public SurvivalObjectBurnController burnController = new();
     public EnemyState state = new();
@@ -181,66 +181,66 @@ internal class EnemyState
 {
     public bool IsHidden { get; set; }
     public bool MultipleFocus { get; set; }
-    public int AbilityIntData = default;
+    public int AbilityIntData;
 }
 internal class InnWebController : MonoBehaviour
 {
-    public BoltEntity entity = default;
+    public BoltEntity entity;
     public ObjectState state = new();
     public GameObject webParent = new("web");
     public Collider playerBlockingCollider = new();
-    public float fryDuration = default, timeToFry = default;
+    public float fryDuration, timeToFry;
 }
 internal class ManorLumpController : MonoBehaviour
 {
-    public BoltEntity entity = default;
+    public BoltEntity entity;
     public ObjectState state = new();
     public Transform lump = new GameObject("lump").transform;
     public Collider triggerCollider = new();
-    public float fryDuration = default, timeToFry = default, TIME_TO_KNOCKOUT = default;
+    public float fryDuration, timeToFry, TIME_TO_KNOCKOUT;
     public class _WaitToKnockout_d__68
     {
-        public ManorLumpController __4__this = default;
-        public BoltEntity player = default;
-        public float _duration_5__2 = default;
+        public ManorLumpController __4__this;
+        public BoltEntity player;
+        public float _duration_5__2;
     }
 }
 internal sealed class AttributeValue<T>
 {
-    public T Value = default;
+    public T Value;
     public string Name { get; set; }
 }
 internal class MapController : MonoBehaviour
 {
-    public int Progress = default;
+    public int Progress;
     public int GetMapProgress() => Progress;
 }
 internal class SurvivalObjectBurnController : MonoBehaviour
 {
-    public int Burnt = default;
+    public int Burnt;
     public int NumBurntObjects() => Burnt;
 }
 namespace BehaviorDesigner.Runtime
 {
     internal class GlobalVariables : MonoBehaviour
     {
-        public static GlobalVariables Instance = default;
+        public static GlobalVariables Instance;
         public Dictionary<string, UnityEngine.Object> Values = [];
         public UnityEngine.Object GetVariable(string key) => Values.GetValueOrDefault(key);
     }
-    internal class SharedIntList : UnityEngine.Object { public List<int> Value = default; }
+    internal class SharedIntList : UnityEngine.Object { public List<int> Value; }
     internal class SharedBool : UnityEngine.Object { public bool Value { get; set; } }
-    internal class SharedFloat : UnityEngine.Object { public float Value = default; }
-    internal class Behavior : MonoBehaviour { public bool isPaused = default; }
+    internal class SharedFloat : UnityEngine.Object { public float Value; }
+    internal class Behavior : MonoBehaviour { public bool isPaused; }
     internal class BehaviorManager : MonoBehaviour
     {
-        public static BehaviorManager instance = default;
+        public static BehaviorManager instance;
         public List<BehaviorTree> BehaviorTrees = new();
         public List<Tasks.Task> GetTaskList(Behavior owner) => BehaviorTrees.Find(t => t.behavior == owner)?.taskList;
         public class BehaviorTree
         {
             public Behavior behavior = new();
-            public bool destroyBehavior = default;
+            public bool destroyBehavior;
             public List<Stack<int>> activeStack = [];
             public List<Tasks.Task> taskList = [];
         }
@@ -252,7 +252,7 @@ namespace BehaviorDesigner.Runtime.Tasks
     internal class Wait : Task
     {
         public AttributeValue<float> waitTime = new();
-        public float startTime = default, waitDuration = default;
+        public float startTime, waitDuration;
     }
     internal class PlayersFocusingMeWait : Task
     {
@@ -260,14 +260,14 @@ namespace BehaviorDesigner.Runtime.Tasks
         public AttributeValue<float> waitTime = new();
         public AttributeValue<int> numPlayersFocusingMe = new();
         public AttributeValue<List<GameObject>> players = new();
-        public float waitDuration = default;
+        public float waitDuration;
     }
     internal class ShouldCalmDown : Task
     {
         public AttributeValue<bool> disableCalmDown = new();
         public AttributeValue<int> staggerCount = new();
         public AttributeValue<List<int>> staggersToCalmDown = new();
-        public MapController mapController = default;
-        public SurvivalObjectBurnController burnController = default;
+        public MapController mapController;
+        public SurvivalObjectBurnController burnController;
     }
 }

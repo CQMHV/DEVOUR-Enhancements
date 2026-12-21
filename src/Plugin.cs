@@ -35,6 +35,10 @@ public sealed class Plugin : BasePlugin
             harmony.Patch(AccessTools.DeclaredMethod(typeof(CharacterLocomotion), "UpdateMotorThrottle", Type.EmptyTypes),
                 prefix: new HarmonyMethod(typeof(Player), nameof(Player.BeforeMotor)),
                 finalizer: new HarmonyMethod(typeof(Player), nameof(Player.AfterMotor)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(BehaviorDesigner.Runtime.Tasks.PlayersFocusingMeWait),
+                "OnUpdate", Type.EmptyTypes), postfix: new HarmonyMethod(typeof(ProgressSource), nameof(ProgressSource.AfterFocusTick)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(ManorLumpController._WaitToKnockout_d__68),
+                "MoveNext", Type.EmptyTypes), postfix: new HarmonyMethod(typeof(ProgressSource), nameof(ProgressSource.AfterLumpTick)));
             harmony.Patch(AccessTools.DeclaredMethod(typeof(UdpKit.Platform.Photon.PhotonPoller),
                 "OnEvent", [typeof(ExitGames.Client.Photon.EventData)]),
                 postfix: new HarmonyMethod(typeof(ProgressChannel), nameof(ProgressChannel.OnEvent)));
@@ -67,7 +71,8 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
     private ItemHighlights items;
     private ActorHighlights actors;
     private Effects effects;
-    private bool stopped, effectsFailed, beamFailed, playerFailed, itemsFailed, actorsFailed;
+    private ProgressHud progress;
+    private bool stopped, effectsFailed, beamFailed, playerFailed, itemsFailed, actorsFailed, progressFailed;
 
     private void Update()
     {
@@ -154,6 +159,32 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
                 actors = null;
             }
         }
+        if (!progressFailed)
+        {
+            try
+            {
+                bool serving = (progress != null || player?.Owner) && BoltNetwork.IsRunning &&
+                    BoltNetwork.IsServer && !BoltNetwork.IsSinglePlayer;
+                bool show = !playerFailed && (serving || (player.Owner && Plugin.Options.AnyProgress));
+                if (progress != null && (!show || (!serving && progress.Owner != player.Owner)))
+                {
+                    progress.Dispose();
+                    progress = null;
+                }
+                if (show)
+                {
+                    progress ??= new ProgressHud(player, Plugin.Options);
+                    progress.Tick();
+                }
+            }
+            catch (Exception e)
+            {
+                progressFailed = true;
+                Plugin.LogError(e);
+                progress?.Dispose();
+                progress = null;
+            }
+        }
         if (!effectsFailed)
         {
             try
@@ -186,6 +217,7 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
     {
         if (stopped) return;
         stopped = true;
+        progress?.Dispose();
         actors?.Dispose();
         items?.Dispose();
         beam?.Dispose();

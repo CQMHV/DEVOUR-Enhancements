@@ -24,6 +24,9 @@ internal static class ProgressTests
         player.Camera.transform.position = default;
         MathAndLayout(check);
         Bodies(check);
+        Sources(owner, settings, check);
+        Display(player, settings, check);
+        ProgressNetworkTests.Run(owner, settings, check);
         Time.unscaledTime = start;
         player.Camera.transform.position = position;
         Object.Scene = [];
@@ -159,4 +162,278 @@ internal static class ProgressTests
         }
     }
 
+    private static void Sources(NolanBehaviour owner, Settings settings, Action<bool, string> check)
+    {
+        void Set(Key key, bool enabled) => settings.Set(Option.All[(int)key], enabled ? 1 : 0);
+        Time.unscaledTime = Time.time = 12;
+        BoltNetwork.IsSinglePlayer = true;
+        owner.poisonAttribute.Value = 37;
+        var teammate = new CharacterLoader { entity = Entity(6), behaviour = new NolanBehaviour(), hipsTransform = new Transform() };
+        teammate.state.Poison = 59;
+        var web = new InnWebController { entity = Entity(10), fryDuration = 3, timeToFry = 4 };
+        var lump = new ManorLumpController { entity = Entity(11), fryDuration = 1, timeToFry = 4, TIME_TO_KNOCKOUT = 4 };
+        var timer = new ManorLumpController._WaitToKnockout_d__68
+            { __4__this = lump, player = owner.entity, _duration_5__2 = 3 };
+        lump.state.HoldingPlayer = owner.entity;
+        Object.Scene = [teammate, web, lump];
+        var manager = BehaviorManager.instance = new();
+        var boss = new SurvivalAzazelBehaviour { entity = Entity(12) };
+        var tree = Focus(1.005f, 3, 1);
+        tree.behavior.gameObject.Component = boss;
+        var focus = (PlayersFocusingMeWait)tree.taskList[0];
+        focus.Owner = tree.behavior;
+        tree.activeStack.Clear(); // Kai's parallel branch is absent at the HUD sample.
+        var calm = new ShouldCalmDown { mapController = new() { Progress = 1 }, burnController = new() { Burnt = 0 } };
+        calm.disableCalmDown.Value = false;
+        calm.staggerCount.Value = 1;
+        calm.staggersToCalmDown.Value = [1, 5];
+        tree.taskList.Add(calm);
+        var first = Focus(.5f, 2, 2);
+        var second = Focus(1, 2, 3);
+        var wait = new Wait { waitDuration = 5, startTime = 10 };
+        wait.waitTime.Name = "DemonKnockoutDelay";
+        var demon = new SurvivalDemonBehaviour { entity = Entity(15), victim = owner.entity };
+        var grip = new Tree { taskList = [wait], activeStack = [new Stack<int>([0])] };
+        grip.behavior.Component = demon;
+        manager.BehaviorTrees = [first, second, tree, grip];
+        Plugin.Messages.Clear();
+        using var data = new ProgressSource(settings);
+        data.Read(owner);
+        void Read()
+        {
+            ProgressSource.AfterFocusTick(focus);
+            data.Read(owner);
+        }
+        Plugin.Messages.Clear();
+        IEnumerable<ProgressValue> Values(ProgressKind kind) => data.Targets.Select(t => t.Value).Where(v => v.Kind == kind);
+        Read();
+        check(data.Self.Count == 2 && data.Self[0].Percent == 37 && data.Self[1].Percent == 40, "direct injury and grip");
+        check(Values(ProgressKind.Injury).Single().Percent == 59, "read remote state, not remote attribute");
+        check(Values(ProgressKind.Break).Select(v => v.Percent).SequenceEqual(new[] { 25, 75 }), "two objects");
+        check(Values(ProgressKind.Burn).Select(v => v.Percent).SequenceEqual(new[] { 75, 50 }), "two enemies");
+        check(Values(ProgressKind.Calm).Single() is { Required: 3, Staggers: 1, Percent: 50 }, "map and solo calculation");
+        check(Plugin.Messages.Any(s => s.Contains("[Calm]") && s.Contains("source=active") &&
+            s.Contains("remaining=") && s.Contains("stage=1 staggers=1 threshold=5 required=3 progress=50%")), "calm sample");
+        int logged = Plugin.Messages.Count;
+        Read();
+        check(Plugin.Messages.Count == logged, "no frame spam");
+        var target = data.Targets.Single(t => t.Value.Kind == ProgressKind.Calm);
+        boss.transform.position = new(.5f, .5f, 2);
+        Physics.Obstacle = _ => new Collider();
+        Skin(boss.transform, boss.transform.position);
+        check(!target.Project(new Camera(), 1, new ProgressBodies(), out _) && Plugin.Messages.Last().Contains("hud=occluded"), "occlusion logged");
+        Physics.Obstacle = null;
+        Time.unscaledTime += .51f;
+        Read();
+        check(Plugin.Messages.Count == logged + 2 && Plugin.Messages.Last().Contains("source=active"), "sample sustained focus");
+        tree.behavior.isPaused = true;
+        Time.unscaledTime += .2f;
+        Read();
+        check(Plugin.Messages.Last().Contains("no-active-focus-task"), "missing task logged");
+        tree.behavior.isPaused = false;
+        Time.unscaledTime += .2f;
+        Read();
+        ProgressSource.AfterLumpTick(timer, true);
+        Read();
+        check(data.Self[1].Percent == 40, "most imminent restraint wins");
+        timer._duration_5__2 = 1;
+        Read();
+        check(data.Self[1].Percent == 75, "manor timer advances from actual coroutine");
+        ProgressSource.AfterLumpTick(timer, false);
+        wait.waitTime.Name = "DemonFocusTolerance";
+        Read();
+        check(data.Self.Count == 1, "released and unrelated wait ignored");
+        wait.waitTime.Name = "DemonKnockoutDelay";
+        demon.victim = teammate.entity;
+        Read();
+        check(Values(ProgressKind.Restraint).Single().Percent == 40, "teammate caught");
+        teammate.behaviour.Knockout = true;
+        owner.poisonAttribute.Value = 12;
+        web.fryDuration = 3.5f;
+        lump.state.On = false;
+        Time.unscaledTime += .2f;
+        boss.Immune = true;
+        first.behavior.isPaused = true;
+        ((PlayersFocusingMeWait)second.taskList[0]).numPlayersFocusingMe.Value = 0;
+        Read();
+        check(data.Self.Single().Percent == 12 && data.Targets.Single().Value.Percent == 13, "recovery, immunity and release");
+        check(Plugin.Messages.Last().Contains("source=enraged-eyes"), "red eyes reason");
+        first.behavior.isPaused = false;
+        first.destroyBehavior = true;
+        boss.Immune = false;
+        boss.Calming = true;
+        owner.Crawling = true;
+        web.state.On = false;
+        Read();
+        check(data.Targets.Count == 0 && data.Self.Count == 0, "down, destroyed, calming");
+        boss.Calming = false;
+        calm.mapController = null;
+        calm.burnController.Burnt = 95;
+        BoltNetwork.IsSinglePlayer = false;
+        owner.Crawling = false;
+        Read();
+        check(Values(ProgressKind.Calm).Single().Required == 5, "last threshold and burn counter");
+        calm.disableCalmDown.Value = true;
+        Read();
+        check(!Values(ProgressKind.Calm).Any(), "calming disabled");
+        owner.Carried = true;
+        check(!ProgressSource.Ready(owner), "being carried");
+        owner.Carried = false;
+        owner.jumpScareActive = true;
+        check(!ProgressSource.Ready(owner), "execution");
+        owner.jumpScareActive = false;
+        owner.poisonAttribute.Value = 0;
+        teammate.behaviour.Knockout = false;
+        teammate.entity.HasControl = true;
+        Read();
+        check(data.Self.Count == 0 && data.Targets.Count == 0, "no duplicate local loader");
+        teammate.entity.HasControl = false;
+        teammate.entity.IsAttached = false;
+        Read();
+        check(data.Targets.Count == 0, "teammate detached");
+        first.destroyBehavior = false;
+        Set(Key.MinionProgress, false);
+        Read();
+        check(data.Targets.Count == 0, "minion setting");
+        Set(Key.MinionProgress, true);
+        Read();
+        check(data.Targets.Single().Value.Kind == ProgressKind.Burn, "minion setting restored");
+        Object.Scene = [];
+        BehaviorManager.instance = null;
+    }
+
+    private static void Display(Player player, Settings settings, Action<bool, string> check)
+    {
+        var owner = player.Owner;
+        GameObject Rect(string name) => new(name, typeof(RectTransform));
+        var canvas = Rect("canvas");
+        ((RectTransform)canvas.transform).sizeDelta = new(1280, 720);
+        var prompt = Rect("prompt");
+        prompt.transform.SetParent(canvas.transform, false);
+        var monitor = prompt.AddComponent<SurvivalMessageMonitor>();
+        var group = prompt.AddComponent<CanvasGroup>();
+        group.Component = monitor;
+        var ui = owner.gameUI = new GameUI { messageMonitorCanvasGroup = group };
+        var fill = monitor.m_LongInteractIcon = Rect("fill").AddComponent<Image>();
+        fill.fillAmount = .38f;
+        fill.rectTransform.sizeDelta = new(60, 60);
+        var bg = monitor.m_LongInteractIconBG = Rect("bg").AddComponent<Image>();
+        bg.fillAmount = 0;
+        var nativeText = monitor.m_Text = Rect("label").AddComponent<Text>();
+        nativeText.font = new Font();
+        var web = new InnWebController { timeToFry = 4, fryDuration = 3, entity = Entity(120) };
+        web.playerBlockingCollider.bounds = new(new(.2f, .5f, 1), default);
+        web.playerBlockingCollider.transform.SetParent(web.transform, false);
+        Object.Scene = [web];
+        owner.poisonAttribute.Value = 36;
+        LocalizationApi.Publish("chinese");
+        using var hud = new ProgressHud(player, settings);
+        GameObject[] Active() => GameObject.Widgets.Where(o => o.Name == "Progress" && o.activeInHierarchy).ToArray();
+        Text Label(GameObject ring, string name) => GameObject.Widgets.Single(o =>
+            o.Name == name && o.transform.Parent == ring.transform).GetComponent<Text>();
+        void Tick()
+        {
+            Time.unscaledTime += .1f;
+            Time.frameCount++;
+            hud.Tick();
+            Camera.onPreRender.Invoke(player.Camera);
+        }
+        hud.Tick();
+        Camera.onPreRender.Invoke(new Camera());
+        check(Active().Length == 0, "only gameplay camera");
+        Tick();
+        var bars = Active();
+        check(bars.Length == 2 && Label(bars[0], "Action").text == "倒地风险" && Label(bars[0], "Amount").text == "36%" &&
+            Label(bars[1], "Amount").text == "25%", "two rings in native canvas");
+        check(fill.fillAmount == .38f && bg.fillAmount == 0 && fill.raycastTarget &&
+            !GameObject.Widgets.Where(o => o.Name == "Image copy").Any(o => o.GetComponent<Image>().raycastTarget) &&
+            !Label(bars[0], "Amount").raycastTarget, "native fill and input unaffected");
+        var self = (RectTransform)bars[0].transform;
+        var world = (RectTransform)bars[1].transform;
+        var p = world.anchoredPosition;
+        player.Camera.transform.position = new(.1f, 0, 0);
+        Tick();
+        check(world.anchoredPosition.x < p.x && self.anchoredPosition.x == 640, "third person projects after motion");
+        Physics.Obstacle = _ => new Collider();
+        Tick();
+        check(Active().Length == 1, "wall occludes world target");
+        Physics.Obstacle = _ => web.playerBlockingCollider;
+        Tick();
+        check(Active().Length == 2, "web can be the obstruction");
+        Physics.Obstacle = null;
+        player.Camera.transform.position = default;
+        int allocated = GameObject.Widgets.Count;
+        var special = LocalizationApi.LanguageFont = new Font();
+        LocalizationApi.Publish("english", true);
+        Tick();
+        check(Label(bars[0], "Action").text == "Knockout risk" && Label(bars[1], "Action").font == special,
+            "live HUD translation and font change");
+        LocalizationApi.LanguageFont = null;
+        LocalizationApi.Publish("chinese", true);
+        ui.Open = true;
+        Tick();
+        check(Active().Length == 0, "menu hides progress");
+        ui.Open = false;
+        Tick();
+        check(Active().Length == 2 && GameObject.Widgets.Count == allocated &&
+            Label(bars[1], "Action").font == nativeText.font, "pool and native font restored");
+        web.entity.IsAttached = false;
+        owner.poisonAttribute.Value = 0;
+        Tick();
+        check(Active().Length == 0, "removed and healed");
+        var oldGlobals = GlobalVariables.Instance;
+        var globals = GlobalVariables.Instance = new GlobalVariables();
+        globals.Values["FryingDistance"] = new SharedFloat { Value = 8 };
+        var shape = new Collider { bounds = new(new(.5f, .5f, 1), default), Aimed = true };
+        var boss = new SurvivalAzazelBehaviour { entity = Entity(301), m_CapsuleCollider = shape };
+        Skin(boss.transform, shape.bounds.center);
+        Object.Scene = [boss];
+        owner.UV = false;
+        Time.unscaledTime += 1;
+        Tick();
+        string Amount() => Label(Active().Single(), "Amount").text;
+        check(Amount() == "无需镇静", "idle on aim without UV");
+        shape.Aimed = false;
+        Tick();
+        check(Active().Length == 0, "crosshair missed");
+        shape.Aimed = true;
+        boss.m_IsEnraged = true;
+        Tick();
+        check(Active().Length == 0, "missing timer does not mean calm");
+        boss.Immune = true;
+        Tick();
+        check(Amount() == "无法镇静", "red eyes");
+        Physics.Obstacle = _ => new Collider();
+        Tick();
+        check(Active().Length == 0, "no status through wall");
+        Physics.Obstacle = null;
+        boss.Calming = true;
+        Tick();
+        check(Amount() == "正在镇静", "calming");
+        var hint = Option.All[(int)Key.CalmHint];
+        settings.Set(hint, 1);
+        Tick();
+        check(Active().Length == 0, "UV required");
+        owner.UV = true;
+        owner.Hits.Add(boss.transform);
+        shape.Aimed = false;
+        Tick();
+        check(Amount() == "正在镇静", "UV hit");
+        boss.transform.position = new(0, 0, 9);
+        Tick();
+        check(Active().Length == 0, "out of range");
+        boss.transform.position = default;
+        settings.Set(hint, 0);
+        Tick();
+        check(Active().Length == 0, "hint disabled");
+        owner.Hits.Clear();
+        owner.UV = false;
+        settings.Set(hint, hint.Default);
+        GlobalVariables.Instance = oldGlobals;
+        hud.Dispose();
+        check(!GameObject.Widgets.Single(o => o.Name == "Action progress").Alive &&
+            Camera.onPreRender == null && fill && bg && prompt, "only owned UI destroyed");
+        owner.gameUI = null;
+        Object.Scene = [];
+    }
 }

@@ -35,7 +35,7 @@ namespace Photon.Realtime
     internal sealed class Player(int id)
     {
         public int ActorNumber => id;
-        public bool IsInactive = default;
+        public bool IsInactive;
         public readonly Hashtable CustomProperties = new();
         public bool SetCustomProperties(Hashtable props, object expected, object flags)
         {
@@ -53,7 +53,7 @@ namespace Photon.Realtime
     }
     internal sealed class RaiseEventOptions
     {
-        public Il2CppStructArray<int> TargetActors = default;
+        public Il2CppStructArray<int> TargetActors;
     }
     internal class LoadBalancingClient
     {

@@ -46,9 +46,9 @@ internal sealed class BossTrace(SurvivalAzazelBehaviour boss, int id)
 {
     internal SurvivalAzazelBehaviour Boss => boss;
     internal string Reason;
-    internal PlayersFocusingMeWait Focus = null;
-    internal int? Stage = null, Count = null, Threshold = null;
-    internal ProgressValue Value = default;
+    internal PlayersFocusingMeWait Focus;
+    internal int? Stage, Count, Threshold;
+    internal ProgressValue Value;
     private string lastReason, lastRole, lastHud;
     private bool lastUV;
     private float nextSample, nextChange, nextHud;

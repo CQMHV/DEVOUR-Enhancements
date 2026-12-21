@@ -111,7 +111,7 @@ namespace UnityEngine
         public GameObject gameObject => (GameObject)Owner;
         public Transform parent => Parent;
         public bool IsChildOf(Transform t) => t == this || (Parent && Parent.IsChildOf(t));
-        public Vector3 position = default;
+        public Vector3 position;
         public Vector3 lossyScale = new(1, 1, 1);
         public Vector3 TransformPoint(Vector3 point) => new(position.x + point.x * lossyScale.x,
             position.y + point.y * lossyScale.y, position.z + point.z * lossyScale.z);
@@ -126,7 +126,7 @@ namespace UnityEngine
     {
         public static List<GameObject> Created = [];
         public Transform transform = new();
-        public int layer = default;
+        public int layer;
         public bool activeInHierarchy => isActiveAndEnabled && Alive;
         public string name { get; }
         public GameObject(string name)
@@ -165,7 +165,7 @@ namespace UnityEngine
     }
     internal partial class Camera : MonoBehaviour
     {
-        public static Camera main = default;
+        public static Camera main;
         public int cullingMask = -1;
         public Matrix4x4 projectionMatrix = new(1, default, default);
         public Rendering.CameraEvent Stage;
@@ -182,7 +182,7 @@ namespace UnityEngine
             Buffer = null;
         }
         public bool stereoEnabled { get; set; }
-        public static CameraCallback onPreCull = default, onPostRender = default;
+        public static CameraCallback onPreCull, onPostRender;
         internal class CameraCallback(Action<Camera> callback)
         {
             public Action<Camera> Handler => callback;
@@ -221,13 +221,13 @@ namespace UnityEngine
     internal class Renderer : MonoBehaviour
     {
         public Bounds bounds = new(default, new(1, 1, 1));
-        public Rendering.ShadowCastingMode shadowCastingMode = default;
+        public Rendering.ShadowCastingMode shadowCastingMode;
         public bool enabled = true, forceRenderingOff = false, allowOcclusionWhenDynamic = true;
     }
     internal class MeshRenderer : Renderer
     {
-        public bool isPartOfStaticBatch = false, receiveShadows = default;
-        public Material[] sharedMaterials = default;
+        public bool isPartOfStaticBatch = false, receiveShadows;
+        public Material[] sharedMaterials;
     }
     internal class SkinnedMeshRenderer : Renderer
     {
@@ -261,12 +261,12 @@ namespace UnityEngine
     {
         public Vector3 Sample = new(.14f, 1.7f, -.22f);
         public bool isReadable = true, Dynamic;
-        public int subMeshCount = 1, vertexCount = 3, indexFormat = default;
+        public int subMeshCount = 1, vertexCount = 3, indexFormat;
         public SkinnedMeshRenderer Source;
         public void MarkDynamic() => Dynamic = true;
         public void Clear(bool keepVertexLayout) { vertexCount = subMeshCount = 0; }
     }
-    internal class MeshFilter : MonoBehaviour { public Mesh sharedMesh = default; }
+    internal class MeshFilter : MonoBehaviour { public Mesh sharedMesh; }
     internal sealed class Shader
     {
         public bool isSupported => true;
@@ -299,8 +299,8 @@ namespace UnityEngine
     }
     internal class Light : Object
     {
-        public float range = default, intensity = default, spotAngle = default;
-        public Color color = default;
+        public float range, intensity, spotAngle;
+        public Color color;
     }
 }
 namespace UnityEngine.Rendering
@@ -310,7 +310,7 @@ namespace UnityEngine.Rendering
     internal enum CameraEvent { AfterForwardAlpha }
     internal class CommandBuffer
     {
-        public string name = default;
+        public string name;
         public bool Released;
         public int sizeInBytes => Calls.Count * 8;
         public List<(Mesh Mesh, Matrix4x4 Matrix, Material Material, int Part)> Calls = new();
@@ -346,53 +346,53 @@ internal class BoarBehaviour : MonoBehaviour { public Photon.Bolt.BoltEntity ent
 internal class AmplifyOutline : MonoBehaviour { public Color outlineColor = new(1, 1, 1, 1); }
 namespace Opsive.UltimateCharacterController.Camera
 {
-    internal class CameraController : UnityEngine.Object { public UnityEngine.Object Character = default; }
+    internal class CameraController : UnityEngine.Object { public UnityEngine.Object Character; }
 }
 namespace Opsive.UltimateCharacterController.Character.Abilities
 {
-    internal class Ability : UnityEngine.Object { public bool IsActive = default; }
-    internal class Jump : Ability { public float Force = default; }
+    internal class Ability : UnityEngine.Object { public bool IsActive; }
+    internal class Jump : Ability { public float Force; }
 }
 namespace Opsive.UltimateCharacterController.Character
 {
     internal class CharacterLocomotion : UnityEngine.Object
     {
-        public Vector3 MotorAcceleration = default, MotorAirborneAcceleration = default;
+        public Vector3 MotorAcceleration, MotorAirborneAcceleration;
     }
     internal class UltimateCharacterLocomotion : CharacterLocomotion
     {
-        public Ability[] Abilities = default;
+        public Ability[] Abilities;
     }
 }
 namespace Photon.Bolt
 {
     internal class BoltEntity : MonoBehaviour
     {
-        public bool IsAttached = default, HasControl = default, IsOwner = default, IsControlled = default;
-        public NetworkId NetworkId = default;
+        public bool IsAttached, HasControl, IsOwner, IsControlled;
+        public NetworkId NetworkId;
     }
 }
 internal partial class CharacterLoader : MonoBehaviour
 {
-    public NolanBehaviour behaviour = default;
-    public Photon.Bolt.BoltEntity entity = default;
-    public Transform hipsTransform = default;
+    public NolanBehaviour behaviour;
+    public Photon.Bolt.BoltEntity entity;
+    public Transform hipsTransform;
     public bool hasLoadedOutfit = true;
     public SkinnedMeshRenderer[] skinnedMeshRenderers = [];
 }
 internal partial class NolanBehaviour : UnityEngine.Object
 {
-    public bool Crawling = default, Knockout = default;
+    public bool Crawling, Knockout;
     public State purgatoryState = new();
     public bool IsCrawling() => Crawling;
     public bool IsBeingKnockedOut() => Knockout;
     public UltimateCharacterLocomotion locomotion = new();
     public Ability heightChangeAbility = new(), speedChangeAbility = new();
     public Light flashlightSpot = new();
-    public bool UV = default;
+    public bool UV;
     public bool IsFrying() => UV;
 }
-internal class State { public bool Active = default; }
+internal class State { public bool Active; }
 internal class Outline : MonoBehaviour
 {
     public enum Mode { OutlineAll, OutlineVisible, OutlineHidden, OutlineAndSilhouette, SilhouetteOnly }
@@ -401,9 +401,9 @@ internal class Outline : MonoBehaviour
     public Material outlineFillMaterial = new();
     public bool Ready = true;
     public static readonly HashSet<Mesh> registeredMeshes = new();
-    public bool useInteractEvents = default, instantiateInSetup = default, enableOnSetup = default;
-    public float OutlineWidth = default;
-    public Color OutlineColor = default;
+    public bool useInteractEvents, instantiateInSetup, enableOnSetup;
+    public float OutlineWidth;
+    public Color OutlineColor;
     public int Setups, MaterialInstalls;
     public void Setup()
     {
@@ -416,21 +416,21 @@ internal class Outline : MonoBehaviour
 }
 internal class SurvivalInteractable : MonoBehaviour
 {
-    public bool startingCarry = default, Available = true;
+    public bool startingCarry, Available = true;
     public bool IsInteractable() => Available;
 }
 internal class KeyInteractable : MonoBehaviour { public Outline outline = new(); }
 internal class PresentMesh : MonoBehaviour { public Outline outline = new(); }
 internal class CollectableInteractable : MonoBehaviour
 {
-    public Outline outlineOverride = default;
-    public PresentMesh presentMesh = default;
+    public Outline outlineOverride;
+    public PresentMesh presentMesh;
 }
-internal class RadialBlur : UnityEngine.Object { public float blurStrength = default; }
+internal class RadialBlur : UnityEngine.Object { public float blurStrength; }
 namespace UnityEngine.Rendering.PostProcessing
 {
-    internal class PostProcessVolume : Object { public PostProcessProfile profileRef = default; }
-    internal class PostProcessProfile : Object { public PostProcessEffectSettings[] settings = default; }
+    internal class PostProcessVolume : Object { public PostProcessProfile profileRef; }
+    internal class PostProcessProfile : Object { public PostProcessEffectSettings[] settings; }
     internal class PostProcessEffectSettings : Object { public bool active = true; }
     internal class Grain : PostProcessEffectSettings;
     internal class ChromaticAberration : PostProcessEffectSettings;
