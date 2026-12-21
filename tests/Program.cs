@@ -253,6 +253,7 @@ Check(categories.All(o => settings.Mode(o.Key) == (o.Key == Key.Collectables ? H
 
 EntityTests.Run(settings, colors, Check);
 NavigationTests.Run(Check);
+NavigationHudTests.Run(Check);
 var owner = new NolanBehaviour();
 var entity = new Photon.Bolt.BoltEntity();
 var loader = new CharacterLoader { entity = entity, behaviour = owner };

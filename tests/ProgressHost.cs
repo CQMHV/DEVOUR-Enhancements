@@ -76,6 +76,32 @@ namespace UnityEngine
         }
     }
     internal class Font : Object { }
+    internal enum TextureFormat { RGBA32 }
+    internal enum SpriteMeshType { FullRect }
+    internal record struct Rect(float x, float y, float width, float height);
+    internal class Texture2D(int w, int h, TextureFormat format, bool mip) : Object
+    {
+        internal int Width => w;
+        internal int Height => h;
+        internal Color[] Pixels;
+        internal bool GeneratedMips { get; private set; }
+        internal void SetPixels(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Color> colors)
+        {
+            if (colors.Length != w * h || format != TextureFormat.RGBA32) throw new Exception();
+            Pixels = colors.Data;
+        }
+        internal void Apply(bool update, bool remove)
+        {
+            if (update != mip || !remove) throw new InvalidOperationException();
+            GeneratedMips = update;
+        }
+    }
+    internal class Sprite : Object
+    {
+        public Texture2D texture;
+        internal static Sprite Create(Texture2D texture, Rect rect, Vector2 pivot, float units,
+            uint extrude, SpriteMeshType type) => new() { texture = texture };
+    }
     internal class CanvasGroup : MonoBehaviour { }
     internal enum TextAnchor { MiddleCenter }
     internal class RectTransform : Transform
