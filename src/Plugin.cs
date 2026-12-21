@@ -35,6 +35,9 @@ public sealed class Plugin : BasePlugin
             harmony.Patch(AccessTools.DeclaredMethod(typeof(CharacterLocomotion), "UpdateMotorThrottle", Type.EmptyTypes),
                 prefix: new HarmonyMethod(typeof(Player), nameof(Player.BeforeMotor)),
                 finalizer: new HarmonyMethod(typeof(Player), nameof(Player.AfterMotor)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(UdpKit.Platform.Photon.PhotonPoller),
+                "OnEvent", [typeof(ExitGames.Client.Photon.EventData)]),
+                postfix: new HarmonyMethod(typeof(ProgressChannel), nameof(ProgressChannel.OnEvent)));
             registration = Options.Register(Id);
             driver = AddComponent<Driver>();
         }
