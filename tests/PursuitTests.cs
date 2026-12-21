@@ -123,6 +123,7 @@ internal static class PursuitTests
         agent.Corners = savedPath;
         Set(Key.Radar, 1);
         TestHud();
+        WorldRouteTests.Geometry(check);
 
         (owner.entity, BoltNetwork.IsRunning, BoltNetwork.IsServer, BoltNetwork.IsSinglePlayer,
             BehaviorManager.instance, player.Camera.transform.forward) = prior;

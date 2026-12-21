@@ -54,16 +54,19 @@ namespace UnityEngine
     {
         public Collider collider;
         public Vector3 point { get; set; }
+        public Vector3 normal { get; set; }
         public float distance { get; set; }
     }
     internal static class Physics
     {
         internal static Func<Vector3, RaycastHit[]> Rays;
+        internal static Func<Vector3, float, int, RaycastHit[]> GroundRays { get; set; }
         public static int RaycastNonAlloc(Vector3 origin, Vector3 direction,
             Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<RaycastHit> results,
             float distance, int layers, QueryTriggerInteraction mode)
         {
-            var hits = Rays?.Invoke(direction) ?? [];
+            var hits = direction == new Vector3(0, -1, 0) && GroundRays != null
+                ? GroundRays(origin, distance, layers) : Rays?.Invoke(direction) ?? [];
             int count = Math.Min(hits.Length, results.Length);
             hits.AsSpan(0, count).CopyTo(results.Data);
             return count;

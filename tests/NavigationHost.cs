@@ -1,6 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using UnityEngine;
 
+namespace UnityEngine
+{
+    internal static class LayerMask
+    {
+        public static int NameToLayer(string layer) => layer switch
+        {
+            "Default" => 0, "Water" => 4, "DoorFrame" => 11, "TranslucentObstacle" => 12,
+            "IgnoreAudioOcclusion" => 18, "StairsSlope" => 21, "StairsStep" => 22, "MovingPlatform" => 27,
+            _ => -1
+        };
+        public static int GetMask(string[] names) => names.Aggregate(0, (mask, name) =>
+            NameToLayer(name) >= 0 ? mask | 1 << NameToLayer(name) : mask);
+    }
+}
+
 namespace Il2CppSystem.Collections.Generic
 {
     internal class List<T> : System.Collections.Generic.List<T> { }
