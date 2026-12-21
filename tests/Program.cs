@@ -235,7 +235,116 @@ Check(!settings.AnyItems && !settings.AnyActors && settings[Key.HighlightDistanc
     settings[Key.BossOutlineWidth] == 6 && settings[Key.MinionOutlineWidth] == 5 &&
     settings[Key.TeammateOutlineWidth] == 3, "reset modes, widths and radius");
 
+var owner = new NolanBehaviour();
+var entity = new Photon.Bolt.BoltEntity();
+var loader = new CharacterLoader { entity = entity, behaviour = owner };
+var controller = new CameraController { Character = new UnityEngine.Object { Component = loader } };
+var camera = Camera.main = new Camera { Component = controller };
+var player = new Player(settings);
+var motor = owner.locomotion;
+void Sample(float ground, float air, string label)
+{
+    var g = motor.MotorAcceleration;
+    var a = motor.MotorAirborneAcceleration;
+    Player.BeforeMotor(motor, out var state);
+    try
+    {
+        Check(motor.MotorAcceleration == g * ground && motor.MotorAirborneAcceleration == a * air, label);
+        Check((state.Player != null) == (ground != 1 || air != 1), label + " scope");
+    }
+    finally { Player.AfterMotor(motor, ref state); }
+    Check(motor.MotorAcceleration == g && motor.MotorAirborneAcceleration == a, label + " restored");
+}
+var jump = new Jump { Force = 3 };
+motor.Abilities = [new Ability(), jump];
+var original = motor.MotorAcceleration = new Vector3(2, 0, 3);
+motor.MotorAirborneAcceleration = new Vector3(1, 0, 1);
+Set(Key.Walk, 2);
+Set(Key.Sprint, 3);
+Set(Key.Crouch, 4);
+Set(Key.Jump, 2);
+Set(Key.Air, 3);
+player.Tick();
+Check(!player.Owner && jump.Force == 3, "unattached");
+entity.IsAttached = true;
+player.Tick();
+Check(!player.Owner && motor.MotorAcceleration == original, "remote");
+entity.IsOwner = true;
+player.Tick();
+Check(player.Owner == owner && motor.MotorAcceleration == original && jump.Force == 6,
+    "Farmhouse single-player owner without delegated control");
+Sample(2, 3, "owner walk");
+entity.IsControlled = true;
+Sample(1, 1, "delegation before next tick");
+player.Tick();
+Check(!player.Owner && motor.MotorAcceleration == original && jump.Force == 3,
+    "server ownership alone must not affect a delegated peer");
+entity.IsOwner = false;
+entity.HasControl = true;
+player.Tick();
+Check(player.Owner == owner, "local controller of a remotely owned entity");
+var other = new NolanBehaviour().locomotion;
+other.MotorAcceleration = original;
+Player.BeforeMotor(other, out var remote);
+Check(remote.Player == null && other.MotorAcceleration == original, "other motor");
+Player.AfterMotor(other, ref remote);
+for (int i = 0; i < 500; i++)
+{
+    player.Tick();
+    Player.BeforeMotor(motor, out var outer);
+    Player.BeforeMotor(motor, out var inner);
+    Player.AfterMotor(motor, ref inner);
+    if (motor.MotorAcceleration != original * 2 || motor.MotorAirborneAcceleration.x != 3)
+        throw new Exception("nested calculation stacked or restored too early");
+    Player.AfterMotor(motor, ref outer);
+}
+Check(motor.MotorAcceleration == original && jump.Force == 6 && motor.MotorAirborneAcceleration.x == 1, "no stacking");
+owner.speedChangeAbility.IsActive = true;
+Sample(3, 3, "sprint without Update");
+owner.heightChangeAbility.IsActive = true;
+Sample(4, 3, "crouch priority");
+Set(Key.Crouch, 1);
+Sample(1, 3, "air alone");
+Set(Key.Air, 1);
+Set(Key.Crouch, .5f);
+Sample(.5f, 1, "ground alone");
+Set(Key.Crouch, 4);
+Set(Key.Air, 3);
+motor.MotorAcceleration = original * .5f;
+jump.Force = 5;
+player.Tick();
+Sample(4, 3, "game changed base");
+Check(motor.MotorAcceleration == original * .5f && jump.Force == 10, "game changed base restored");
+Player.BeforeMotor(motor, out var interrupted);
+try
+{
+    player.Release();
+    throw new OperationCanceledException();
+}
+catch (OperationCanceledException) { }
+finally { Player.AfterMotor(motor, ref interrupted); }
+Check(motor.MotorAcceleration == original * .5f && motor.MotorAirborneAcceleration.x == 1, "release during calculation");
+Sample(1, 1, "released");
+player.Tick();
+Sample(4, 3, "rebound");
+entity.HasControl = false;
+player.Tick();
+Check(!player.Owner && motor.MotorAcceleration == original * .5f && jump.Force == 5 &&
+    motor.MotorAirborneAcceleration.x == 1, "release on lost control");
+entity.HasControl = true;
+player.Tick();
+jump.Force = 9;
+Camera.main = null;
+player.Tick();
+Check(jump.Force == 9 && !player.Owner, "external write on exit");
+Camera.main = camera;
+player.Tick();
+mod.Reset();
+player.Tick();
+Check(jump.Force == 9 && motor.MotorAcceleration == original * .5f, "live defaults");
+Sample(1, 1, "defaults");
 RuleTests.Run(settings, mod, Check);
+player.Release();
 handle.Dispose();
 Check(SettingsMenu.Mods.Count == 0, "unregister on unload");
 settings.Dispose();

@@ -32,6 +32,9 @@ public sealed class Plugin : BasePlugin
         Options = new Settings(Config);
         try
         {
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(CharacterLocomotion), "UpdateMotorThrottle", Type.EmptyTypes),
+                prefix: new HarmonyMethod(typeof(Player), nameof(Player.BeforeMotor)),
+                finalizer: new HarmonyMethod(typeof(Player), nameof(Player.AfterMotor)));
             registration = Options.Register(Id);
             driver = AddComponent<Driver>();
         }
@@ -56,17 +59,33 @@ public sealed class Plugin : BasePlugin
 
 public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
 {
-    private bool stopped;
+    private Player player;
+    private bool stopped, playerFailed;
 
     private void Update()
     {
         if (stopped) return;
         Plugin.Options.PollRules(Time.unscaledTime);
+        if (!playerFailed)
+        {
+            try
+            {
+                player ??= new Player(Plugin.Options);
+                player.Tick();
+            }
+            catch (Exception e)
+            {
+                playerFailed = true;
+                Plugin.LogError(e);
+                player?.Release();
+            }
+        }
     }
 
     private void OnDestroy()
     {
         if (stopped) return;
         stopped = true;
+        player?.Release();
     }
 }

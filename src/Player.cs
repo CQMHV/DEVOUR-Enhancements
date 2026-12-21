@@ -1,0 +1,146 @@
+using UnityEngine;
+using Opsive.UltimateCharacterController.Character;
+using Opsive.UltimateCharacterController.Character.Abilities;
+using Controller = Opsive.UltimateCharacterController.Camera.CameraController;
+
+namespace Devour.Enhancements;
+
+internal sealed class Player(Settings settings)
+{
+    private UltimateCharacterLocomotion motor;
+    private Jump jump;
+    private static Player active;
+    private CharacterLoader binding;
+    private bool applying;
+    private Override<float> force;
+    public NolanBehaviour Owner { get; private set; }
+    public Camera Camera { get; private set; }
+
+    public void Tick()
+    {
+        var camera = Camera.main;
+        var controller = camera && !camera.stereoEnabled ? camera.GetComponent<Controller>() : null;
+        var character = controller && controller.isActiveAndEnabled ? controller.Character : null;
+        var loader = character ? character.GetComponent<CharacterLoader>() : null;
+        var player = loader ? loader.behaviour : null;
+        if (!player || !player.isActiveAndEnabled || !Local(loader))
+        {
+            Release();
+            return;
+        }
+        var next = player.locomotion;
+        if (Owner != player || next != motor)
+        {
+            Release();
+            Owner = player;
+            motor = next;
+        }
+        Camera = camera;
+        binding = loader;
+        if (!motor) return;
+        active = this;
+        if (jump == null && settings[Key.Jump] != 1 && motor.Abilities is { } abilities)
+            foreach (var ability in abilities)
+                if (ability?.TryCast<Jump>() is { } found) { jump = found; break; }
+        if (jump == null) return;
+        float current = jump.Force;
+        float desired = force.Set(current, force.Base(current) * settings[Key.Jump]);
+        if (desired != current) jump.Force = desired;
+    }
+
+    private static bool Local(CharacterLoader loader)
+    {
+        var entity = loader ? loader.entity : null;
+        // An owner without delegated control can have HasControl == false.
+        return entity && entity.IsAttached &&
+            Rules.Local(entity.HasControl, entity.IsOwner, entity.IsControlled);
+    }
+
+    internal struct MotorState
+    {
+        public Player Player;
+        public Vector3 Ground, Air;
+        public bool GroundChanged, AirChanged;
+    }
+
+    internal static void BeforeMotor(CharacterLocomotion __instance, out MotorState __state)
+    {
+        __state = default;
+        var p = active;
+        if (p == null || p.applying || !__instance || __instance != p.motor) return;
+        try
+        {
+            var owner = p.Owner;
+            if (!owner || !owner.isActiveAndEnabled || !Local(p.binding) ||
+                p.binding.behaviour != owner || owner.locomotion != __instance) return;
+            var crouch = owner.heightChangeAbility;
+            var sprint = owner.speedChangeAbility;
+            var mode = Rules.Ground(crouch != null && crouch.IsActive, sprint != null && sprint.IsActive);
+            var ground = p.Multiplier(mode);
+            var air = p.Multiplier(Key.Air);
+            if (ground == 1 && air == 1) return;
+            p.applying = true;
+            __state.Player = p;
+            if (ground != 1)
+            {
+                __state.Ground = __instance.MotorAcceleration;
+                __state.GroundChanged = true;
+                __instance.MotorAcceleration = __state.Ground * ground;
+            }
+            if (air != 1)
+            {
+                __state.Air = __instance.MotorAirborneAcceleration;
+                __state.AirChanged = true;
+                __instance.MotorAirborneAcceleration = __state.Air * air;
+            }
+        }
+        catch (Exception e)
+        {
+            AfterMotor(__instance, ref __state);
+            Plugin.LogError(e);
+        }
+    }
+
+    private float Multiplier(Key key) => settings[key];
+
+    // Harmony finalizer also runs when the original calculation throws.
+    internal static void AfterMotor(CharacterLocomotion __instance, ref MotorState __state)
+    {
+        var p = __state.Player;
+        if (p == null) return;
+        try
+        {
+            if (!__instance) return;
+            try
+            {
+                if (__state.GroundChanged) __instance.MotorAcceleration = __state.Ground;
+            }
+            finally
+            {
+                if (__state.AirChanged) __instance.MotorAirborneAcceleration = __state.Air;
+            }
+        }
+        finally
+        {
+            p.applying = false;
+            __state = default;
+        }
+    }
+
+    public void Release()
+    {
+        if (active == this) active = null;
+        binding = null;
+        if (motor && jump != null)
+        {
+            float current = jump.Force;
+            float original = force.Release(current);
+            if (original != current) jump.Force = original;
+        }
+        force = default;
+        Owner = null;
+        Camera = null;
+        motor = null;
+        jump = null;
+    }
+}
