@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 using BehaviorDesigner.Runtime;
 using BehaviorDesigner.Runtime.Tasks;
 using Photon.Bolt;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 using Photon.Bolt;
 using UnityEngine;
 using UnityEngine.Rendering;

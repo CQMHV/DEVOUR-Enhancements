@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 using UnityEngine;
 using Callback = UnityEngine.Camera.CameraCallback;
 using Delegate = Il2CppSystem.Delegate;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 using System.Security.Cryptography;
 using System.Text;
 using ExitGames.Client.Photon;

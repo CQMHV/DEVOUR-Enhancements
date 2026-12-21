@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 using Devour.LocalizationAPI;
 using Il2CppInterop.Runtime;
 using Opsive.UltimateCharacterController.UI;

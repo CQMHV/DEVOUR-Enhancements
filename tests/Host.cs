@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 using UnityEngine;
 using Opsive.UltimateCharacterController.Character;
 using Opsive.UltimateCharacterController.Character.Abilities;

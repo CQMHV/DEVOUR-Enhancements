@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 using HarmonyLib;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Photon.Bolt;

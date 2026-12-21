@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 using Devour.Enhancements;
 using UnityEngine;
 using Object = UnityEngine.Object;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 using BepInEx.Configuration;
 using Devour.LocalizationAPI;
 using Devour.ModSettingsMenu;
