@@ -6,6 +6,6 @@
         <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     </PropertyGroup>
     <ItemGroup>
-        <Compile Include="../src/Supplies.cs"/>
+        <Compile Include="../src/Supplies.cs;../src/Options.cs"/>
     </ItemGroup>
 </Project>

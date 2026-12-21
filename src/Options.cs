@@ -1,0 +1,112 @@
+namespace Devour.Enhancements;
+
+internal enum HighlightMode { GameDefault, VisibleOnly, ThroughWalls }
+
+internal enum CalmHintMode { Off, UV, Aim }
+
+internal enum Key
+{
+    Brightness, Range, Angle, Red, Green, Blue, UV,
+    Walk, Sprint, Crouch, Air, Jump,
+    Grain, Aberration, Depth, Distortion, Vignette, Bloom, MotionBlur, RadialBlur,
+    Items, Keys, Collectables, Teammates, Bosses, Minions, HighlightDistance,
+    BossOutlineWidth, MinionOutlineWidth, TeammateOutlineWidth,
+    SelfProgress, TeammateProgress, BossProgress, MinionProgress, ObstacleProgress, CalmHint, Drain, Immunity, Stack, Rescue
+}
+
+internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
+{
+    private const int LastMode = (int)HighlightMode.ThroughWalls;
+    public bool Progress => Key is >= Key.SelfProgress and <= Key.ObstacleProgress;
+    public bool Toggle => Key is Key.Immunity or Key.Rescue || Progress || Key is >= Key.Grain and <= Key.RadialBlur;
+    public bool Highlight => Key is >= Key.Items and <= Key.Minions;
+    public bool OutlineWidth => Key is Key.BossOutlineWidth or Key.MinionOutlineWidth or Key.TeammateOutlineWidth;
+    public int Page => Key == Key.Drain ? 0 : Key >= Key.Immunity ? 5 : Progress || Key == Key.CalmHint ? 4 : Key >= Key.Items ? 3 : Key >= Key.Grain ? 2 : Key >= Key.Walk ? 1 : 0;
+    public float Default => Key switch
+    {
+        Key.CalmHint => (int)CalmHintMode.Aim,
+        Key.HighlightDistance => 10,
+        Key.BossOutlineWidth => 6,
+        Key.MinionOutlineWidth => 5,
+        Key.TeammateOutlineWidth => 3,
+        _ when Progress => 1,
+        _ => Toggle || Highlight ? 0 : 1
+    };
+    public float Normalize(float value) => !float.IsFinite(value) ? Default :
+        Math.Clamp(MathF.Round(Math.Clamp(value, Min, Max) / Step) * Step, Min, Max);
+
+    public static readonly Option[] All =
+    [
+        new(Key.Brightness, .1f, 5, .1f),
+        new(Key.Range, .1f, 10, .1f),
+        new(Key.Angle, .1f, 6, .1f),
+        new(Key.Red, 0, 2, .05f),
+        new(Key.Green, 0, 2, .05f),
+        new(Key.Blue, 0, 2, .05f),
+        new(Key.UV, .1f, 5, .1f),
+        new(Key.Walk, .1f, 5, .1f),
+        new(Key.Sprint, .1f, 5, .1f),
+        new(Key.Crouch, .1f, 5, .1f),
+        new(Key.Air, .1f, 5, .1f),
+        new(Key.Jump, .1f, 10, .1f),
+        new(Key.Grain),
+        new(Key.Aberration),
+        new(Key.Depth),
+        new(Key.Distortion),
+        new(Key.Vignette),
+        new(Key.Bloom),
+        new(Key.MotionBlur),
+        new(Key.RadialBlur),
+        new(Key.Items, Max: LastMode),
+        new(Key.Keys, Max: LastMode),
+        new(Key.Collectables, Max: LastMode),
+        new(Key.Teammates, Max: LastMode),
+        new(Key.Bosses, Max: LastMode),
+        new(Key.Minions, Max: LastMode),
+        new(Key.HighlightDistance, 5, 100, 5),
+        new(Key.BossOutlineWidth, 1, 10),
+        new(Key.MinionOutlineWidth, 1, 10),
+        new(Key.TeammateOutlineWidth, 1, 10),
+        new(Key.SelfProgress),
+        new(Key.TeammateProgress),
+        new(Key.BossProgress),
+        new(Key.MinionProgress),
+        new(Key.ObstacleProgress),
+        new(Key.CalmHint, Max: (int)CalmHintMode.Aim),
+        new(Key.Drain, 0, 2, .05f),
+        new(Key.Immunity),
+        new(Key.Stack, 1, Supplies.Unlimited),
+        new(Key.Rescue)
+    ];
+}
+
+internal static class Rules
+{
+    public static Key Ground(bool crouch, bool sprint) => crouch ? Key.Crouch : sprint ? Key.Sprint : Key.Walk;
+    public static bool Local(bool hasControl, bool owner, bool controlled) => hasControl || (owner && !controlled);
+    public static float Cone(float angle, float multiple) => multiple == 1 ? angle : Math.Clamp(angle * multiple, 1, 179);
+}
+
+// Observe game-side changes (perks, stance, etc.) before scaling the current base value.
+internal struct Override<T> where T : struct
+{
+    private T baseline, written;
+    private bool applied;
+
+    public T Base(T current) => applied && EqualityComparer<T>.Default.Equals(current, written) ? baseline : current;
+
+    public T Set(T current, T desired)
+    {
+        baseline = Base(current);
+        written = desired;
+        applied = !EqualityComparer<T>.Default.Equals(desired, baseline);
+        return desired;
+    }
+
+    public T Release(T current)
+    {
+        var result = Base(current);
+        applied = false;
+        return result;
+    }
+}
