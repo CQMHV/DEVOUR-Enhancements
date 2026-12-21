@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Attribution](NOTICE.md)
 
-**0.1.0 development source · Windows x64 · BepInEx 6 IL2CPP**
+**1.0.0 · Windows x64 · BepInEx 6 IL2CPP**
 
 Adjust flashlight behavior, movement, visual effects, highlights, action progress and survival settings in DEVOUR. Most features work locally. A participating host can set rules for guests and share progress data. VRM avatars are optional.
 
