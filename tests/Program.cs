@@ -252,6 +252,7 @@ Check(categories.All(o => settings.Mode(o.Key) == (o.Key == Key.Collectables ? H
     settings[Key.TeammateOutlineWidth] == 3, "reset modes, widths and radius");
 
 EntityTests.Run(settings, colors, Check);
+NavigationTests.Run(Check);
 var owner = new NolanBehaviour();
 var entity = new Photon.Bolt.BoltEntity();
 var loader = new CharacterLoader { entity = entity, behaviour = owner };

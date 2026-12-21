@@ -122,6 +122,7 @@ namespace UnityEngine
         public Transform parent => Parent;
         public bool IsChildOf(Transform t) => t == this || (Parent && Parent.IsChildOf(t));
         public Vector3 position;
+        public Vector3 forward = new(0, 0, 1);
         public Vector3 lossyScale = new(1, 1, 1);
         public Vector3 TransformPoint(Vector3 point) => new(position.x + point.x * lossyScale.x,
             position.y + point.y * lossyScale.y, position.z + point.z * lossyScale.z);
@@ -269,6 +270,7 @@ namespace UnityEngine
     }
     internal class Mesh : Object
     {
+        public string name = "plain";
         public Vector3 Sample = new(.14f, 1.7f, -.22f);
         public bool isReadable = true, Dynamic;
         public int subMeshCount = 1, vertexCount = 3, indexFormat;

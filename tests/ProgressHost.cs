@@ -42,14 +42,32 @@ namespace UnityEngine
     internal class Collider : MonoBehaviour
     {
         public bool isTrigger { get; set; }
+        public Object attachedRigidbody { get; set; }
         public bool enabled = true;
         public Bounds bounds;
         public bool Aimed { get; set; }
         public bool Raycast(Ray ray, out RaycastHit hit, float range) { hit = default; return Aimed; }
     }
-    internal struct RaycastHit { public Collider collider; public Vector3 point { get; set; } }
+    internal class BoxCollider : Collider { }
+    internal class MeshCollider : Collider { public Mesh sharedMesh { get; set; } }
+    internal struct RaycastHit
+    {
+        public Collider collider;
+        public Vector3 point { get; set; }
+        public float distance { get; set; }
+    }
     internal static class Physics
     {
+        internal static Func<Vector3, RaycastHit[]> Rays;
+        public static int RaycastNonAlloc(Vector3 origin, Vector3 direction,
+            Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<RaycastHit> results,
+            float distance, int layers, QueryTriggerInteraction mode)
+        {
+            var hits = Rays?.Invoke(direction) ?? [];
+            int count = Math.Min(hits.Length, results.Length);
+            hits.AsSpan(0, count).CopyTo(results.Data);
+            return count;
+        }
         public static Func<Vector3, Collider> Obstacle;
         public static bool Linecast(Vector3 origin, Vector3 end, out RaycastHit hit, int layers, QueryTriggerInteraction mode)
         {
