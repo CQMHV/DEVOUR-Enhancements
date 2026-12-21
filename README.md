@@ -8,9 +8,18 @@ Adjust flashlight behavior, movement, visual effects, highlights, action progres
 
 ## Install
 
-Install [BepInEx 6 IL2CPP for Windows x64](https://builds.bepinex.dev/projects/bepinex_be), run DEVOUR once to generate the interop assemblies and exit. Build the files below using the [build instructions](#build-and-test).
+Download the Windows x64 ZIP from [GitHub Releases](https://github.com/CQMHV/DEVOUR-Enhancements/releases/latest) or [Nexus Mods](https://www.nexusmods.com/devour/mods/32). Both sites offer the same manual installation package. No compilation is required.
 
-1. Install [LocalizationAPI](https://github.com/CQMHV/DEVOUR-LocalizationAPI) and [ModSettingsMenu](https://github.com/CQMHV/DEVOUR-ModSettingsMenu). Keep one copy of each file below in `BepInEx/plugins/`.
+Install [BepInEx 6 Unity IL2CPP for Windows x64](https://builds.bepinex.dev/projects/bepinex_be) separately. On first setup, start DEVOUR once and exit. Close the game before installing plugins.
+
+Install these prerequisites in order, skipping any already installed.
+
+1. Localization API ([GitHub Releases](https://github.com/CQMHV/DEVOUR-LocalizationAPI/releases/latest) or [Nexus Mods](https://www.nexusmods.com/devour/mods/30))
+2. Mod Settings Menu ([GitHub Releases](https://github.com/CQMHV/DEVOUR-ModSettingsMenu/releases/latest) or [Nexus Mods](https://www.nexusmods.com/devour/mods/31))
+
+Merge the `BepInEx` folder from each ZIP into the folder containing `DEVOUR.exe`. Install this plugin last. Keep the folder structure intact and only one copy of each plugin.
+
+1. Check the plugin subfolders under `BepInEx/plugins/` against the file list below.
 2. Start DEVOUR. Open **Options → Mod Settings → DEVOUR Enhancements** in the main menu or from Esc during a match.
 3. Choose a category. Changes are saved to `BepInEx/config/devour.enhancements.cfg`. Use **Reset** on one row or reset the selected mod, including its editable multiplayer rules.
 
