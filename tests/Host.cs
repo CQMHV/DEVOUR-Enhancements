@@ -1,0 +1,442 @@
+using UnityEngine;
+using Opsive.UltimateCharacterController.Character;
+using Opsive.UltimateCharacterController.Character.Abilities;
+using Opsive.UltimateCharacterController.Camera;
+
+namespace BepInEx.Configuration
+{
+    public class ConfigEntryBase(ConfigFile file, ConfigDescription description)
+    {
+        public ConfigFile ConfigFile { get; } = file;
+        public ConfigDescription Description { get; } = description;
+    }
+    public class ConfigEntry<T>(ConfigFile file, T initial, ConfigDescription description) : ConfigEntryBase(file, description)
+    {
+        public T Value = initial;
+    }
+    public class ConfigFile
+    {
+        public readonly Dictionary<(string, string), ConfigEntryBase> Entries = [];
+        public bool SaveOnConfigSet { get; set; } = true;
+        public bool GenerateSettingDescriptions { get; set; } = true;
+        public int Saves { get; private set; }
+        public void Save() => Saves++;
+        public ConfigEntry<T> Bind<T>(string section, string key, T value, string description) =>
+            Bind(section, key, value, new ConfigDescription(description));
+        public ConfigEntry<T> Bind<T>(string section, string key, T value, ConfigDescription description)
+        {
+            var entry = new ConfigEntry<T>(this, value, description);
+            Entries.Add((section, key), entry);
+            return entry;
+        }
+    }
+    public class ConfigDescription(string name, object range = null, params object[] tags)
+    {
+        public string Description { get; } = name;
+        public object AcceptableValues { get; } = range;
+        public object[] Tags { get; } = tags;
+    }
+    internal class AcceptableValueRange<T> { public AcceptableValueRange(T min, T max) { } }
+}
+namespace Devour.ModSettingsMenu
+{
+    internal static class Plugin
+    {
+        internal static void Report(Exception error) => throw new Exception("Unexpected menu error", error);
+    }
+}
+namespace Devour.Enhancements
+{
+    internal class Plugin
+    {
+        public static readonly List<string> Messages = new();
+        public static void LogError(Exception e) => throw new Exception("Unexpected error", e);
+        public static void LogInfo(string message) => Messages.Add(message);
+    }
+}
+namespace Il2CppSystem
+{
+    internal record Delegate(object Value)
+    {
+        public static Delegate Combine(Camera.CameraCallback first, Camera.CameraCallback second) =>
+            new(new Camera.CameraCallback(first?.Handler + second.Handler));
+        public static Delegate Remove(Camera.CameraCallback first, Camera.CameraCallback second) =>
+            first?.Handler - second.Handler is { } result ? new(new Camera.CameraCallback(result)) : null;
+        public T Cast<T>() => (T)Value;
+    }
+}
+namespace Il2CppInterop.Runtime.InteropTypes.Arrays
+{
+    internal sealed class Il2CppStructArray<T>(int length) : Il2CppSystem.Object
+    {
+        public int Length => length;
+        public readonly T[] Data = new T[length];
+        public Il2CppStructArray(T[] values) : this(values.Length) => Data = values;
+        public T this[int i] => Data[i];
+    }
+}
+namespace UnityEngine
+{
+    using Il2CppInterop.Runtime.InteropTypes.Arrays;
+
+    internal partial class Object
+    {
+        public bool Alive = true;
+        public static Mesh Instantiate(Mesh mesh) => new();
+        public static void Destroy(Object value) => value.Alive = false;
+        public static implicit operator bool(Object o) => o?.Alive == true;
+        public bool isActiveAndEnabled = true;
+        public static Object[] Scene = [];
+        public static T[] FindObjectsOfType<T>(bool includeInactive = false) => Scene.OfType<T>()
+            .Where(item => includeInactive || item is not MonoBehaviour component || component.gameObject.activeInHierarchy)
+            .ToArray();
+        public int GetInstanceID() => GetHashCode();
+        public T TryCast<T>() where T : class => this as T;
+        public Object Component;
+        public Object[] Children = [];
+        public T[] GetComponentsInChildren<T>(bool inactive = false)
+        {
+            IEnumerable<Object> objects = Children;
+            if (this is MonoBehaviour root)
+                objects = objects.Concat(Scene.OfType<MonoBehaviour>().Where(part =>
+                    part.transform.IsChildOf(root.transform) && (inactive || part.gameObject.activeInHierarchy)));
+            return objects.Distinct().OfType<T>().ToArray();
+        }
+        public T GetComponent<T>() where T : class => Component as T ?? Children.OfType<T>().FirstOrDefault();
+    }
+    internal static partial class Time { public static float unscaledTime { get; set; } }
+    internal class Transform : Object
+    {
+        public Object Owner;
+        public GameObject gameObject => (GameObject)Owner;
+        public Transform parent => Parent;
+        public bool IsChildOf(Transform t) => t == this || (Parent && Parent.IsChildOf(t));
+        public Vector3 position = default;
+        public Vector3 lossyScale = new(1, 1, 1);
+        public Vector3 TransformPoint(Vector3 point) => new(position.x + point.x * lossyScale.x,
+            position.y + point.y * lossyScale.y, position.z + point.z * lossyScale.z);
+        public Matrix4x4 localToWorldMatrix => new(1, position, lossyScale);
+        public Transform Parent;
+        public int Sibling = 1;
+        public int GetSiblingIndex() => Sibling;
+        public void SetSiblingIndex(int index) => Sibling = index;
+        public void SetParent(Transform parent, bool world) => Parent = parent;
+    }
+    internal partial class GameObject : Object
+    {
+        public static List<GameObject> Created = [];
+        public Transform transform = new();
+        public int layer = default;
+        public bool activeInHierarchy => isActiveAndEnabled && Alive;
+        public string name { get; }
+        public GameObject(string name)
+        {
+            this.name = name;
+            transform.Owner = this;
+            if (name == "Item highlight") Created.Add(this);
+        }
+        public void SetActive(bool value)
+        {
+            if (isActiveAndEnabled == value) return;
+            isActiveAndEnabled = value;
+            if (value && GetComponent<Outline>() is { } outline)
+            {
+                if (!outline.instantiateInSetup && outline.Setups == 0) outline.Setup();
+                if (!outline.enableOnSetup) outline.SetMaterials();
+            }
+        }
+        public T AddComponent<T>() where T : MonoBehaviour, new()
+        {
+            var value = new T { gameObject = this };
+            Children = [.. Children, value];
+            return value;
+        }
+    }
+    internal class MonoBehaviour : Object
+    {
+        public GameObject gameObject = new("test");
+        public Transform transform => gameObject.transform;
+        public T GetComponentInParent<T>(bool includeInactive = false) where T : class
+        {
+            for (var t = transform; t; t = t.Parent)
+                if (t.Owner?.GetComponent<T>() is { } found) return found;
+            return null;
+        }
+    }
+    internal partial class Camera : MonoBehaviour
+    {
+        public static Camera main = default;
+        public int cullingMask = -1;
+        public Matrix4x4 projectionMatrix = new(1, default, default);
+        public Rendering.CameraEvent Stage;
+        public Rendering.CommandBuffer Buffer;
+        public void AddCommandBuffer(Rendering.CameraEvent stage, Rendering.CommandBuffer commands)
+        {
+            if (Buffer != null) throw new Exception("duplicate command buffer");
+            Stage = stage;
+            Buffer = commands;
+        }
+        public void RemoveCommandBuffer(Rendering.CameraEvent stage, Rendering.CommandBuffer commands)
+        {
+            if (Buffer != commands || Stage != stage) throw new Exception("wrong command buffer");
+            Buffer = null;
+        }
+        public bool stereoEnabled { get; set; }
+        public static CameraCallback onPreCull = default, onPostRender = default;
+        internal class CameraCallback(Action<Camera> callback)
+        {
+            public Action<Camera> Handler => callback;
+            public static implicit operator CameraCallback(Action<Camera> callback) => new(callback);
+            public void Invoke(Camera camera) => callback(camera);
+        }
+    }
+    internal record struct Color(float r, float g, float b, float a)
+    {
+        public static Color white => new(1, 1, 1, 1);
+    }
+    internal record struct Vector3(float x, float y, float z)
+    {
+        public static Vector3 one => new(1, 1, 1);
+        public static Vector3 operator *(Vector3 v, float f) => new(v.x*f, v.y*f, v.z*f);
+        public static Vector3 operator -(Vector3 a, Vector3 b) => new(a.x-b.x, a.y-b.y, a.z-b.z);
+        public float sqrMagnitude => x*x + y*y + z*z;
+    }
+    internal record struct Matrix4x4(float m11, Vector3 Origin, Vector3 Scale)
+    {
+        public Vector3 MultiplyPoint3x4(Vector3 point) => new(
+            Origin.x + Scale.x * point.x, Origin.y + Scale.y * point.y, Origin.z + Scale.z * point.z);
+    }
+    internal record struct Plane;
+    internal record struct Bounds(Vector3 center, Vector3 size);
+    internal static class QualitySettings { public static float lodBias = 1; }
+    internal static class GeometryUtility
+    {
+        public static void CalculateFrustumPlanes(Camera camera, Il2CppStructArray<Plane> planes)
+        {
+            if (!camera || planes.Length != 6) throw new InvalidOperationException();
+        }
+        public static bool TestPlanesAABB(Il2CppStructArray<Plane> planes, Bounds bounds) =>
+            planes.Length == 6 && bounds.center.z + bounds.size.z * .5f >= 0;
+    }
+    internal class Renderer : MonoBehaviour
+    {
+        public Bounds bounds = new(default, new(1, 1, 1));
+        public Rendering.ShadowCastingMode shadowCastingMode = default;
+        public bool enabled = true, forceRenderingOff = false, allowOcclusionWhenDynamic = true;
+    }
+    internal class MeshRenderer : Renderer
+    {
+        public bool isPartOfStaticBatch = false, receiveShadows = default;
+        public Material[] sharedMaterials = default;
+    }
+    internal class SkinnedMeshRenderer : Renderer
+    {
+        public Mesh sharedMesh = new();
+        public int Bakes;
+        public bool isVisible = true;
+        public void BakeMesh(Mesh target, bool useScale)
+        {
+            if (!target || target == sharedMesh || !target.Dynamic ||
+                target.indexFormat != sharedMesh.indexFormat) throw new InvalidOperationException("Invalid bake");
+            // Unity 2022.3 keeps the renderer scale in the snapshot unless
+            // useScale requests compensation. Track one posed vertex per mesh.
+            var p = sharedMesh.Sample;
+            var scale = transform.lossyScale;
+            target.Sample = useScale ? p : new(p.x * scale.x, p.y * scale.y, p.z * scale.z);
+            target.Source = this;
+            target.subMeshCount = sharedMesh.subMeshCount;
+            target.vertexCount = sharedMesh.vertexCount;
+            Bakes++;
+        }
+    }
+    internal record LOD(Renderer[] renderers, float screenRelativeTransitionHeight = 0);
+    internal class LODGroup(params LOD[] levels) : MonoBehaviour
+    {
+        public bool enabled = true;
+        public Vector3 localReferencePoint = default;
+        public float size = 2;
+        public LOD[] GetLODs() => levels;
+    }
+    internal class Mesh : Object
+    {
+        public Vector3 Sample = new(.14f, 1.7f, -.22f);
+        public bool isReadable = true, Dynamic;
+        public int subMeshCount = 1, vertexCount = 3, indexFormat = default;
+        public SkinnedMeshRenderer Source;
+        public void MarkDynamic() => Dynamic = true;
+        public void Clear(bool keepVertexLayout) { vertexCount = subMeshCount = 0; }
+    }
+    internal class MeshFilter : MonoBehaviour { public Mesh sharedMesh = default; }
+    internal sealed class Shader
+    {
+        public bool isSupported => true;
+        public static int PropertyToID(string name) => name.GetHashCode();
+    }
+    internal class Material : Object
+    {
+        public Shader shader = new();
+        public string Source;
+        public Material() { }
+        public Material(Material original) => Source = original.Source;
+        public Dictionary<string, float> Numbers = new();
+        public Color Tint;
+        public int WidthWrites;
+        public void SetFloat(string name, float value)
+        {
+            if (name == "_OutlineWidth") WidthWrites++;
+            Numbers[name] = value;
+        }
+        public void SetColor(string name, Color color) => Tint = color;
+        public bool HasDistance = true;
+        public float Distance = 2;
+        public bool HasProperty(int id) => id == Shader.PropertyToID("_MaxVisDistance") && HasDistance;
+        public float GetFloat(int id) => HasProperty(id) ? Distance : throw new InvalidOperationException();
+        public void SetFloat(int id, float value)
+        {
+            if (!HasProperty(id)) throw new InvalidOperationException();
+            Distance = value;
+        }
+    }
+    internal class Light : Object
+    {
+        public float range = default, intensity = default, spotAngle = default;
+        public Color color = default;
+    }
+}
+namespace UnityEngine.Rendering
+{
+    internal enum ShadowCastingMode { Off, ShadowsOnly }
+    internal enum CompareFunction { LessEqual = 4, Always = 8 }
+    internal enum CameraEvent { AfterForwardAlpha }
+    internal class CommandBuffer
+    {
+        public string name = default;
+        public bool Released;
+        public int sizeInBytes => Calls.Count * 8;
+        public List<(Mesh Mesh, Matrix4x4 Matrix, Material Material, int Part)> Calls = new();
+        public void DrawMesh(Mesh mesh, Matrix4x4 matrix, Material material, int part)
+        {
+            if (!mesh || !mesh.Source || part < 0 || part >= mesh.subMeshCount) throw new InvalidOperationException();
+            Calls.Add((mesh, matrix, material, part));
+        }
+        public void Release() => Released = true;
+        public void Clear() => Calls.Clear();
+    }
+}
+namespace UnityEngine
+{
+    internal static class Resources
+    {
+        public static T Load<T>(string path) where T : class => new Material { Source = path } as T;
+    }
+}
+internal partial class SurvivalAzazelBehaviour : MonoBehaviour { }
+internal partial class SurvivalDemonBehaviour : MonoBehaviour { }
+internal class PurgatoryGhostBehaviour : MonoBehaviour { }
+internal class PurgatoryCorpseBehaviour : MonoBehaviour { }
+internal class GoatBehaviour : MonoBehaviour { }
+internal class SurvivalRitualBookController : MonoBehaviour { public Outline outline = new(); }
+internal class SurvivalEggController : MonoBehaviour { public Outline outline = new(); }
+internal class SpiderBehaviour : MonoBehaviour { public Photon.Bolt.BoltEntity entity { get; set; } }
+internal class MonkeyBehaviour : MonoBehaviour { public Photon.Bolt.BoltEntity entity { get; set; } }
+internal class GhostBehaviour : MonoBehaviour { public Photon.Bolt.BoltEntity entity { get; set; } }
+internal class CrowBehaviour : MonoBehaviour { public Photon.Bolt.BoltEntity entity { get; set; } }
+internal class CorpseBehaviour : MonoBehaviour { public Photon.Bolt.BoltEntity entity { get; set; } }
+internal class BoarBehaviour : MonoBehaviour { public Photon.Bolt.BoltEntity entity { get; set; } }
+internal class AmplifyOutline : MonoBehaviour { public Color outlineColor = new(1, 1, 1, 1); }
+namespace Opsive.UltimateCharacterController.Camera
+{
+    internal class CameraController : UnityEngine.Object { public UnityEngine.Object Character = default; }
+}
+namespace Opsive.UltimateCharacterController.Character.Abilities
+{
+    internal class Ability : UnityEngine.Object { public bool IsActive = default; }
+    internal class Jump : Ability { public float Force = default; }
+}
+namespace Opsive.UltimateCharacterController.Character
+{
+    internal class CharacterLocomotion : UnityEngine.Object
+    {
+        public Vector3 MotorAcceleration = default, MotorAirborneAcceleration = default;
+    }
+    internal class UltimateCharacterLocomotion : CharacterLocomotion
+    {
+        public Ability[] Abilities = default;
+    }
+}
+namespace Photon.Bolt
+{
+    internal class BoltEntity : MonoBehaviour
+    {
+        public bool IsAttached = default, HasControl = default, IsOwner = default, IsControlled = default;
+        public NetworkId NetworkId = default;
+    }
+}
+internal partial class CharacterLoader : MonoBehaviour
+{
+    public NolanBehaviour behaviour = default;
+    public Photon.Bolt.BoltEntity entity = default;
+    public Transform hipsTransform = default;
+    public bool hasLoadedOutfit = true;
+    public SkinnedMeshRenderer[] skinnedMeshRenderers = [];
+}
+internal partial class NolanBehaviour : UnityEngine.Object
+{
+    public bool Crawling = default, Knockout = default;
+    public State purgatoryState = new();
+    public bool IsCrawling() => Crawling;
+    public bool IsBeingKnockedOut() => Knockout;
+    public UltimateCharacterLocomotion locomotion = new();
+    public Ability heightChangeAbility = new(), speedChangeAbility = new();
+    public Light flashlightSpot = new();
+    public bool UV = default;
+    public bool IsFrying() => UV;
+}
+internal class State { public bool Active = default; }
+internal class Outline : MonoBehaviour
+{
+    public enum Mode { OutlineAll, OutlineVisible, OutlineHidden, OutlineAndSilhouette, SilhouetteOnly }
+    public Mode OutlineMode = Mode.OutlineVisible, Rendered = Mode.OutlineVisible;
+    public Renderer[] renderers = [new Renderer()];
+    public Material outlineFillMaterial = new();
+    public bool Ready = true;
+    public static readonly HashSet<Mesh> registeredMeshes = new();
+    public bool useInteractEvents = default, instantiateInSetup = default, enableOnSetup = default;
+    public float OutlineWidth = default;
+    public Color OutlineColor = default;
+    public int Setups, MaterialInstalls;
+    public void Setup()
+    {
+        Setups++;
+        registeredMeshes.Add(gameObject.GetComponent<MeshFilter>().sharedMesh);
+    }
+    public void SetMaterials() => MaterialInstalls++;
+    public bool IsSetup() => Ready && outlineFillMaterial && renderers != null;
+    public void Update() => Rendered = OutlineMode;
+}
+internal class SurvivalInteractable : MonoBehaviour
+{
+    public bool startingCarry = default, Available = true;
+    public bool IsInteractable() => Available;
+}
+internal class KeyInteractable : MonoBehaviour { public Outline outline = new(); }
+internal class PresentMesh : MonoBehaviour { public Outline outline = new(); }
+internal class CollectableInteractable : MonoBehaviour
+{
+    public Outline outlineOverride = default;
+    public PresentMesh presentMesh = default;
+}
+internal class RadialBlur : UnityEngine.Object { public float blurStrength = default; }
+namespace UnityEngine.Rendering.PostProcessing
+{
+    internal class PostProcessVolume : Object { public PostProcessProfile profileRef = default; }
+    internal class PostProcessProfile : Object { public PostProcessEffectSettings[] settings = default; }
+    internal class PostProcessEffectSettings : Object { public bool active = true; }
+    internal class Grain : PostProcessEffectSettings;
+    internal class ChromaticAberration : PostProcessEffectSettings;
+    internal class DepthOfField : PostProcessEffectSettings;
+    internal class LensDistortion : PostProcessEffectSettings;
+    internal class Vignette : PostProcessEffectSettings;
+    internal class Bloom : PostProcessEffectSettings;
+    internal class MotionBlur : PostProcessEffectSettings;
+}

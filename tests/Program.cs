@@ -1,4 +1,11 @@
+using Devour.LocalizationAPI;
 using Devour.Enhancements;
+using Devour.ModSettingsMenu;
+using BepInEx.Configuration;
+using Opsive.UltimateCharacterController.Camera;
+using Opsive.UltimateCharacterController.Character.Abilities;
+using UnityEngine;
+using UnityEngine.Rendering.PostProcessing;
 
 int count = 0;
 void Check(bool valid, string name)
@@ -6,6 +13,9 @@ void Check(bool valid, string name)
     if (!valid) throw new Exception(name);
     count++;
 }
+var config = new ConfigFile();
+using var settings = new Settings(config);
+LocalizationApi.Report = error => throw error;
 Check(Supplies.Battery(40, 36, 0, true) == 40 && Supplies.Battery(40, 36, .5f, true) == 38 &&
     Supplies.Battery(40, 45, 0, true) == 45 && Supplies.Battery(40, 36, 0, false) == 36, "drain only");
 Check(Supplies.CanStack("SurvivalHay", "SurvivalHay", 0, 2) &&
@@ -30,4 +40,207 @@ for (int i = 0; i < 16; i++) Check(!hold.Advance(10, i / 4f), "hold duration");
 Check(!hold.Advance(11, 4) && !hold.Advance(11, 6) && hold.Progress == 0, "changed kit or lost heartbeat");
 for (int i = 1; i <= 16; i++) Check(hold.Advance(11, 6 + i / 4f) == (i == 16), "one rescue");
 Check(!hold.Advance(11, 10.1f) && !hold.Advance(0, 11), "no duplicate");
+Check(config.Saves == 0, "no language published yet");
+using var handle = settings.Register("devour.enhancements");
+var mod = SettingsMenu.Mods.Single();
+var sprint = config.Entries[("Movement", "Sprint")];
+var rangeBefore = sprint.Description.AcceptableValues;
+LocalizationApi.Publish("english");
+Check(config.Saves == 1 && mod.Title.Value == "DEVOUR Enhancements" &&
+    sprint.Description.Description.Contains("Sprint speed"), "batch English configuration");
+settings.Set(Option.All[(int)Key.Sprint], 2.5f);
+LocalizationApi.Publish("chinese");
+Check(config.Saves == 2 && mod.Title.Value == "辅助功能" && settings[Key.Sprint] == 2.5f &&
+    sprint.Description.Description.Contains("奔跑速度") && sprint.Description.AcceptableValues == rangeBefore,
+    "change language without touching settings or limits");
+Check(config.Entries.Count == 121 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
+    "all configurations described");
+Check(config.Entries[("Highlights", "HighlightDistance")].Description.Description == "高亮显示的最大距离，单位为米。",
+    "distance description applies to both highlight modes");
+LocalizationApi.Publish("chinese");
+Check(config.Saves == 2, "same language does not write configuration");
+config.SaveOnConfigSet = false;
+LocalizationApi.Publish("english");
+Check(config.Saves == 2 && sprint.Description.Description.Contains("Sprint speed"), "manual save honored");
+mod.Reset();
+Check(mod.Pages.Select(p => p.Items.Count).SequenceEqual(new[] { 8, 5, 8, 10, 6, 3, 7 }), "menu sections");
+void Set(Key key, float value) => settings.Set(Option.All[(int)key], value);
+foreach (var key in Enum.GetValues<Key>())
+{
+    var o = Option.All[(int)key];
+    Check(o.Key == key && settings[key] == o.Default && o.Normalize(float.NaN) == o.Default, key + " default");
+    Check(o.Normalize(-100) == o.Min && o.Normalize(100) == o.Max, key + " bounds");
+    Set(key, o.Max);
+}
+mod.Reset();
+Check(Option.All.All(o => settings[o.Key] == o.Default), "reset all");
+Check(!settings.AnyLight && !settings.AnyEffects && !settings.AnyItems && !settings.AnyActors, "default rendering untouched");
+Set(Key.UV, 3);
+Check(settings.AnyLight && !settings.AnyEffects, "UV alone activates light control");
+mod.Reset();
+foreach (var option in Option.All)
+{
+    var item = mod.Pages[option.Page].Items.Single(it => it.Label.Key == "option." + option.Key);
+    LocalizationApi.Publish("english");
+    var english = item.Label.Value;
+    LocalizationApi.Publish("chinese");
+    Check(item.Label.Value != english && item.Label.Value.Length > 0, "translated label " + option.Key);
+    if (option.Highlight)
+    {
+        var choice = (ChoiceSetting)item;
+        var entry = (ConfigEntry<HighlightMode>)config.Entries[("Highlights", option.Key + "Mode")];
+        Check(choice.Display() == "跟随游戏" && mod.Pages[3].Title.Value == "高亮显示" &&
+            entry.Value == HighlightMode.GameDefault, "default mode " + option.Key);
+        choice.Advance();
+        Check(choice.Display() == "可见时高亮" && entry.Value == HighlightMode.VisibleOnly &&
+            settings.Highlighted(option.Key), "visible only " + option.Key);
+        LocalizationApi.Publish("english");
+        Check(choice.Display() == "Visible only" && entry.Value == HighlightMode.VisibleOnly &&
+            mod.Pages[3].Title.Value == "Highlights", "keep mode across languages " + option.Key);
+        choice.Advance();
+        Check(choice.Display() == "Through walls" && entry.Value == HighlightMode.ThroughWalls,
+            "through walls " + option.Key);
+        LocalizationApi.Publish("chinese");
+        Check(choice.Display() == "穿墙高亮", "translated through walls " + option.Key);
+        choice.Advance();
+        Check(!settings.Highlighted(option.Key) && choice.Display() == "跟随游戏", "wrap " + option.Key);
+        choice.Advance();
+    }
+    else if (option.Key == Key.CalmHint)
+    {
+        var hint = (ChoiceSetting)item;
+        LocalizationApi.Publish("chinese");
+        Check(hint.Display() == "准星瞄准时", "aim default");
+        hint.Advance();
+        Check(hint.Display() == "关闭", "hint off");
+        hint.Advance();
+        Check(hint.Display() == "紫外线照射时", "UV only");
+    }
+    else if (option.Progress)
+    {
+        var toggle = (ToggleSetting)item;
+        var entry = (ConfigEntry<bool>)config.Entries[("Progress", option.Key.ToString())];
+        Check(toggle.Display() == "开" && entry.Value, "progress starts on " + option.Key);
+        toggle.Advance();
+        LocalizationApi.Publish("english");
+        Check(!entry.Value && toggle.Display() == "Off" && mod.Pages[4].Title.Value == "Action progress",
+            "progress translation and state " + option.Key);
+    }
+    else if (option.Toggle && option.Page == 5)
+    {
+        ((ToggleSetting)item).Advance();
+        Check(settings.Flag(option.Key), "survival toggle");
+    }
+    else if (option.Toggle)
+    {
+        var toggle = (ToggleSetting)item;
+        Check(toggle.Display() == "跟随游戏", "toggle default");
+        LocalizationApi.Publish("english");
+        Check(toggle.Display() == "Game default", "toggle language");
+        LocalizationApi.Publish("chinese");
+        toggle.Advance();
+        Check(settings.Flag(option.Key) && toggle.Display() == "已禁用",
+            "toggle " + option.Key);
+    }
+    else
+    {
+        var slider = (SliderSetting)item;
+        string initial = option.Key switch
+        {
+            Key.HighlightDistance => "10 米",
+            Key.Stack => "1", Key.Drain => "1×",
+            Key.BossOutlineWidth => "6",
+            Key.MinionOutlineWidth => "5",
+            Key.TeammateOutlineWidth => "3",
+            _ => "1x"
+        };
+        if (option.Key == Key.Stack) Check(slider.Display(slider.Count) == "∞", "stack endpoint");
+        if (option.Key == Key.Drain) Check(slider.Display(0) == "不消耗", "drain endpoint");
+        Check(slider.Display(slider.Tick) == initial, "default " + option.Key);
+        for (int tick = 0; tick <= slider.Count; tick++)
+        {
+            slider.Change(tick);
+            Check(slider.Tick == tick && Math.Abs(settings[option.Key] - (option.Min + tick * option.Step)) < .00001f,
+                $"round trip {option.Key} tick {tick}");
+        }
+    }
+    Check(Option.All.All(o => o == option || settings[o.Key] == o.Default), "isolated menu edit " + option.Key);
+    item.Reset();
+    Check(settings[option.Key] == option.Default, "individual reset " + option.Key);
+}
+
+var progress = Option.All.Where(o => o.Progress).ToArray();
+Check(progress.Length == 5 && settings.AnyProgress && mod.Pages[4].Items.OfType<ToggleSetting>().Count() == 5,
+    "five independent progress toggles");
+for (int bits = 0; bits < 32; bits++)
+{
+    for (int j = 0; j < progress.Length; j++) settings.Set(progress[j], (bits >> j) & 1);
+    Check(settings.AnyProgress == (bits != 0) && !settings.AnyActors && !settings.AnyItems && !settings.AnyEffects &&
+        Enumerable.Range(0, 5).All(j => settings.Flag(progress[j].Key) == ((bits & (1 << j)) != 0)),
+        "progress independently configurable " + bits);
+}
+mod.Reset();
+LocalizationApi.Publish("chinese");
+Check(Settings.Caption("risk") == "倒地风险" && Settings.Caption("held") == "受困" &&
+    Settings.Caption("burn") == "灼烧" && Settings.Caption("calm") == "镇静" &&
+    Settings.Caption("break") == "破坏", "translated HUD labels");
+var categories = Option.All.Where(o => o.Highlight).ToArray();
+Check(categories.Length == 6 && mod.Pages[3].Items.OfType<ChoiceSetting>().Count() == 6,
+    "one choice per highlight category");
+var widths = new[] { Key.BossOutlineWidth, Key.MinionOutlineWidth, Key.TeammateOutlineWidth };
+var labels = new[] { "主怪描边宽度", "小怪描边宽度", "队友描边宽度" };
+for (int i = 0; i < widths.Length; i++)
+{
+    var entry = (ConfigEntry<float>)config.Entries[("Highlights", widths[i].ToString())];
+    var slider = (SliderSetting)mod.Pages[3].Items[7 + i];
+    Check(slider.Label.Value == labels[i] && entry.Description.Description.Contains(labels[i]) &&
+        slider.Count == 9, "localized width slider and config " + widths[i]);
+    for (int tick = 0; tick <= slider.Count; tick++)
+    {
+        slider.Change(tick);
+        Check(entry.Value == tick + 1 && settings[widths[i]] == tick + 1 &&
+            slider.Display(slider.Tick) == (tick + 1).ToString(), "unitless integer width " + widths[i]);
+    }
+    entry.Value = 3.8f;
+    Check(settings[widths[i]] == 4 && slider.Tick == 3, "round fractional configuration " + widths[i]);
+    slider.Change(i + 1);
+}
+Check(!settings.AnyActors && !settings.AnyItems && !settings.AnyEffects && !settings.AnyLight,
+    "width settings alone never turn on rendering");
+Set(Key.HighlightDistance, 65);
+string[] modeLabels = ["跟随游戏", "可见时高亮", "穿墙高亮"];
+for (int combination = 0; combination < 729; combination++)
+{
+    int code = combination;
+    foreach (var category in categories)
+    {
+        settings.Set(category, code % 3);
+        code /= 3;
+    }
+    code = combination;
+    for (int i = 0; i < categories.Length; i++)
+    {
+        var choice = (ChoiceSetting)mod.Pages[3].Items[i];
+        Check(choice.Display() == modeLabels[code % 3] && (int)settings.Mode(categories[i].Key) == code % 3,
+            $"independent mode {combination}/{categories[i].Key}");
+        code /= 3;
+    }
+    Check(settings.AnyItems == (combination % 27 != 0) && settings.AnyActors == (combination / 27 != 0 || combination % 3 != 0) &&
+        settings[Key.HighlightDistance] == 65 && !settings.AnyEffects && settings[Key.BossOutlineWidth] == 2 &&
+        settings[Key.MinionOutlineWidth] == 3 && settings[Key.TeammateOutlineWidth] == 4,
+        "independent widths, radius and active categories " + combination);
+}
+mod.Reset();
+Check(!settings.AnyItems && !settings.AnyActors && settings[Key.HighlightDistance] == 10 &&
+    settings[Key.BossOutlineWidth] == 6 && settings[Key.MinionOutlineWidth] == 5 &&
+    settings[Key.TeammateOutlineWidth] == 3, "reset modes, widths and radius");
+
+RuleTests.Run(settings, mod, Check);
+handle.Dispose();
+Check(SettingsMenu.Mods.Count == 0, "unregister on unload");
+settings.Dispose();
+string previous = sprint.Description.Description;
+LocalizationApi.Publish("english");
+LocalizationApi.Publish("chinese");
+Check(previous == sprint.Description.Description, "configuration unsubscribed on unload");
 Console.WriteLine($"PASS: {count} checks");

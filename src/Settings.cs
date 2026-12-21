@@ -1,0 +1,152 @@
+using BepInEx.Configuration;
+using Devour.LocalizationAPI;
+using Devour.ModSettingsMenu;
+
+namespace Devour.Enhancements;
+
+internal sealed partial class Settings : IDisposable
+{
+    private static readonly ModLocalizer Text = ModLocalizer.LoadFor(
+        typeof(Settings).Assembly, "Devour.Enhancements.Localization.json");
+    private readonly IDisposable descriptions;
+    private readonly ConfigEntry<float>[] values = new ConfigEntry<float>[Option.All.Length];
+    private readonly ConfigEntry<bool>[] flags = new ConfigEntry<bool>[Option.All.Length];
+    private readonly ConfigEntry<HighlightMode>[] modes = new ConfigEntry<HighlightMode>[Option.All.Length];
+    private readonly ConfigEntry<CalmHintMode> hint;
+    public Settings(ConfigFile config)
+    {
+        var entries = new List<(ConfigEntryBase, LocalizedText)>();
+        foreach (var option in Option.All)
+        {
+            int i = (int)option.Key;
+            var label = Text["option." + option.Key];
+            if (option.Key == Key.CalmHint)
+            {
+                hint = config.Bind("Progress", option.Key.ToString(), CalmHintMode.Aim, string.Empty);
+                entries.Add((hint, label));
+            }
+            else if (option.Highlight)
+            {
+                modes[i] = config.Bind("Highlights", option.Key + "Mode", HighlightMode.GameDefault, string.Empty);
+                entries.Add((modes[i], Text.Bind("config.highlightMode", label)));
+            }
+            else if (option.Progress || option.Page == 5 && option.Toggle)
+            {
+                flags[i] = config.Bind(option.Progress ? "Progress" : "Survival", option.Key.ToString(), option.Default != 0, string.Empty);
+                entries.Add((flags[i], label));
+            }
+            else if (option.Toggle)
+            {
+                flags[i] = config.Bind("Effects", "Disable" + option.Key, false, string.Empty);
+                entries.Add((flags[i], Text.Bind("config.disable", label)));
+            }
+            else
+            {
+                values[i] = config.Bind(option.Page switch { 0 => "Flashlight", 1 => "Movement", 5 => "Survival", _ => "Highlights" },
+                    option.Key.ToString(), option.Default, new ConfigDescription(string.Empty,
+                        new AcceptableValueRange<float>(option.Min, option.Max)));
+                entries.Add((values[i], option switch
+                {
+                    { Key: Key.HighlightDistance } => Text["config.distance"],
+                    { Key: Key.Stack } => label,
+                    { OutlineWidth: true } => Text.Bind("config.outlineWidth", label),
+                    _ => Text.Bind("config.multiplier", label)
+                }));
+            }
+        }
+        BindRules(config, entries);
+        descriptions = ConfigDescriptions.Bind(entries.ToArray());
+    }
+
+    public void Dispose() => descriptions.Dispose();
+
+    public float this[Key key] => remote?[(int)key].Value ?? Personal(key);
+    private float Personal(Key key) => Option.All[(int)key] switch
+    {
+        { Key: Key.CalmHint } => (int)hint.Value,
+        { Highlight: true } => (int)modes[(int)key].Value,
+        { Toggle: true } => flags[(int)key].Value ? 1 : 0,
+        var option => option.Normalize(values[(int)key].Value)
+    };
+    public bool Flag(Key key) => this[key] != 0;
+    public HighlightMode Mode(Key key) => (HighlightMode)(int)this[key];
+    public bool Highlighted(Key key) => Mode(key) != HighlightMode.GameDefault;
+    public bool AnyItems => Highlighted(Key.Items) || Highlighted(Key.Keys) || Highlighted(Key.Collectables);
+    public bool AnyActors => Highlighted(Key.Items) || Highlighted(Key.Teammates) || Highlighted(Key.Bosses) || Highlighted(Key.Minions);
+    public bool AnyProgress => Flag(Key.SelfProgress) || Flag(Key.TeammateProgress) ||
+        Flag(Key.BossProgress) || Flag(Key.MinionProgress) || Flag(Key.ObstacleProgress);
+    internal static string CaptionForRescue => Text.Get("option.Rescue");
+    internal static string Caption(string key) => Text.Get("progress." + key);
+
+    public bool AnyEffects
+    {
+        get
+        {
+            for (var key = Key.Grain; key <= Key.RadialBlur; key++)
+                if (Flag(key)) return true;
+            return false;
+        }
+    }
+    public bool AnyLight
+    {
+        get
+        {
+            for (var key = Key.Brightness; key <= Key.UV; key++)
+                if (this[key] != 1) return true;
+            return false;
+        }
+    }
+    public void Set(Option o, float value)
+    {
+        if (Locked(o.Key)) return;
+        if (o.Key == Key.CalmHint) hint.Value = (CalmHintMode)(int)o.Normalize(value);
+        else if (o.Highlight) modes[(int)o.Key].Value = (HighlightMode)(int)o.Normalize(value);
+        else if (o.Toggle) flags[(int)o.Key].Value = value >= .5f;
+        else values[(int)o.Key].Value = o.Normalize(value);
+    }
+
+    public IDisposable Register(string id) =>
+        SettingsMenu.Register(id, Text["mod.name"], mod =>
+        {
+            PageBuilder[] pages =
+            [
+                mod.AddPage(Text["page.flashlight"]),
+                mod.AddPage(Text["page.movement"]),
+                mod.AddPage(Text["page.effects"]),
+                mod.AddPage(Text["page.highlights"]),
+                mod.AddPage(Text["page.progress"]),
+                mod.AddPage(Text["page.survival"])
+            ];
+            foreach (var o in Option.All)
+            {
+                var page = pages[o.Page];
+                AddValue(page, o, Text["option." + o.Key], () => this[o.Key], v => Set(o, v));
+                page.ConfigureLast(null, () => !Locked(o.Key), Text["rule.locked"]);
+            }
+            AddRules(mod.AddPage(Text["rule.title"]));
+        });
+
+    private static void AddValue(PageBuilder page, Option o, LocalizedText label, Func<float> read, Action<float> write)
+    {
+        if (o.Key == Key.CalmHint)
+            page.AddChoice(label, new[] { Text["hint.off"], Text["hint.uv"], Text["hint.aim"] },
+                (int)o.Default, () => (int)read(), i => write(i));
+        else if (o.Highlight)
+            page.AddChoice(label, new[] { Text["state.default"], Text["state.visibleOnly"], Text["state.throughWalls"] },
+                0, () => (int)read(), i => write(i));
+        else if (o.Toggle)
+            page.AddToggle(label, o.Default != 0, () => read() != 0, value => write(value ? 1 : 0),
+                o.Progress || o.Page == 5 ? null : Text["state.disabled"], o.Progress || o.Page == 5 ? null : Text["state.default"]);
+        else if (o.Key is Key.Drain or Key.Stack)
+            page.AddFormattedSlider(label, o.Min, o.Max, o.Step, o.Default, read, write, v =>
+                o.Key == Key.Stack ? v == Supplies.Unlimited ? "∞" : v.ToString("0") :
+                v == 0 ? Text.Get("state.noDrain") : FormattableString.Invariant($"{v:0.##}×"));
+        else
+            page.AddSlider(label, o.Min, o.Max, o.Step, o.Default, read, write, o switch
+            {
+                { Key: Key.HighlightDistance } => Text["unit.metres"],
+                { OutlineWidth: true } => null,
+                _ => Text["unit.multiplier"]
+            });
+    }
+}
