@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using UnityEngine;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 
 namespace UnityEngine
 {
+    internal record struct Vector4(float x, float y, float z, float w);
     internal static class LayerMask
     {
         public static int NameToLayer(string layer) => layer switch
@@ -13,6 +15,30 @@ namespace UnityEngine
         };
         public static int GetMask(string[] names) => names.Aggregate(0, (mask, name) =>
             NameToLayer(name) >= 0 ? mask | 1 << NameToLayer(name) : mask);
+    }
+
+    internal partial class Mesh
+    {
+        public Vector3[] RouteVertices { get; private set; } = [];
+        public Vector2[] RouteUV { get; private set; } = [];
+        public int[] RouteIndices { get; private set; } = [];
+        public void SetVertices(Il2CppStructArray<Vector3> values, int start, int count)
+        {
+            RouteVertices = values.AsSpan().Slice(start, count).ToArray();
+            vertexCount = count;
+        }
+        public void SetUVs(int channel, Il2CppStructArray<Vector2> values, int start, int count)
+        {
+            if (channel != 0 || count != vertexCount) throw new InvalidOperationException();
+            RouteUV = values.AsSpan().Slice(start, count).ToArray();
+        }
+        public void SetTriangles(Il2CppStructArray<int> values, int start, int count, int part, bool calculate, int first)
+        {
+            RouteIndices = values.AsSpan().Slice(start, count).ToArray();
+            if (part != 0 || !calculate || first != 0 || count % 3 != 0 || RouteIndices.Any(i => i < 0 || i >= vertexCount))
+                throw new InvalidOperationException("Invalid ribbon");
+            subMeshCount = 1;
+        }
     }
 }
 

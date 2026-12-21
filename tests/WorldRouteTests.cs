@@ -1,13 +1,124 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using Devour.Enhancements;
+using Pathfinding;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 internal static class WorldRouteTests
 {
+    internal static void Run(Player player, Settings settings, SurvivalAzazelBehaviour boss, RichAI agent,
+        Action tick, Action<int> activate, Action<GameObject> chase, GameObject me, GameObject teammate,
+        Action<bool, string> check)
+    {
+        Geometry(check);
+        var original = (agent.Corners, boss.transform.position, Physics.GroundRays);
+        var camera = player.Camera;
+        void Set(Key key, float value) => settings.Set(Option.All[(int)key], value);
+        var floor = new BoxCollider();
+        int probes = 0;
+        Physics.GroundRays = (start, span, mask) =>
+        {
+            probes++;
+            if ((mask & 1) == 0 || span >= 2 || (mask & ((1 << 31) | (1 << 15) | (1 << 24))) != 0)
+                throw new Exception("Invalid route surface query");
+            return [Hit(floor, start.x, 0, start.z)];
+        };
+
+        CommandBuffer Render()
+        {
+            tick();
+            Camera.onPreCull?.Invoke(camera);
+            var result = camera.Buffer;
+            Camera.onPostRender?.Invoke(camera);
+            if (camera.Buffer != null) throw new Exception("Route buffer leaked across camera renders");
+            return result;
+        }
+
+        Set(Key.Compass, 0);
+        Set(Key.Radar, 0);
+        Set(Key.Bosses, 0);
+        activate(0);
+        chase(me);
+        boss.transform.position = new(0, 0, 6);
+        agent.Corners = [boss.transform.position, new(0, 0, 3), new(4, 0, 3)];
+        check(Render() == null && probes == 0, "disabled routes never probe or draw");
+        Set(Key.SceneMode, 1);
+        check(settings.SceneEnabled && settings.Discovery.Has(Key.Bosses) &&
+            settings.RouteWidth == .08f && settings.RouteOpacity == .7f, "default route style, no other display required");
+        var commands = Render();
+        var (mesh, matrix, material, _) = commands.Calls.Single();
+        var numbers = material.Numbers;
+        check(matrix == Matrix4x4.identity && mesh.Dynamic && mesh.RouteVertices.Length > 10 &&
+            mesh.RouteIndices.Length == 3 * (mesh.vertexCount - 2) && numbers["_Pitch"] == 1 &&
+            numbers["_Width"] == .08f && numbers["_ZTest"] == (int)CompareFunction.LessEqual &&
+            numbers["_Length"] == 7 && material.Tint.a == .7f && material.Viewer.w == 20,
+            "world space route, single draw, width, tint, range, depth and self density");
+        int samples = probes;
+        float pulse = numbers["_Pulse"];
+        boss.transform.position = new(0, 0, 5.8f);
+        check(Render() == commands && probes == samples && Math.Abs(numbers["_Travel"] - .2f) < .0001f &&
+            numbers["_Pulse"] != pulse, "exact displacement on cached route and independent pulse");
+        float travel = numbers["_Travel"];
+        check(Render() == commands && probes == samples && numbers["_Travel"] == travel, "stationary arrows do not drift");
+        Set(Key.ScenePulse, 0);
+        Set(Key.SceneMode, 2);
+        Render();
+        check(numbers["_Pulse"] == 0 && numbers["_Pitch"] == 1 && numbers["_ZTest"] == (int)CompareFunction.Always,
+            "pulse and through-wall switches are independent of arrow density");
+        Set(Key.ScenePulse, 1);
+        chase(teammate);
+        Render();
+        check(numbers["_Pitch"] == 2 && numbers["_Pulse"] == 0, "teammate chase has half as many arrows");
+        Set(Key.ScenePursuitRoute, 0);
+        check(Render() == null, "no chase drawing with pursuit route disabled");
+        activate(1);
+        Render();
+        check(numbers["_Style"] == 1 && numbers["_Pitch"] == 3, "patrol spacing and style");
+        Set(Key.SceneArrows, 0);
+        check(Render() == commands && numbers["_Pitch"] == 0, "plain dashed patrol");
+        Set(Key.SceneWanderRoute, 0);
+        check(Render() == null, "hide patrol");
+        activate(2);
+        check(Render() == commands && numbers["_Style"] == 2 && numbers["_Pitch"] == 0 && mesh.vertexCount == 74,
+            "search goal only, hollow ring");
+        Set(Key.SceneSearchPoint, 0);
+        check(!settings.SceneEnabled && Render() == null && commands.Released && !mesh && !material,
+            "disable all three actions releases the shader and resources");
+        Set(Key.ScenePursuitRoute, 1);
+        Set(Key.SceneWanderRoute, 1);
+        Set(Key.SceneSearchPoint, 1);
+        Set(Key.SceneArrows, 1);
+        Set(Key.SceneDistance, 5);
+        activate(0);
+        chase(me);
+        check(Render() == null, "out-of-range boss cannot transmit an in-range tip to the scene");
+        Set(Key.SceneDistance, 20);
+        check(Render() != null, "route returns at own distance");
+        player.Owner.gameUI.Open = true;
+        check(Render() == null, "no world route over menus");
+        player.Owner.gameUI.Open = false;
+        agent.Stale = true;
+        check(Render() == null, "stale AI path removed");
+        agent.Stale = false;
+        tick();
+        var other = new Camera();
+        Camera.onPreCull.Invoke(other);
+        check(other.Buffer == null && camera.Buffer == null, "no secondary camera route");
+        Camera.onPreCull.Invoke(camera);
+        check(camera.Buffer != null, "attached for active camera");
+        Set(Key.SceneMode, 0);
+        tick();
+        check(camera.Buffer == null && Camera.onPreCull == null && Camera.onPostRender == null, "cleanup even without post-render");
+        Set(Key.Compass, 1);
+        Set(Key.Radar, 1);
+        Set(Key.Bosses, 1);
+        (agent.Corners, boss.transform.position, Physics.GroundRays) = original;
+    }
+
     private static RaycastHit Hit(Collider ground, float x, float y, float z) =>
         new() { collider = ground, normal = new(0, 1, 0), point = new(x, y, z) };
 
-    internal static void Geometry(Action<bool, string> check)
+    private static void Geometry(Action<bool, string> check)
     {
         var surface = new NavigationSurface();
         var slope = new BoxCollider { gameObject = new GameObject("slope") { layer = 21 } };

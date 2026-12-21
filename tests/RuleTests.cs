@@ -39,7 +39,7 @@ internal static class RuleTests
         LocalizationApi.Publish("chinese");
         check(mod.Pages[6].Title.Value == "联机规则" && all.Display() == "逐项设置", "rules page default");
         var groups = rows.Skip(1).Cast<SubpageSetting>().ToArray();
-        check(groups.Length == 8 && groups.All(g => g.Visible), "eight rule links");
+        check(groups.Length == 9 && groups.All(g => g.Visible), "nine rule links");
         foreach (var o in Option.All)
         {
             var child = groups[o.Page].Child;
@@ -87,11 +87,11 @@ internal static class RuleTests
                 else
                 {
                     var choice = (ChoiceSetting)cap;
-                    string expected = o.Highlight ? "可见时高亮" : "全向无遮挡";
+                    string expected = o.Highlight ? "可见时高亮" : o.Key == Key.SceneMode ? "可见时显示" : "全向无遮挡";
                     for (int step = 0; step < 4 && choice.Display() != expected; step++) choice.Advance();
                 }
                 Sync();
-                float max = o.Distance ? 20 : o.Highlight ? 1 : 2;
+                float max = o.Distance ? 20 : o.Highlight || o.Key == Key.SceneMode ? 1 : 2;
                 check(guest[o.Key] == max && host.Allowed(o.Key, o.Max) == max, "cap applied " + o.Key);
                 guest.Set(o, o.Min);
                 check(guest[o.Key] == o.Min, "can lower " + o.Key);
@@ -147,9 +147,14 @@ internal static class RuleTests
             var color = (ColorSetting)colorPage.Items[0];
             color.Save(new(10, 20, 30));
             host.RadarStyle.Threshold.Value = .8f;
+            var routes = mod.Pages[3].Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.routes").Child;
+            ((SliderSetting)routes.Items.Single(s => s.Label.Key == "route.width")).Change(17);
+            ((SliderSetting)routes.Items.Single(s => s.Label.Key == "view.opacity")).Change(0);
             Sync();
             check(policies[property] == snapshot && guest.Tint(Key.Bosses) != host.Tint(Key.Bosses) &&
-                guest.RadarStyle.Height == 2.4f && client.Sent.Count == 0, "appearance is local and no extra events");
+                guest.RadarStyle.Height == 2.4f && client.Sent.Count == 0 && host.RouteWidth == .2f &&
+                host.RouteOpacity == .1f && guest.RouteWidth == .08f && guest.RouteOpacity == .7f,
+                "appearance is local and no extra events");
             var capRange = groups[6].Child.Items.OfType<SliderSetting>().Single(s => s.Label.Key == "rule.limit");
             capRange.Change(0);
             Sync();
@@ -215,7 +220,7 @@ internal static class RuleTests
         Sync();
         check(host.Allowed(Key.Stack, 21) == 1 && host.Allowed(Key.Rescue, 1) == 0, "server enforces disabled");
         check(rows.Count(r => r.Visible) == 1 && !guest.AnyProgress && !guest.AnyItems && !guest.AnyActors &&
-            !guest.CompassView.Enabled && !guest.RadarView.Enabled &&
+            !guest.CompassView.Enabled && !guest.RadarView.Enabled && !guest.SceneEnabled &&
             !guest.AnyEffects && !guest.AnyLight && guest[Key.Sprint] == 1, "all disabled");
         var props = room.Players[1].CustomProperties;
         string key = props.Keys.Single();

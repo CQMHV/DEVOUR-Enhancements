@@ -24,9 +24,14 @@ internal sealed partial class Settings : IDisposable
             var label = Text[option.Label];
             if (option.Indicator)
             {
-                string section = option.Page == 7 ? "Radar" : "Compass";
+                string section = option.Page == 8 ? "SceneRoutes" : option.Page == 7 ? "Radar" : "Compass";
                 var name = option.Key.ToString();
-                if (option.HudMode)
+                if (option.Key == Key.SceneMode)
+                {
+                    routeMode = config.Bind(section, name, (RouteMode)option.Default, string.Empty);
+                    entries.Add((routeMode, label));
+                }
+                else if (option.HudMode)
                 {
                     indicators[i] = config.Bind(section, name, (IndicatorMode)option.Default, string.Empty);
                     entries.Add((indicators[i], Text.Bind("config.indicator", Text[option.ViewPage], label)));
@@ -81,6 +86,7 @@ internal sealed partial class Settings : IDisposable
         CompassStyle = new ViewStyle(config, entries, "Compass");
         RadarStyle = new ViewStyle(config, entries, "Radar");
         BindRadar(config, entries);
+        BindRoutes(config, entries);
         BindRules(config, entries);
         descriptions = ConfigDescriptions.Bind(entries.ToArray());
     }
@@ -100,6 +106,7 @@ internal sealed partial class Settings : IDisposable
     private float Personal(Key key) => Option.All[(int)key] switch
     {
         { Key: Key.CalmHint } => (int)hint.Value,
+        { Key: Key.SceneMode } => (int)routeMode.Value,
         { Highlight: true } => (int)modes[(int)key].Value,
         { HudMode: true } => (int)indicators[(int)key].Value,
         { Toggle: true } => flags[(int)key].Value ? 1 : 0,
@@ -137,6 +144,7 @@ internal sealed partial class Settings : IDisposable
     {
         if (Locked(o.Key)) return;
         if (o.Key == Key.CalmHint) hint.Value = (CalmHintMode)(int)o.Normalize(value);
+        else if (o.Key == Key.SceneMode) routeMode.Value = (RouteMode)(int)o.Normalize(value);
         else if (o.Highlight) modes[(int)o.Key].Value = (HighlightMode)(int)o.Normalize(value);
         else if (o.HudMode) indicators[(int)o.Key].Value = (IndicatorMode)(int)o.Normalize(value);
         else if (o.Toggle) flags[(int)o.Key].Value = value >= .5f;
@@ -161,6 +169,7 @@ internal sealed partial class Settings : IDisposable
             });
             pages[3].AddSubpage(Text["page.compass"], AddCompass);
             pages[3].AddSubpage(Text["page.radar"], AddRadar);
+            pages[3].AddSubpage(Text["page.routes"], AddRoutes);
             pages[3].AddSubpage(Text["page.colors"], AddColors);
             foreach (var o in Option.All.Where(o => o.Page != 3 && !o.Indicator))
                 PersonalRow(pages[o.Page], o);
@@ -181,6 +190,10 @@ internal sealed partial class Settings : IDisposable
         string Format(float value)
         {
             if (o.Distance) return FormattableString.Invariant($"{value:0}{Metres}");
+            if (o.Key == Key.SceneMode) return Text.Get((RouteMode)(int)value switch
+            {
+                RouteMode.Off => "hint.off", RouteMode.VisibleOnly => "route.visible", _ => "view.walls"
+            });
             if (o.Highlight) return Text.Get((HighlightMode)(int)value switch
             {
                 HighlightMode.GameDefault => "state.default", HighlightMode.VisibleOnly => "state.visibleOnly",
@@ -199,6 +212,9 @@ internal sealed partial class Settings : IDisposable
     {
         if (o.Key == Key.CalmHint)
             page.AddChoice(label, new[] { Text["hint.off"], Text["hint.uv"], Text["hint.aim"] },
+                (int)o.Default, () => (int)read(), i => write(i));
+        else if (o.Key == Key.SceneMode)
+            page.AddChoice(label, new[] { Text["hint.off"], Text["route.visible"], Text["view.walls"] },
                 (int)o.Default, () => (int)read(), i => write(i));
         else if (o.Highlight)
             page.AddChoice(label, new[] { Text["state.default"], Text["state.visibleOnly"], Text["state.throughWalls"] },

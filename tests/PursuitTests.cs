@@ -123,7 +123,8 @@ internal static class PursuitTests
         agent.Corners = savedPath;
         Set(Key.Radar, 1);
         TestHud();
-        WorldRouteTests.Geometry(check);
+        WorldRouteTests.Run(player, settings, boss, agent, tick, Task, target => chase.target.Value = target,
+            me.gameObject, ally.gameObject, check);
 
         (owner.entity, BoltNetwork.IsRunning, BoltNetwork.IsServer, BoltNetwork.IsSinglePlayer,
             BehaviorManager.instance, player.Camera.transform.forward) = prior;
@@ -293,6 +294,49 @@ internal static class PursuitTests
                 tick();
                 check(Lines().Length == 0 && Center().Length == 0 && Icons(top).Length == 7,
                     "lost host data removes all pursuit effects while preserving original proximity warnings");
+                Set(Key.Compass, 0);
+                Set(Key.Radar, 0);
+                Set(Key.SceneMode, 1);
+                Set(Key.SceneWanderRoute, 0);
+                Set(Key.SceneSearchPoint, 0);
+                Time.unscaledTime += .4f;
+                tick();
+                Server();
+                check(publisher.Demand == (byte)PursuitInfo.ChasePath, "world-only guest subscribes to just the chase");
+                agent.Corners = [boss.transform.position, new(-3, 1.5f, 5), new(-3, 1.5f, 1)];
+                Sample();
+                publisher.Send(frame, PursuitInfo.All, Time.unscaledTime);
+                Client();
+                SnapshotEvents.OnEvent(poller, server.Sent.Last().Event);
+                var ground = Physics.GroundRays;
+                var floor = new BoxCollider();
+                Physics.GroundRays = (p, _, _) => [new RaycastHit { collider = floor, normal = new(0, 1, 0),
+                    point = new(p.x, Math.Min(1.5f, -p.x * .5f), p.z) }];
+                UnityEngine.Rendering.CommandBuffer Draw()
+                {
+                    tick();
+                    Camera.onPreCull?.Invoke(player.Camera);
+                    var result = player.Camera.Buffer;
+                    Camera.onPostRender?.Invoke(player.Camera);
+                    return result;
+                }
+                var (mesh, _, material, _) = Draw().Calls.Single();
+                check(mesh.RouteVertices.Max(p => p.y) > 1.5f && material.Numbers["_Pitch"] == 1 &&
+                    Icons(map).Length == 0 && Icons(top).Length == 0, "guest draws host height without a compass or radar");
+                boss.transform.position = new(-.2f, .1f, 5);
+                check(Draw() != null && Math.Abs(material.Numbers["_Travel"] - MathF.Sqrt(.05f)) < .001f,
+                    "guest arrows follow the observed boss between snapshots");
+                Time.unscaledTime += .51f;
+                check(Draw() == null, "no cached world route after a lost host snapshot");
+                boss.transform.position = savedPath[0];
+                agent.Corners = savedPath;
+                Physics.GroundRays = ground;
+                Set(Key.SceneMode, 0);
+                Set(Key.SceneWanderRoute, 1);
+                Set(Key.SceneSearchPoint, 1);
+                Set(Key.Compass, 1);
+                Set(Key.Radar, 1);
+                tick();
             }
             BoltNetwork.IsSinglePlayer = BoltNetwork.IsServer = true;
             PhotonPoller._instance = savedPoller;

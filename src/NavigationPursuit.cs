@@ -31,6 +31,12 @@ internal sealed class NavigationPursuit(Settings settings) : IDisposable
             if (Enabled(Key.RadarWanderRoute)) wanted |= PursuitInfo.WanderPath;
             if (Enabled(Key.RadarSearchPoint)) wanted |= PursuitInfo.SearchPoint;
         }
+        if (Enabled(Key.SceneMode))
+        {
+            if (Enabled(Key.ScenePursuitRoute)) wanted |= PursuitInfo.ChasePath;
+            if (Enabled(Key.SceneWanderRoute)) wanted |= PursuitInfo.WanderPath;
+            if (Enabled(Key.SceneSearchPoint)) wanted |= PursuitInfo.SearchPoint;
+        }
         return wanted;
     }
 

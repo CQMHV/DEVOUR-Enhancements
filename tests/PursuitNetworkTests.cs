@@ -83,6 +83,8 @@ internal static class PursuitNetworkTests
             ((ConfigEntry<Policy>)config.Entries[("HostRules", key.ToString())]).Value = policy;
         PolicyFor(Key.RadarPursuitRoute, Policy.Disabled);
         PolicyFor(Key.RadarSearchPoint, Policy.Disabled);
+        check(feed.Interests(true) == PursuitInfo.All, "independent scene rights still permit paths without radar");
+        PolicyFor(Key.SceneMode, Policy.Disabled);
         check(feed.Interests(true) == (PursuitInfo.Target | PursuitInfo.WanderPath),
             "disabled routes removed from the publish mask");
         PolicyFor(Key.RadarBosses, Policy.Disabled);

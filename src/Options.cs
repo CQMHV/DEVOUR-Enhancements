@@ -2,6 +2,7 @@
 namespace Devour.Enhancements;
 
 internal enum HighlightMode { GameDefault, VisibleOnly, ThroughWalls }
+internal enum RouteMode { Off, VisibleOnly, ThroughWalls }
 
 internal enum CalmHintMode { Off, UV, Aim }
 
@@ -16,7 +17,8 @@ internal enum Key
     Compass, CompassDistance, CompassWarnings, CompassBosses, CompassMinions, CompassTeammates,
     CompassOfferings, CompassKeys, CompassItems, CompassCollectables, CompassPursuit, CompassReticle, CompassCenterWarning,
     Radar, RadarDistance, RadarBosses, RadarMinions, RadarTeammates, RadarOfferings, RadarKeys, RadarItems, RadarCollectables,
-    RadarReticle, RadarPursuitRoute, RadarWanderRoute, RadarSearchPoint
+    RadarReticle, RadarPursuitRoute, RadarWanderRoute, RadarSearchPoint,
+    SceneMode, SceneDistance, ScenePursuitRoute, SceneWanderRoute, SceneSearchPoint, SceneArrows, ScenePulse
 }
 
 internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
@@ -24,32 +26,34 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
     private const int LastMode = (int)HighlightMode.ThroughWalls;
     public bool Progress => Key is >= Key.SelfProgress and <= Key.ObstacleProgress;
     public bool Toggle => Key is Key.Immunity or Key.Rescue or Key.Compass or Key.CompassWarnings or Key.Radar ||
-        Progress || Pursuit || Key is >= Key.Grain and <= Key.RadialBlur;
+        Progress || Pursuit || Key is >= Key.Grain and <= Key.RadialBlur or >= Key.ScenePursuitRoute and <= Key.ScenePulse;
     public bool Pursuit => Key is >= Key.CompassPursuit and <= Key.CompassCenterWarning or
         >= Key.RadarReticle and <= Key.RadarSearchPoint;
     public bool Indicator => Key >= Key.Compass;
     public bool CompassMode => Key is >= Key.CompassBosses and <= Key.CompassCollectables;
     public bool RadarMode => Key is >= Key.RadarBosses and <= Key.RadarCollectables;
     public bool HudMode => CompassMode || RadarMode;
-    public bool Distance => Key is Key.HighlightDistance or Key.CompassDistance or Key.RadarDistance;
-    public bool Cappable => Highlight || HudMode || Distance;
+    public bool Distance => Key is Key.HighlightDistance or Key.CompassDistance or Key.RadarDistance or Key.SceneDistance;
+    public bool Cappable => Highlight || HudMode || Distance || Key == Key.SceneMode;
     public string Label => Key switch
     {
         Key.CompassReticle or Key.RadarReticle => "option.ChasedTeammate",
-        Key.RadarPursuitRoute => "option.PursuitRoute",
-        Key.RadarWanderRoute => "option.WanderRoute",
-        Key.RadarSearchPoint => "option.SearchPoint",
+        Key.RadarPursuitRoute or Key.ScenePursuitRoute => "option.PursuitRoute",
+        Key.RadarWanderRoute or Key.SceneWanderRoute => "option.WanderRoute",
+        Key.RadarSearchPoint or Key.SceneSearchPoint => "option.SearchPoint",
         _ => "option." + (HudMode ? Settings.Categories[Key - (CompassMode ? Key.CompassBosses : Key.RadarBosses)] : Key)
     };
-    public string ViewPage => Page == 7 ? "page.radar" : "page.compass";
+    public string ViewPage => Page == 8 ? "page.routes" : Page == 7 ? "page.radar" : "page.compass";
     public bool Highlight => Key is >= Key.Items and <= Key.Minions;
     public bool OutlineWidth => Key is Key.BossOutlineWidth or Key.MinionOutlineWidth or Key.TeammateOutlineWidth;
-    public int Page => Key >= Key.Radar ? 7 : Indicator ? 6 : Key == Key.Drain ? 0 : Key >= Key.Immunity ? 5 :
+    public int Page => Key >= Key.SceneMode ? 8 : Key >= Key.Radar ? 7 : Indicator ? 6 : Key == Key.Drain ? 0 : Key >= Key.Immunity ? 5 :
         Progress || Key == Key.CalmHint ? 4 : Key >= Key.Items ? 3 : Key >= Key.Grain ? 2 : Key >= Key.Walk ? 1 : 0;
     public float Default => Key switch
     {
         Key.ShadowLift or Key.HighlightCompression => 0,
         Key.CalmHint => (int)CalmHintMode.Aim,
+        Key.SceneMode => (int)RouteMode.Off,
+        >= Key.ScenePursuitRoute and <= Key.ScenePulse => 1,
         _ when Pursuit => 1,
         _ when Distance => 20,
         Key.Compass or Key.CompassWarnings => 1,
@@ -138,7 +142,14 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
         new(Key.RadarReticle),
         new(Key.RadarPursuitRoute),
         new(Key.RadarWanderRoute),
-        new(Key.RadarSearchPoint)
+        new(Key.RadarSearchPoint),
+        new(Key.SceneMode, Max: (int)RouteMode.ThroughWalls),
+        new(Key.SceneDistance, 5, 100, 5),
+        new(Key.ScenePursuitRoute),
+        new(Key.SceneWanderRoute),
+        new(Key.SceneSearchPoint),
+        new(Key.SceneArrows),
+        new(Key.ScenePulse)
     ];
 }
 

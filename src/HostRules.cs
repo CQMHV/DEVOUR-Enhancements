@@ -67,7 +67,7 @@ internal sealed partial class Settings
         {
             int i = (int)o.Key;
             var name = o.Key.ToString();
-            var label = o.HudMode || o.Pursuit ? Text.Bind("config.indicator", Text[o.ViewPage], Text[o.Label]) : Text[o.Label];
+            var label = o.HudMode || o.Pursuit || o.Page == 8 ? Text.Bind("config.indicator", Text[o.ViewPage], Text[o.Label]) : Text[o.Label];
             policies[i] = config.Bind("HostRules", name, DefaultPolicy(o.Key),
                 new ConfigDescription(string.Empty, new PolicyRange(o)));
             fixedValues[i] = config.Bind("HostValues", name, o.Default,
@@ -91,7 +91,7 @@ internal sealed partial class Settings
             () => Array.IndexOf(order, All()), i => { if (Editable()) overall.Value = order[i]; });
         page.ConfigureLast(null, Editable, locked);
         string[] categories = ["page.flashlight", "page.movement", "page.effects", "page.highlights",
-            "page.progress", "page.survival", "page.compass", "page.radar"];
+            "page.progress", "page.survival", "page.compass", "page.radar", "page.routes"];
         for (int index = 0; index < categories.Length; index++)
         {
             int category = index;

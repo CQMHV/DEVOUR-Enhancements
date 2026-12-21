@@ -65,7 +65,7 @@ LocalizationApi.Publish("chinese");
 Check(config.Saves == 2 && mod.Title.Value == "辅助功能" && settings[Key.Sprint] == 2.5f &&
     sprint.Description.Description.Contains("奔跑速度") && sprint.Description.AcceptableValues == rangeBefore,
     "change language without touching settings or limits");
-Check(config.Entries.Count == 242 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
+Check(config.Entries.Count == 265 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
     "all configurations described");
 Check(config.Entries[("Highlights", "HighlightDistance")].Description.Description == "高亮显示的最大距离，单位为米。",
     "distance description applies to both highlight modes");
@@ -75,11 +75,12 @@ config.SaveOnConfigSet = false;
 LocalizationApi.Publish("english");
 Check(config.Saves == 2 && sprint.Description.Description.Contains("Sprint speed"), "manual save honored");
 mod.Reset();
-Check(mod.Pages.Select(p => p.Items.Count).SequenceEqual(new[] { 8, 5, 10, 4, 6, 3, 9 }), "menu sections");
+Check(mod.Pages.Select(p => p.Items.Count).SequenceEqual(new[] { 8, 5, 10, 5, 6, 3, 10 }), "menu sections");
 var outlines = ((SubpageSetting)mod.Pages[3].Items[0]).Child;
 var compassPage = ((SubpageSetting)mod.Pages[3].Items[1]).Child;
 Page IndicatorPage(Option option)
 {
+    if (option.Page == 8) return ((SubpageSetting)mod.Pages[3].Items[3]).Child;
     var page = option.Page == 7 ? ((SubpageSetting)mod.Pages[3].Items[2]).Child : compassPage;
     if (option.HudMode) return page.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.entities").Child;
     if (option.Pursuit) return page.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.pursuit").Child;
@@ -87,6 +88,18 @@ Page IndicatorPage(Option option)
     return page;
 }
 var colors = ((SubpageSetting)mod.Pages[3].Items.Last()).Child;
+var routePage = mod.Pages[3].Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.routes").Child;
+var routeWidth = (SliderSetting)routePage.Items.Single(o => o.Label.Key == "route.width");
+var routeOpacity = (SliderSetting)routePage.Items.Single(o => o.Label.Key == "view.opacity");
+Check(routeWidth.Tick == 5 && routeWidth.Count == 17 && routeOpacity.Tick == 12 && routeOpacity.Count == 18,
+    "scene width and opacity slider defaults");
+routeWidth.Change(17);
+routeOpacity.Change(0);
+Check(settings.RouteWidth == .2f && settings.RouteOpacity == .1f && settings.Opacity == .85f && !settings.SceneEnabled,
+    "scene style is independent of radar and does not implicitly enable routes");
+routeWidth.Reset();
+routeOpacity.Reset();
+Check(settings.RouteWidth == .08f && settings.RouteOpacity == .7f, "world route style reset");
 Check(outlines.Items.Count(it => it.Visible) == 11 && colors.Items.Count == 7, "independent outline and color pages");
 void Set(Key key, float value) => settings.Set(Option.All[(int)key], value);
 foreach (var key in Enum.GetValues<Key>())
@@ -119,6 +132,16 @@ foreach (var option in Option.All)
             Check(choice.Display() == captions[expected] && settings[option.Key] == expected, "indicator mode " + option.Key);
             choice.Advance();
         }
+    }
+    else if (option.Key == Key.SceneMode)
+    {
+        var choice = (ChoiceSetting)item;
+        foreach (var caption in new[] { "关闭", "可见时显示", "穿墙显示" })
+        {
+            Check(choice.Display() == caption, "scene route mode " + caption);
+            choice.Advance();
+        }
+        Check(settings.Routes == RouteMode.Off, "scene routes start disabled");
     }
     else if (option.Indicator && option.Toggle)
     {
@@ -193,7 +216,7 @@ foreach (var option in Option.All)
         string initial = option.Key switch
         {
             Key.ShadowLift or Key.HighlightCompression => "0%",
-            Key.HighlightDistance or Key.CompassDistance or Key.RadarDistance => "20 米",
+            Key.HighlightDistance or Key.CompassDistance or Key.RadarDistance or Key.SceneDistance => "20 米",
             Key.Stack => "1", Key.Drain => "1×",
             Key.BossOutlineWidth => "6",
             Key.MinionOutlineWidth => "5",

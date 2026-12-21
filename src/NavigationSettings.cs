@@ -143,6 +143,35 @@ internal sealed partial class Settings
             foreach (var option in Option.All.Where(o => o.Pursuit && o.Page == section)) PersonalRow(child, option);
         });
 
+    private readonly ConfigEntry<RouteMode> routeMode;
+    private ConfigEntry<float> routeWidth, routeOpacity;
+    internal RouteMode Routes => (RouteMode)(int)this[Key.SceneMode];
+    internal bool SceneEnabled => Routes != RouteMode.Off && (Flag(Key.ScenePursuitRoute) ||
+        Flag(Key.SceneWanderRoute) || Flag(Key.SceneSearchPoint));
+    internal float RouteWidth => float.IsFinite(routeWidth.Value) ? Math.Clamp(routeWidth.Value, .03f, .2f) : .08f;
+    internal float RouteOpacity => float.IsFinite(routeOpacity.Value) ? Math.Clamp(routeOpacity.Value, 10, 100) / 100 : .7f;
+
+    private void BindRoutes(ConfigFile config, List<(ConfigEntryBase, LocalizedText)> entries)
+    {
+        routeWidth = config.Bind("SceneRoutes", "Width", .08f,
+            new ConfigDescription(string.Empty, new AcceptableValueRange<float>(.03f, .2f)));
+        routeOpacity = config.Bind("SceneRoutes", "Opacity", 70f,
+            new ConfigDescription(string.Empty, new AcceptableValueRange<float>(10, 100)));
+        entries.Add((routeWidth, Text["route.width"]));
+        entries.Add((routeOpacity, Text["view.opacity"]));
+    }
+
+    private void AddRoutes(PageBuilder page)
+    {
+        PersonalRow(page, Option.All[(int)Key.SceneMode]);
+        PersonalRow(page, Option.All[(int)Key.SceneDistance]);
+        page.AddFormattedSlider(Text["route.width"], .03f, .2f, .01f, .08f, () => RouteWidth,
+            v => routeWidth.Value = MathF.Round(v * 100) / 100, v => FormattableString.Invariant($"{v:0.00}{Metres}"));
+        page.AddFormattedSlider(Text["view.opacity"], 10, 100, 5, 70, () => RouteOpacity * 100,
+            v => routeOpacity.Value = v, v => $"{v:0}%");
+        foreach (var option in Option.All.Where(o => o.Page == 8 && o.Toggle)) PersonalRow(page, option);
+    }
+
     internal static string Direction(int index) => Text.Get("direction." + index);
     internal static string Metres => Text.Get("unit.metres");
 }

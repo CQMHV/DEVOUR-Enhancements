@@ -80,6 +80,7 @@ namespace Il2CppInterop.Runtime.InteropTypes.Arrays
         public int Length => length;
         public readonly T[] Data = new T[length];
         public Il2CppStructArray(T[] values) : this(values.Length) => Data = values;
+        public Span<T> AsSpan() => Data;
         public T this[int i] => Data[i];
     }
 }
@@ -221,6 +222,7 @@ namespace UnityEngine
     }
     internal record struct Matrix4x4(float m11, Vector3 Origin, Vector3 Scale)
     {
+        public static Matrix4x4 identity => new(1, default, Vector3.one);
         public Vector3 MultiplyPoint3x4(Vector3 point) => new(
             Origin.x + Scale.x * point.x, Origin.y + Scale.y * point.y, Origin.z + Scale.z * point.z);
     }
@@ -275,7 +277,7 @@ namespace UnityEngine
         public float size = 2;
         public LOD[] GetLODs() => levels;
     }
-    internal class Mesh : Object
+    internal partial class Mesh : Object
     {
         public string name = "plain";
         public Vector3 Sample = new(.14f, 1.7f, -.22f);
@@ -295,7 +297,7 @@ namespace UnityEngine
         public static AssetBundle Current;
         public static AssetBundle LoadFromMemory(byte[] data) =>
             data.AsSpan().StartsWith("UnityFS"u8) ? Current = new() : throw new Exception("invalid bundle");
-        public T LoadAsset<T>(string path) where T : class => path == "Assets/Tone.shader" ? new Shader() as T : null;
+        public T LoadAsset<T>(string path) where T : class => path is "Assets/Tone.shader" or "Assets/Route.shader" ? new Shader() as T : null;
         public void Unload(bool all) { if (all) Current = null; }
     }
     internal sealed class Shader : Object
@@ -320,6 +322,12 @@ namespace UnityEngine
             Numbers[name] = value;
         }
         public void SetColor(string name, Color color) => Tint = color;
+        public Vector4 Viewer { get; private set; }
+        public void SetVector(string name, Vector4 value)
+        {
+            if (name != "_Viewer") throw new InvalidOperationException();
+            Viewer = value;
+        }
         public bool HasDistance = true;
         public float Distance = 2;
         public bool HasProperty(int id) => id == Shader.PropertyToID("_MaxVisDistance") && HasDistance;
@@ -373,7 +381,8 @@ namespace UnityEngine.Rendering
         public List<(Mesh Mesh, Matrix4x4 Matrix, Material Material, int Part)> Calls = new();
         public void DrawMesh(Mesh mesh, Matrix4x4 matrix, Material material, int part)
         {
-            if (!mesh || !mesh.Source || part < 0 || part >= mesh.subMeshCount) throw new InvalidOperationException();
+            if (!mesh || (!mesh.Source && mesh.RouteIndices.Length == 0) || part < 0 || part >= mesh.subMeshCount)
+                throw new InvalidOperationException();
             Calls.Add((mesh, matrix, material, part));
         }
         public void Release() => Released = true;

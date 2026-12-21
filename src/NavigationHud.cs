@@ -16,6 +16,7 @@ internal sealed partial class NavigationHud : IDisposable
     private readonly Callback render;
     private readonly NavigationTracker tracker = new();
     private readonly NavigationPursuit pursuit;
+    private NavigationWorldRoutes world;
     private readonly NavigationLayout layout = new();
     private readonly NavigationArt art = new();
     private readonly string[] directions = new string[8];
@@ -58,9 +59,18 @@ internal sealed partial class NavigationHud : IDisposable
     internal void Tick()
     {
         bool hud = !failed && (settings.Flag(Key.Compass) || settings.Flag(Key.Radar));
-        bool visible = hud && Ready();
+        bool scene = settings.SceneEnabled;
+        bool visible = (hud || scene) && Ready();
         pursuit.Tick(visible, Time.unscaledTime);
-        if (!visible) { Hide(); return; }
+        if (scene && visible)
+            world ??= new NavigationWorldRoutes(player, settings, pursuit, Ready);
+        if (!scene && world != null)
+        {
+            world.Dispose();
+            world = null;
+        }
+        world?.Restore();
+        if (!visible || !hud) { Hide(); return; }
         var group = player.Owner.gameUI.messageMonitorCanvasGroup;
         if (!monitor || monitor.gameObject != group.gameObject)
         {
@@ -292,6 +302,8 @@ internal sealed partial class NavigationHud : IDisposable
     public void Dispose()
     {
         Camera.onPreRender = Delegate.Remove(Camera.onPreRender, render)?.Cast<Callback>();
+        world?.Dispose();
+        world = null;
         pursuit.Dispose();
         ReleaseLayers();
         art.Dispose();

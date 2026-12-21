@@ -105,7 +105,14 @@ internal sealed partial class Settings
         }
     }
 
-    internal EntityMask Discovery => EntityMask.Union(OutlineMask, CompassView.Modes.Mask, RadarView.Modes.Mask);
+    internal EntityMask Discovery
+    {
+        get
+        {
+            var mask = EntityMask.Union(OutlineMask, CompassView.Modes.Mask, RadarView.Modes.Mask);
+            return SceneEnabled ? mask.With(Key.Bosses) : mask;
+        }
+    }
 }
 
 // One scan for the union of active features. Runtime state is checked again
