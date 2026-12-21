@@ -193,7 +193,7 @@ namespace Photon.Bolt
         public static BoltEntity FindEntity(NetworkId id) =>
             UnityEngine.Object.Scene.OfType<BoltEntity>().FirstOrDefault(b => b.NetworkId == id);
     }
-    internal class PlayerState { public float Poison; }
+    internal class PlayerState { public float Poison; public string PlayerName { get; set; } }
     internal class ObjectState { public bool On = true; public BoltEntity HoldingPlayer; }
 }
 internal partial class CharacterLoader { public PlayerState state = new(); }
