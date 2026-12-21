@@ -42,7 +42,7 @@ public sealed class Plugin : BasePlugin
                 "MoveNext", Type.EmptyTypes), postfix: new HarmonyMethod(typeof(ProgressSource), nameof(ProgressSource.AfterLumpTick)));
             harmony.Patch(AccessTools.DeclaredMethod(typeof(UdpKit.Platform.Photon.PhotonPoller),
                 "OnEvent", [typeof(ExitGames.Client.Photon.EventData)]),
-                postfix: new HarmonyMethod(typeof(ProgressChannel), nameof(ProgressChannel.OnEvent)));
+                postfix: new HarmonyMethod(typeof(SnapshotEvents), nameof(SnapshotEvents.OnEvent)));
             SurvivalTools.Install(harmony);
             registration = Options.Register(Id);
             driver = AddComponent<Driver>();

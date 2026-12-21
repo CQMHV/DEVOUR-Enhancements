@@ -7,7 +7,7 @@ internal readonly record struct ProgressEntry(ulong Entity, ProgressValue Value)
 
 // One self-contained, replaceable snapshot. The sender never publishes an
 // estimate, player attributes, positions, names, or a game's own ability data.
-internal sealed class ProgressProtocol(int master, Guid session, string scope)
+internal sealed class ProgressProtocol(int master, Guid session, string scope) : SnapshotSession(master, session, scope, 1)
 {
     private const int Header = 25, Entry = 13;
     internal const int MaxTargets = 32;
@@ -19,25 +19,8 @@ internal sealed class ProgressProtocol(int master, Guid session, string scope)
     private float lastSeen = float.NegativeInfinity;
 
     internal uint Sequence => sequence;
-    internal int Master => master;
-    private string Scope => scope;
-    internal Guid Session => session;
-    internal string Offer { get; } = $"host-1-{master}-{scope}-{session:N}";
-    internal string Request { get; } = $"watch-1-{master}-{scope}-{session:N}";
     internal List<ProgressEntry> Current { get; } = new();
-    internal bool Fresh(float now) => now >= lastSeen && now - lastSeen < (Current.Count == 0 ? 1.4f : .5f);
-
-    internal static ProgressProtocol Join(ProgressProtocol previous, int master, string marker, string scope)
-    {
-        if (master <= 0 || string.IsNullOrEmpty(scope) || marker is not { Length: >= 32 and <= 96 }) return null;
-        if (previous != null && previous.Master == master && previous.Scope == scope && previous.Offer == marker) return previous;
-        if (!Guid.TryParseExact(marker[^32..], "N", out var id) || id == Guid.Empty) return null;
-        var candidate = new ProgressProtocol(master, id, scope);
-        return marker == candidate.Offer ? candidate : null;
-    }
-
-    internal bool Subscriber(int actor, bool inactive, string marker) =>
-        !inactive && actor > 0 && actor != master && marker == Request;
+    internal override bool Fresh(float now) => now >= lastSeen && now - lastSeen < (Current.Count == 0 ? 1.4f : .5f);
 
     internal byte[] Encode(IReadOnlyList<ProgressEntry> values)
     {
@@ -45,7 +28,7 @@ internal sealed class ProgressProtocol(int master, Guid session, string scope)
         byte[] bytes = new byte[Header + values.Count * Entry];
         var span = bytes.AsSpan();
         BinaryPrimitives.WriteUInt32LittleEndian(span, Magic);
-        session.TryWriteBytes(span[4..20]);
+        Session.TryWriteBytes(span[4..20]);
         BinaryPrimitives.WriteUInt32LittleEndian(span[20..], ++sequence);
         span[24] = (byte)values.Count;
         ids.Clear();
@@ -74,10 +57,10 @@ internal sealed class ProgressProtocol(int master, Guid session, string scope)
         return value.Kind is ProgressKind.Restraint or ProgressKind.Burn && value.Staggers == 0 && value.Required == 0;
     }
 
-    internal bool Receive(int sender, ReadOnlySpan<byte> bytes, float now)
+    internal override bool Receive(int sender, ReadOnlySpan<byte> bytes, float now)
     {
-        if (sender != master || bytes.Length < Header || bytes.Length > MaxBytes ||
-            BinaryPrimitives.ReadUInt32LittleEndian(bytes) != Magic || new Guid(bytes[4..20]) != session) return false;
+        if (sender != Master || bytes.Length < Header || bytes.Length > MaxBytes ||
+            BinaryPrimitives.ReadUInt32LittleEndian(bytes) != Magic || new Guid(bytes[4..20]) != Session) return false;
         uint next = BinaryPrimitives.ReadUInt32LittleEndian(bytes[20..]);
         int count = bytes[24];
         if (next <= sequence || bytes.Length != Header + count * Entry) return false;

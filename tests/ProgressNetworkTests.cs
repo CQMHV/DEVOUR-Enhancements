@@ -95,14 +95,15 @@ internal static class ProgressNetworkTests
 
     private static void Frames(Action<bool, string> check)
     {
+        using var channel = new ProgressChannel();
         var send = new ProgressProtocol(1, Guid.NewGuid(), "garden");
-        var receive = ProgressProtocol.Join(null, 1, send.Offer, "garden");
+        var receive = channel.Join(null, 1, send.Offer, "garden");
         check(receive != null && receive.Session == send.Session &&
-            ProgressProtocol.Join(receive, 1, send.Offer, "garden") == receive &&
-            ProgressProtocol.Join(receive, 2, send.Offer, "garden") == null &&
-            ProgressProtocol.Join(receive, 1, send.Offer, "asylum") == null &&
-            ProgressProtocol.Join(null, 1, "unexpected", "garden") == null &&
-            ProgressProtocol.Join(null, 1, new string('0', 300), "garden") == null, "scoped discovery");
+            channel.Join(receive, 1, send.Offer, "garden") == receive &&
+            channel.Join(receive, 2, send.Offer, "garden") == null &&
+            channel.Join(receive, 1, send.Offer, "asylum") == null &&
+            channel.Join(null, 1, "unexpected", "garden") == null &&
+            channel.Join(null, 1, new string('0', 300), "garden") == null, "scoped discovery");
         var values = new ProgressEntry[]
         {
             new(1, new(ProgressKind.Burn, .25f)),
