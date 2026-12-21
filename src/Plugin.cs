@@ -62,8 +62,9 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
     private Player player;
     private Beam beam;
     private ItemHighlights items;
+    private ActorHighlights actors;
     private Effects effects;
-    private bool stopped, effectsFailed, beamFailed, playerFailed, itemsFailed;
+    private bool stopped, effectsFailed, beamFailed, playerFailed, itemsFailed, actorsFailed;
 
     private void Update()
     {
@@ -84,6 +85,8 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
                 beam = null;
                 items?.Dispose();
                 items = null;
+                actors?.Dispose();
+                actors = null;
                 player?.Release();
             }
         }
@@ -125,6 +128,29 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
                 items = null;
             }
         }
+        if (!playerFailed && !actorsFailed)
+        {
+            try
+            {
+                if (Plugin.Options.AnyActors && player.Owner)
+                {
+                    actors ??= new ActorHighlights(player, Plugin.Options);
+                    actors.Restore();
+                }
+                else if (actors != null)
+                {
+                    actors.Dispose();
+                    actors = null;
+                }
+            }
+            catch (Exception e)
+            {
+                actorsFailed = true;
+                Plugin.LogError(e);
+                actors?.Dispose();
+                actors = null;
+            }
+        }
         if (!effectsFailed)
         {
             try
@@ -157,6 +183,7 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
     {
         if (stopped) return;
         stopped = true;
+        actors?.Dispose();
         items?.Dispose();
         beam?.Dispose();
         effects?.Restore();
