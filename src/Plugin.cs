@@ -42,6 +42,7 @@ public sealed class Plugin : BasePlugin
             harmony.Patch(AccessTools.DeclaredMethod(typeof(UdpKit.Platform.Photon.PhotonPoller),
                 "OnEvent", [typeof(ExitGames.Client.Photon.EventData)]),
                 postfix: new HarmonyMethod(typeof(ProgressChannel), nameof(ProgressChannel.OnEvent)));
+            SurvivalTools.Install(harmony);
             registration = Options.Register(Id);
             driver = AddComponent<Driver>();
         }
@@ -98,6 +99,8 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
                 player?.Release();
             }
         }
+        try { SurvivalTools.Tick(player?.Owner); }
+        catch (Exception e) { SurvivalTools.Report(e); }
         if (!beamFailed)
         {
             try
@@ -217,6 +220,7 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
     {
         if (stopped) return;
         stopped = true;
+        SurvivalTools.Reset();
         progress?.Dispose();
         actors?.Dispose();
         items?.Dispose();
