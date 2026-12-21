@@ -13,6 +13,7 @@
         <Interop Include="Assembly-CSharp;Vendor;UnityEngine.CoreModule;UnityEngine.AssetBundleModule;UnityEngine.AnimationModule;UnityEngine.PhysicsModule;Unity.Postprocessing.Runtime;Il2Cppmscorlib;PhotonBolt;bolt;bolt.user;Opsive.UltimateCharacterController;Opsive.Shared"/>
         <ProjectReference Include="../../DEVOUR-LocalizationAPI/src/Devour.LocalizationAPI.csproj" Private="false"/>
         <EmbeddedResource Include="../shader/devour.tone" LogicalName="devour.tone"/>
+        <EmbeddedResource Include="../shader/devour.route" LogicalName="devour.route"/>
         <None Update="Devour.Enhancements.Localization.json" CopyToOutputDirectory="PreserveNewest"/>
         <ProjectReference Include="../../DEVOUR-ModSettingsMenu/src/Devour.ModSettingsMenu.csproj" Private="false"/>
         <Reference Include="@(Core->'$(BepRoot)/core/%(Identity).dll');@(Interop->'$(BepRoot)/interop/%(Identity).dll')" Private="false"/>

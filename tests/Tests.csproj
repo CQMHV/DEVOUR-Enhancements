@@ -7,6 +7,7 @@
     </PropertyGroup>
     <ItemGroup>
         <EmbeddedResource Include="../shader/devour.tone" LogicalName="devour.tone"/>
+        <EmbeddedResource Include="../shader/devour.route" LogicalName="devour.route"/>
         <Compile Include="../src/TonePass.cs"/>
         <None Include="../src/Devour.Enhancements.Localization.json;../../DEVOUR-ModSettingsMenu/src/Devour.ModSettingsMenu.Localization.json" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
         <Compile Include="../../DEVOUR-LocalizationAPI/src/LocalizationApi.cs;../../DEVOUR-LocalizationAPI/src/ModLocalizer.cs;../../DEVOUR-LocalizationAPI/src/ConfigDescriptions.cs"/>
