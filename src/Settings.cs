@@ -28,7 +28,7 @@ internal sealed partial class Settings : IDisposable
             }
             else if (option.Highlight)
             {
-                modes[i] = config.Bind("Highlights", option.Key + "Mode", HighlightMode.GameDefault, string.Empty);
+                modes[i] = config.Bind("Highlights", option.Key + "Mode", (HighlightMode)option.Default, string.Empty);
                 entries.Add((modes[i], Text.Bind("config.highlightMode", label)));
             }
             else if (option.Progress || option.Page == 5 && option.Toggle)
@@ -134,7 +134,7 @@ internal sealed partial class Settings : IDisposable
                 (int)o.Default, () => (int)read(), i => write(i));
         else if (o.Highlight)
             page.AddChoice(label, new[] { Text["state.default"], Text["state.visibleOnly"], Text["state.throughWalls"] },
-                0, () => (int)read(), i => write(i));
+                (int)o.Default, () => (int)read(), i => write(i));
         else if (o.Toggle)
             page.AddToggle(label, o.Default != 0, () => read() != 0, value => write(value ? 1 : 0),
                 o.Progress || o.Page == 5 ? null : Text["state.disabled"], o.Progress || o.Page == 5 ? null : Text["state.default"]);

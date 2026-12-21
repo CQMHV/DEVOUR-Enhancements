@@ -51,7 +51,7 @@ internal static class RuleTests
             mode.Advance();
             Sync();
             guest.Set(o, o.Min);
-            check(guest[o.Key] == (o.Progress || o.Key == Key.CalmHint ? 0 : o.Default), "disable " + o.Key);
+            check(guest[o.Key] == (o.Highlight || o.Progress || o.Key == Key.CalmHint ? 0 : o.Default), "disable " + o.Key);
             mode.Advance();
             host.Set(o, o.Min);
             Sync();
@@ -64,7 +64,7 @@ internal static class RuleTests
             if (fixedRow is SliderSetting slider) slider.Change(0);
             else ((ButtonSetting)fixedRow).Advance();
             Sync();
-            check(guest[o.Key] == (o.Highlight ? 1 : o.Min) || (!o.Progress && o.Toggle && guest.Flag(o.Key)),
+            check(guest[o.Key] == (o.Highlight ? (int)HighlightMode.ThroughWalls : o.Min) || (!o.Progress && o.Toggle && guest.Flag(o.Key)),
                 "fixed value " + o.Key);
             mode.Advance();
             Sync();

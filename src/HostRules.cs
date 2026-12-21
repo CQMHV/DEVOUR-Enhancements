@@ -38,7 +38,7 @@ internal sealed partial class Settings
         var option = Option.All[i];
         return Resolve(overall.Value, policies[i].Value) switch
         {
-            Policy.Disabled => option.Default,
+            Policy.Disabled => option.DisabledValue,
             Policy.Fixed => option.Normalize(fixedValues[i].Value),
             Policy.Follow => Personal(key),
             _ => option.Normalize(requested)
@@ -151,7 +151,7 @@ internal sealed partial class Settings
             rules[i] = new Rule(mode, mode switch
             {
                 Policy.Free => null,
-                Policy.Disabled => o.Progress || o.Key == Key.CalmHint ? 0 : o.Default,
+                Policy.Disabled => o.DisabledValue,
                 _ => o.Normalize(o.Min + tick * o.Step)
             });
         }

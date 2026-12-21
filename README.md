@@ -46,9 +46,9 @@ A multiplier of 1 preserves the game value. Ground movement uses crouch, sprint 
 
 ### Highlights
 
-Cycle **Game default → Visible only → Through walls** separately for ground items, keys, collectables, teammates, bosses and minions. All start at **Game default**. Visible only respects opaque obstacles. Transparent surfaces may still show outlines.
+Cycle **Game default → Visible only → Through walls** separately for ground items, keys, collectables, teammates, bosses and minions. All six start at **Visible only** and reset to that mode. Visible only respects opaque obstacles. Transparent surfaces may still show outlines.
 
-- Range starts at 10 m and adjusts from 5 to 100 m in 5 m steps. Reduce it if many actors are on screen. The last metre fades actor outlines. New drops can take about 0.75 seconds to appear.
+- Range starts at 20 m and adjusts from 5 to 100 m in 5 m steps. Reduce it if many actors are on screen. The last metre fades actor outlines. New drops can take about 0.75 seconds to appear.
 - Ground items include ritual targets such as goats, rats, eggs, books, pigs, heads and dolls. Inn petals follow collectables.
 - Teammates are cyan, bosses red and minions orange. Their default widths are 3, 6 and 5 respectively, adjustable from 1 to 10. Width alone never enables highlighting.
 - The local player is excluded. Crawling, knockout and purgatory use the game's original behavior. Highlights leave interaction range and item ownership unchanged.

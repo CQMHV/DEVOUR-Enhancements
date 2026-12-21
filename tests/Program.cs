@@ -17,6 +17,11 @@ void Check(bool valid, string name)
 var config = new ConfigFile();
 using var settings = new Settings(config);
 LocalizationApi.Report = error => throw error;
+foreach (var o in Option.All)
+{
+    if (o.Highlight) Check(settings.Mode(o.Key) == HighlightMode.VisibleOnly, "fresh mode " + o.Key);
+}
+Check(settings[Key.HighlightDistance] == 20, "fresh highlight range");
 Check(Supplies.Battery(40, 36, 0, true) == 40 && Supplies.Battery(40, 36, .5f, true) == 38 &&
     Supplies.Battery(40, 45, 0, true) == 45 && Supplies.Battery(40, 36, 0, false) == 36, "drain only");
 Check(Supplies.CanStack("SurvivalHay", "SurvivalHay", 0, 2) &&
@@ -75,7 +80,7 @@ foreach (var key in Enum.GetValues<Key>())
 }
 mod.Reset();
 Check(Option.All.All(o => settings[o.Key] == o.Default), "reset all");
-Check(!settings.AnyLight && !settings.AnyEffects && !settings.AnyItems && !settings.AnyActors, "default rendering untouched");
+Check(!settings.AnyLight && !settings.AnyEffects && settings.AnyItems && settings.AnyActors, "default highlights only");
 Set(Key.UV, 3);
 Check(settings.AnyLight && !settings.AnyEffects, "UV alone activates light control");
 mod.Reset();
@@ -90,9 +95,8 @@ foreach (var option in Option.All)
     {
         var choice = (ChoiceSetting)item;
         var entry = (ConfigEntry<HighlightMode>)config.Entries[("Highlights", option.Key + "Mode")];
-        Check(choice.Display() == "跟随游戏" && mod.Pages[3].Title.Value == "高亮显示" &&
-            entry.Value == HighlightMode.GameDefault, "default mode " + option.Key);
-        choice.Advance();
+        Check(choice.Display() == "可见时高亮" && mod.Pages[3].Title.Value == "高亮显示" &&
+            entry.Value == HighlightMode.VisibleOnly, "default mode " + option.Key);
         Check(choice.Display() == "可见时高亮" && entry.Value == HighlightMode.VisibleOnly &&
             settings.Highlighted(option.Key), "visible only " + option.Key);
         LocalizationApi.Publish("english");
@@ -105,7 +109,6 @@ foreach (var option in Option.All)
         Check(choice.Display() == "穿墙高亮", "translated through walls " + option.Key);
         choice.Advance();
         Check(!settings.Highlighted(option.Key) && choice.Display() == "跟随游戏", "wrap " + option.Key);
-        choice.Advance();
     }
     else if (option.Key == Key.CalmHint)
     {
@@ -148,7 +151,7 @@ foreach (var option in Option.All)
         var slider = (SliderSetting)item;
         string initial = option.Key switch
         {
-            Key.HighlightDistance => "10 米",
+            Key.HighlightDistance => "20 米",
             Key.Stack => "1", Key.Drain => "1×",
             Key.BossOutlineWidth => "6",
             Key.MinionOutlineWidth => "5",
@@ -176,7 +179,7 @@ Check(progress.Length == 5 && settings.AnyProgress && mod.Pages[4].Items.OfType<
 for (int bits = 0; bits < 32; bits++)
 {
     for (int j = 0; j < progress.Length; j++) settings.Set(progress[j], (bits >> j) & 1);
-    Check(settings.AnyProgress == (bits != 0) && !settings.AnyActors && !settings.AnyItems && !settings.AnyEffects &&
+    Check(settings.AnyProgress == (bits != 0) && settings.AnyActors && settings.AnyItems && !settings.AnyEffects &&
         Enumerable.Range(0, 5).All(j => settings.Flag(progress[j].Key) == ((bits & (1 << j)) != 0)),
         "progress independently configurable " + bits);
 }
@@ -188,6 +191,7 @@ Check(Settings.Caption("risk") == "倒地风险" && Settings.Caption("held") == 
 var categories = Option.All.Where(o => o.Highlight).ToArray();
 Check(categories.Length == 6 && mod.Pages[3].Items.OfType<ChoiceSetting>().Count() == 6,
     "one choice per highlight category");
+foreach (var category in categories) settings.Set(category, (int)HighlightMode.GameDefault);
 var widths = new[] { Key.BossOutlineWidth, Key.MinionOutlineWidth, Key.TeammateOutlineWidth };
 var labels = new[] { "主怪描边宽度", "小怪描边宽度", "队友描边宽度" };
 for (int i = 0; i < widths.Length; i++)
@@ -232,7 +236,7 @@ for (int combination = 0; combination < 729; combination++)
         "independent widths, radius and active categories " + combination);
 }
 mod.Reset();
-Check(!settings.AnyItems && !settings.AnyActors && settings[Key.HighlightDistance] == 10 &&
+Check(categories.All(o => settings.Mode(o.Key) == HighlightMode.VisibleOnly) && settings[Key.HighlightDistance] == 20 &&
     settings[Key.BossOutlineWidth] == 6 && settings[Key.MinionOutlineWidth] == 5 &&
     settings[Key.TeammateOutlineWidth] == 3, "reset modes, widths and radius");
 
@@ -344,6 +348,8 @@ mod.Reset();
 player.Tick();
 Check(jump.Force == 9 && motor.MotorAcceleration == original * .5f, "live defaults");
 Sample(1, 1, "defaults");
+foreach (var category in categories) settings.Set(category, (int)HighlightMode.GameDefault);
+Set(Key.HighlightDistance, 10);
 HighlightTests.Run(player, settings, Check);
 ActorTests.Run(player, settings, Check);
 RuleTests.Run(settings, mod, Check);

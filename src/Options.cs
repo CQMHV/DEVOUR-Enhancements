@@ -26,13 +26,15 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
     public float Default => Key switch
     {
         Key.CalmHint => (int)CalmHintMode.Aim,
-        Key.HighlightDistance => 10,
+        Key.HighlightDistance => 20,
         Key.BossOutlineWidth => 6,
         Key.MinionOutlineWidth => 5,
         Key.TeammateOutlineWidth => 3,
+        _ when Highlight => (int)HighlightMode.VisibleOnly,
         _ when Progress => 1,
-        _ => Toggle || Highlight ? 0 : 1
+        _ => Toggle ? 0 : 1
     };
+    public float DisabledValue => Highlight || Progress || Key == Key.CalmHint ? 0 : Default;
     public float Normalize(float value) => !float.IsFinite(value) ? Default :
         Math.Clamp(MathF.Round(Math.Clamp(value, Min, Max) / Step) * Step, Min, Max);
 
