@@ -29,6 +29,7 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
     public bool RadarMode => Key is >= Key.RadarBosses and <= Key.RadarCollectables;
     public bool HudMode => CompassMode || RadarMode;
     public bool Distance => Key is Key.HighlightDistance or Key.CompassDistance or Key.RadarDistance;
+    public bool Cappable => Highlight || HudMode || Distance;
     public string Label => "option." + (HudMode ? Settings.Categories[Key - (CompassMode ? Key.CompassBosses : Key.RadarBosses)] : Key);
     public string ViewPage => Page == 7 ? "page.radar" : "page.compass";
     public bool Highlight => Key is >= Key.Items and <= Key.Minions;

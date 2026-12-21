@@ -20,6 +20,10 @@ LocalizationApi.Report = error => throw error;
 foreach (var o in Option.All)
 {
     var policy = (ConfigEntry<Policy>)config.Entries[("HostRules", o.Key.ToString())];
+    var domain = (AcceptableValueBase)policy.Description.AcceptableValues;
+    Check(domain.IsValid(Policy.Cap) == o.Cappable && domain.IsValid(Policy.Fixed) && !domain.IsValid((Policy)19) &&
+        domain.ToDescriptionString().Contains("Cap") == o.Cappable && (Policy)domain.Clamp((Policy)19) == policy.Value,
+        "valid configuration rules " + o.Key);
     Check(policy.Value == (o.Key is Key.Immunity or Key.Rescue ? Policy.Follow : Policy.Free), "fresh rule " + o.Key);
     if (o.Highlight) Check(settings.Mode(o.Key) == (o.Key == Key.Collectables ? HighlightMode.GameDefault : HighlightMode.VisibleOnly), "fresh mode " + o.Key);
 }

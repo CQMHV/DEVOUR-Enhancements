@@ -37,6 +37,13 @@ namespace BepInEx.Configuration
         public object AcceptableValues { get; } = range;
         public object[] Tags { get; } = tags;
     }
+    internal abstract class AcceptableValueBase(Type type)
+    {
+        public Type ValueType => type;
+        public abstract bool IsValid(object value);
+        public abstract object Clamp(object value);
+        public abstract string ToDescriptionString();
+    }
     internal class AcceptableValueRange<T> { public AcceptableValueRange(T min, T max) { } }
 }
 namespace Devour.ModSettingsMenu

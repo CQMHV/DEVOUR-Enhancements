@@ -79,8 +79,130 @@ internal static class RuleTests
             check(guest[o.Key] == (fixedRow is SliderSetting ? o.Min : (o.Default + 1) % (o.Max + 1)),
                 "fixed value " + o.Key);
             mode.Advance();
+            if (o.Cappable)
+            {
+                var cap = child.Items.SkipWhile(it => it != mode).Skip(2).First();
+                check(mode.Display() == "限制上限" && !fixedRow.Visible && cap.Visible, "exclusive cap row " + o.Key);
+                if (cap is SliderSetting distance) distance.Change(3);
+                else
+                {
+                    var choice = (ChoiceSetting)cap;
+                    string expected = o.Highlight ? "可见时高亮" : "全向无遮挡";
+                    for (int step = 0; step < 4 && choice.Display() != expected; step++) choice.Advance();
+                }
+                Sync();
+                float max = o.Distance ? 20 : o.Highlight ? 1 : 2;
+                check(guest[o.Key] == max && host.Allowed(o.Key, o.Max) == max, "cap applied " + o.Key);
+                guest.Set(o, o.Min);
+                check(guest[o.Key] == o.Min, "can lower " + o.Key);
+                guest.Set(o, o.Max);
+                check(guest[o.Key] == max, "cap after editing " + o.Key);
+                mode.Advance();
+            }
             Sync();
             check(guest[o.Key] == o.Max, "release restores " + o.Key);
+        }
+        using (guest.Register("guest.profile"))
+        {
+            var guestMod = SettingsMenu.Mods.Single(m => m.Id == "guest.profile");
+            var guestTop = guestMod.Pages[3].Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.compass").Child;
+            var guestModes = guestTop.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.entities").Child;
+            var distance = (SliderSetting)guestTop.Items.Single(s => s.Label.Key == "option.CompassDistance");
+            var distanceLimit = guestTop.Items.OfType<ReadoutSetting>().Single();
+            var bossRow = (ChoiceSetting)guestModes.Items[0];
+            var bossLimit = (ReadoutSetting)guestModes.Items[1];
+            var distanceSetting = (ConfigEntry<float>)personal.Entries[("Compass", "CompassDistance")];
+            var bossSetting = (ConfigEntry<IndicatorMode>)personal.Entries[("Compass", "CompassBosses")];
+            void SetRule(Key ruleKey, Policy desired)
+            {
+                var option = Option.All[(int)ruleKey];
+                var choice = groups[option.Page].Child.Items.OfType<ChoiceSetting>().Single(c => c.Label.Key == option.Label);
+                for (int step = 0; step < (int)desired; step++) choice.Advance();
+            }
+            distance.Change(9);
+            SetRule(Key.CompassDistance, Policy.Cap);
+            SetRule(Key.CompassBosses, Policy.Cap);
+            var policies = room.Players[1].CustomProperties;
+            string property = policies.Keys.Single();
+            Sync();
+            check(bossLimit.Visible && distanceLimit.Visible && distance.Editable && bossRow.Editable &&
+                bossRow.Display() == "穿墙显示" && distance.Display(distance.Tick) == "50 米" &&
+                bossLimit.Display == "全向无遮挡 · 生效 全向无遮挡" && distanceLimit.Display == "20 米 · 生效 20 米",
+                "personal value, current cap and effective value are all visible");
+            check(guest.CompassView.Range == 20 && guest.CompassView.Mode(Key.Bosses) == IndicatorMode.Unobstructed &&
+                distanceSetting.Value == 50 && bossSetting.Value == IndicatorMode.ThroughWalls,
+                "room cap leaves configuration alone");
+            bossRow.Advance();
+            check(guest.CompassView.Mode(Key.Bosses) == IndicatorMode.Off, "off is allowed");
+            bossRow.Advance();
+            distance.Change(1);
+            check(guest.CompassView.Range == 10 && guest.CompassView.Mode(Key.Bosses) == IndicatorMode.InView &&
+                bossLimit.Display == "全向无遮挡 · 生效 视野内可见" && distanceLimit.Display == "20 米 · 生效 10 米",
+                "guest may use a lower value");
+            distance.Change(9);
+            bossRow.Advance();
+            bossRow.Advance();
+            string snapshot = policies[property];
+            var colorPage = mod.Pages[3].Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.colors").Child;
+            var color = (ColorSetting)colorPage.Items[0];
+            color.Save(new(10, 20, 30));
+            host.RadarStyle.Threshold.Value = .8f;
+            Sync();
+            check(policies[property] == snapshot && guest.Tint(Key.Bosses) != host.Tint(Key.Bosses) &&
+                guest.RadarStyle.Height == 2.4f && client.Sent.Count == 0, "appearance is local and no extra events");
+            var capRange = groups[6].Child.Items.OfType<SliderSetting>().Single(s => s.Label.Key == "rule.limit");
+            capRange.Change(0);
+            Sync();
+            check(guest.CompassView.Range == 5 && distanceSetting.Value == 50, "live reduction applied");
+            room.Players[1].IsInactive = true;
+            Poll(false);
+            check(!guest.HasHostRules && !distanceLimit.Visible && guest.CompassView.Range == 50, "inactive host releases limits");
+            room.Players[1].IsInactive = false;
+            Poll(false);
+            check(guest.CompassView.Range == 5, "reconnect reapplies limits");
+            room.Players[3] = new(3);
+            room.MasterClientId = 3;
+            room.Players[3].CustomProperties[property] = policies[property];
+            Poll(false);
+            check(!guest.HasHostRules && !bossLimit.Visible && guest.CompassView.Range == 50, "new host rejects former host data");
+            room.MasterClientId = 1;
+            Sync();
+            check(guest.CompassView.Range == 5, "host restored");
+            string valid = policies[property];
+            string prefix = valid[..(valid.LastIndexOf('-') + 1)];
+            byte[] payload = Convert.FromBase64String(valid[prefix.Length..]);
+            check(payload.Length == 5 + 2 * Option.All.Length && prefix.StartsWith("5-"), "current rule schema");
+            foreach (var invalid in new[] { "4-" + valid[2..], valid + "!", valid[..^4], prefix + "%%%" })
+            {
+                policies[property] = invalid;
+                Poll(false);
+                check(!guest.HasHostRules && guest.CompassView.Range == 50 && !distanceLimit.Visible, "invalid schema or payload");
+                policies[property] = valid;
+                Poll(false);
+            }
+            foreach (var (slot, value) in new[] { (1 + 2 * (int)Key.Walk, (byte)Policy.Cap),
+                (1 + 2 * (int)Key.CompassBosses, (byte)99), (2 + 2 * (int)Key.CompassBosses, (byte)4),
+                (2 + 2 * (int)Key.CompassDistance, (byte)20) })
+            {
+                var corrupt = payload.ToArray();
+                corrupt[slot] = value;
+                policies[property] = prefix + Convert.ToBase64String(corrupt);
+                Poll(false);
+                check(!guest.HasHostRules && guest.CompassView.Range == 50, "malformed or inapplicable cap rejected");
+                policies[property] = valid;
+                Poll(false);
+            }
+            BoltNetwork.IsSinglePlayer = true;
+            Poll(false);
+            check(!guest.HasHostRules && !bossLimit.Visible && distanceSetting.Value == 50 && guest.CompassView.Range == 50,
+                "solo clears host limits");
+            BoltNetwork.IsSinglePlayer = false;
+            capRange.Change(3);
+            foreach (var keyToRelease in new[] { Key.CompassDistance, Key.CompassBosses })
+                groups[6].Child.Items.OfType<ChoiceSetting>().Single(s => s.Label.Key == Option.All[(int)keyToRelease].Label).Reset();
+            Sync();
+            check(!distanceLimit.Visible && !bossLimit.Visible && guest.CompassView.Range == 50, "released live");
+            distance.Change(distance.Count);
         }
         all.Advance();
         check(groups.All(g => !g.Visible) && all.Display() == "房客自定", "all free");

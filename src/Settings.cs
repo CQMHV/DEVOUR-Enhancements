@@ -87,7 +87,16 @@ internal sealed partial class Settings : IDisposable
 
     public void Dispose() => descriptions.Dispose();
 
-    public float this[Key key] => remote?[(int)key].Value ?? Personal(key);
+    public float this[Key key]
+    {
+        get
+        {
+            if (remote == null) return Personal(key);
+            var rule = remote[(int)key];
+            if (!rule.Value.HasValue) return Personal(key);
+            return rule.Mode == Policy.Cap ? Math.Min(Personal(key), rule.Value.Value) : rule.Value.Value;
+        }
+    }
     private float Personal(Key key) => Option.All[(int)key] switch
     {
         { Key: Key.CalmHint } => (int)hint.Value,
@@ -160,8 +169,30 @@ internal sealed partial class Settings : IDisposable
 
     private void PersonalRow(PageBuilder page, Option o)
     {
-        AddValue(page, o, Text[o.Label], () => this[o.Key], v => Set(o, v));
+        AddValue(page, o, Text[o.Label], () => Capped(o.Key) ? Personal(o.Key) : this[o.Key], v => Set(o, v));
         page.ConfigureLast(null, () => !Locked(o.Key), Text["rule.locked"]);
+        if (o.Cappable)
+            page.AddReadout(Text["rule.capInfo"], () => LimitText(o), () => Capped(o.Key));
+    }
+
+    private string LimitText(Option o)
+    {
+        if (!Capped(o.Key)) return string.Empty;
+        string Format(float value)
+        {
+            if (o.Distance) return FormattableString.Invariant($"{value:0}{Metres}");
+            if (o.Highlight) return Text.Get((HighlightMode)(int)value switch
+            {
+                HighlightMode.GameDefault => "state.default", HighlightMode.VisibleOnly => "state.visibleOnly",
+                _ => "state.throughWalls"
+            });
+            return Text.Get((IndicatorMode)(int)value switch
+            {
+                IndicatorMode.Off => "hint.off", IndicatorMode.InView => "view.screen",
+                IndicatorMode.Unobstructed => "view.clear", _ => "view.walls"
+            });
+        }
+        return Text.Get("rule.effective", Format(remote[(int)o.Key].Value.Value), Format(this[o.Key]));
     }
 
     private static void AddValue(PageBuilder page, Option o, LocalizedText label, Func<float> read, Action<float> write)

@@ -10,7 +10,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace Devour.Enhancements;
 
-internal enum Policy { Free, Disabled, Follow, Fixed }
+internal enum Policy { Free, Disabled, Follow, Fixed, Cap }
 internal enum RoomPolicy { Individual, Free, Disabled, Follow }
 
 internal sealed partial class Settings
@@ -30,7 +30,8 @@ internal sealed partial class Settings
     internal int SupplyChannel { get; set; } = -1;
     internal int HostChannel { get; private set; } = -1;
     internal bool HasHostRules => remote != null && SupplyChannel >= 0 && SupplyChannel == HostChannel;
-    private bool Locked(Key key) => remote?[(int)key].Value.HasValue == true;
+    private bool Capped(Key key) => remote?[(int)key].Mode == Policy.Cap;
+    private bool Locked(Key key) => remote?[(int)key].Value.HasValue == true && !Capped(key);
 
     internal float Allowed(Key key, float requested)
     {
@@ -41,11 +42,22 @@ internal sealed partial class Settings
             Policy.Disabled => option.DisabledValue,
             Policy.Fixed => option.Normalize(fixedValues[i].Value),
             Policy.Follow => Personal(key),
+            Policy.Cap when option.Cappable => Math.Min(option.Normalize(requested), option.Normalize(fixedValues[i].Value)),
             _ => option.Normalize(requested)
         };
     }
 
     private static Policy DefaultPolicy(Key key) => key is Key.Immunity or Key.Rescue ? Policy.Follow : Policy.Free;
+
+    // Manual edits must follow the same domain as the menu and receiver.
+    private sealed class PolicyRange(Option option) : AcceptableValueBase(typeof(Policy))
+    {
+        public override bool IsValid(object value) => value is Policy mode && mode >= Policy.Free &&
+            mode <= (option.Cappable ? Policy.Cap : Policy.Fixed);
+        public override object Clamp(object value) => IsValid(value) ? value : DefaultPolicy(option.Key);
+        public override string ToDescriptionString() =>
+            "# " + string.Join(", ", Enum.GetValues<Policy>().Where(mode => IsValid(mode)));
+    }
 
     private void BindRules(ConfigFile config, List<(ConfigEntryBase, LocalizedText)> entries)
     {
@@ -56,7 +68,8 @@ internal sealed partial class Settings
             int i = (int)o.Key;
             var name = o.Key.ToString();
             var label = o.HudMode ? Text.Bind("config.indicator", Text[o.ViewPage], Text[o.Label]) : Text[o.Label];
-            policies[i] = config.Bind("HostRules", name, DefaultPolicy(o.Key), string.Empty);
+            policies[i] = config.Bind("HostRules", name, DefaultPolicy(o.Key),
+                new ConfigDescription(string.Empty, new PolicyRange(o)));
             fixedValues[i] = config.Bind("HostValues", name, o.Default,
                 new ConfigDescription(string.Empty, new AcceptableValueRange<float>(o.Min, o.Max)));
             entries.Add((policies[i], label));
@@ -94,13 +107,23 @@ internal sealed partial class Settings
             int i = (int)o.Key;
             var label = Text[o.Label];
             Policy ModeForRow() => remote?[i].Mode ?? policies[i].Value;
-            child.AddChoice(label, new[] { free, off, follow, Text["rule.fixed"] },
+            LocalizedText[] choices = o.Cappable
+                ? [free, off, follow, Text["rule.fixed"], Text["rule.cap"]]
+                : [free, off, follow, Text["rule.fixed"]];
+            child.AddChoice(label, choices,
                 (int)DefaultPolicy(o.Key), () => (int)ModeForRow(),
                 index => { if (Editable()) policies[i].Value = (Policy)index; });
             child.ConfigureLast(null, Editable, locked);
             AddValue(child, o, Text.Bind("rule.value", label), () => remote?[i].Value ?? o.Normalize(fixedValues[i].Value),
                 v => { if (Editable()) fixedValues[i].Value = o.Normalize(v); });
             child.ConfigureLast(() => ModeForRow() == Policy.Fixed, Editable, locked);
+            if (o.Cappable)
+            {
+                AddValue(child, o, Text.Bind("rule.limit", label),
+                    () => remote?[i].Value ?? o.Normalize(fixedValues[i].Value),
+                    v => { if (Editable()) fixedValues[i].Value = o.Normalize(v); });
+                child.ConfigureLast(() => ModeForRow() == Policy.Cap, Editable, locked);
+            }
         }
     }
 
@@ -123,7 +146,7 @@ internal sealed partial class Settings
             int i = (int)o.Key;
             var mode = Resolve(overall.Value, policies[i].Value);
             data[1 + i * 2] = (byte)mode;
-            if (mode is Policy.Follow or Policy.Fixed)
+            if (mode is Policy.Follow or Policy.Fixed or Policy.Cap)
             {
                 float v = mode == Policy.Follow ? Personal(o.Key) : o.Normalize(fixedValues[i].Value);
                 data[2 + i * 2] = checked((byte)MathF.Round((v - o.Min) / o.Step));
@@ -149,7 +172,7 @@ internal sealed partial class Settings
             int i = (int)o.Key;
             var mode = (Policy)bytes[1 + 2 * i];
             int tick = bytes[2 + 2 * i];
-            if (mode > Policy.Fixed || Resolve(all, mode) != mode ||
+            if (mode > Policy.Cap || mode == Policy.Cap && !o.Cappable || Resolve(all, mode) != mode ||
                 tick > MathF.Round((o.Max - o.Min) / o.Step) ||
                 (mode is Policy.Disabled or Policy.Free && tick != 0)) return;
             rules[i] = new Rule(mode, mode switch
