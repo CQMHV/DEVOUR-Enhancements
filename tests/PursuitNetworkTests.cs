@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using System.Buffers.Binary;
+using BepInEx.Configuration;
 using Devour.Enhancements;
 using Photon.Bolt;
 using Photon.Realtime;
@@ -73,6 +74,21 @@ internal static class PursuitNetworkTests
 
     private static void Directed(BossFrame frame, Action<bool, string> check)
     {
+        var config = new ConfigFile();
+        using var options = new Settings(config);
+        using var feed = new NavigationPursuit(options);
+        check(feed.Interests(false) == PursuitInfo.Target && feed.Interests(true) == PursuitInfo.All,
+            "a compass-only host still allows independent guest radar");
+        void PolicyFor(Key key, Policy policy) =>
+            ((ConfigEntry<Policy>)config.Entries[("HostRules", key.ToString())]).Value = policy;
+        PolicyFor(Key.RadarPursuitRoute, Policy.Disabled);
+        PolicyFor(Key.RadarSearchPoint, Policy.Disabled);
+        check(feed.Interests(true) == (PursuitInfo.Target | PursuitInfo.WanderPath),
+            "disabled routes removed from the publish mask");
+        PolicyFor(Key.RadarBosses, Policy.Disabled);
+        PolicyFor(Key.Compass, Policy.Disabled);
+        check(feed.Interests(true) == 0 && feed.Interests(false) == PursuitInfo.Target,
+            "disabling both boss views also forbids targeted data, local HUD unaffected");
         var prior = (BoltNetwork.IsRunning, BoltNetwork.IsServer, BoltNetwork.IsSinglePlayer,
             PhotonPoller._instance, Time.unscaledTime);
         var room = new Room(26) { Players = { [1] = new(1), [2] = new(2), [3] = new(3), [4] = new(4) } };

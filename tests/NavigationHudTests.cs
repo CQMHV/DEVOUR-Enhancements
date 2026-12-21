@@ -429,7 +429,7 @@ internal static class NavigationHudTests
             Restore();
         }
         mod.Reset();
-        PursuitTests.Run(player, check);
+        PursuitTests.Run(player, settings, Tick, check);
         hud.Dispose();
         check(!top && !map && icons.All(i => !i.sprite && !i.sprite.texture) && Camera.onPreRender == null, "dispose layers, art and event");
         owner.gameUI = null;

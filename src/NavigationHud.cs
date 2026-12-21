@@ -15,6 +15,7 @@ internal sealed partial class NavigationHud : IDisposable
     private readonly Settings settings;
     private readonly Callback render;
     private readonly NavigationTracker tracker = new();
+    private readonly NavigationPursuit pursuit;
     private readonly NavigationLayout layout = new();
     private readonly NavigationArt art = new();
     private readonly string[] directions = new string[8];
@@ -32,6 +33,7 @@ internal sealed partial class NavigationHud : IDisposable
     {
         this.player = player;
         this.settings = settings;
+        pursuit = new NavigationPursuit(settings);
         render = (Action<Camera>)Draw;
         Camera.onPreRender = Delegate.Combine(Camera.onPreRender, render).Cast<Callback>();
     }
@@ -56,7 +58,9 @@ internal sealed partial class NavigationHud : IDisposable
     internal void Tick()
     {
         bool hud = !failed && (settings.Flag(Key.Compass) || settings.Flag(Key.Radar));
-        if (!hud || !Ready()) { Hide(); return; }
+        bool visible = hud && Ready();
+        pursuit.Tick(visible, Time.unscaledTime);
+        if (!visible) { Hide(); return; }
         var group = player.Owner.gameUI.messageMonitorCanvasGroup;
         if (!monitor || monitor.gameObject != group.gameObject)
         {
@@ -108,6 +112,8 @@ internal sealed partial class NavigationHud : IDisposable
             entities.Update(player.Owner, settings.Discovery);
             float now = Time.unscaledTime;
             tracker.Read(entities, player.Owner, camera, top, map, settings.CompassStyle[Detail.Rear], now);
+            pursuit.Mark(tracker.Compass, player.Owner, true);
+            pursuit.Mark(tracker.Radar, player.Owner, false);
             float unit = Math.Clamp(Math.Min(rect.width / 1280, rect.height / 720), .65f, 1.55f);
             if (top.Enabled) DrawCompass(face, rect.width, rect.height, unit, now);
             else compass?.Hide();
@@ -168,6 +174,8 @@ internal sealed partial class NavigationHud : IDisposable
         }
         bool distances = style[Detail.Distances];
         bool blood = style[Detail.Blood], exclamation = style[Detail.Exclamation];
+        bool center = settings.Flag(Key.CompassCenterWarning);
+        bool pursuitMarks = settings.Flag(Key.CompassPursuit);
         layout.Compass(tracker.Compass, span, distances, blood);
         foreach (var item in layout.Markers)
         {
@@ -178,9 +186,18 @@ internal sealed partial class NavigationHud : IDisposable
             float side = item.Edge > 0 ? -1 : 1;
             bool dripping = blood && marker.Warning == Danger.Immediate;
             bool showAlert = dripping || exclamation && marker.Warning != Danger.None;
-            compass.Image(NavigationArt.For(marker), x, y, size, size, tint);
-            if (showAlert) Alert(style, dripping, x + side * (dripping ? 26 : 18), y, now);
-            const float margin = 17;
+            bool claws = marker.ChasingMe && pursuitMarks;
+            float offset = side * (dripping ? (claws ? 39 : 26) : (claws ? 29 : 18));
+            Symbol(x, y, claws);
+            if (center && marker.ChasingMe && showAlert)
+            {
+                // Same glyphs, size, side and animation phase. The group, not
+                // the skull alone, is centred in the game's HUD coordinates.
+                Symbol(-offset * .5f, 33 - height * .5f / unit, claws);
+                center = false;
+            }
+            if (marker.Targeted) Reticle(compass, x, y, size, tint.a);
+            float margin = claws ? 28 : marker.Targeted ? 24 : 17;
             if (item.Edge != 0)
                 compass.Image(Glyph.Chevron, x + margin * item.Edge, y, 14, 15, tint, -90 * item.Edge);
             if (style[Detail.Arrows] && marker.Arrow != 0)
@@ -195,8 +212,25 @@ internal sealed partial class NavigationHud : IDisposable
                     x, y - 21, 46, 12, new Color(.97f, .95f, .89f, tint.a));
             if (item.Count > 1 && style[Detail.Counts])
                 compass.Label(Numbers[Math.Min(item.Count, 359)], x + 14 * side, y + 6, 20, 12, Ivory);
+            if (marker.ChasedName != null)
+                compass.Label(marker.ChasedName, x, y - (dripping ? 49 : distances ? 35 : 21),
+                    106, 13, new Color(1, .82f, .75f, tint.a));
+
+            void Symbol(float left, float top, bool pursuitClaws)
+            {
+                compass.Image(NavigationArt.For(marker), left, top, size, size, tint);
+                if (pursuitClaws)
+                    compass.Image(Glyph.Claws, left, top, size * 2, size * 1.46f, new Color(1, .06f, .09f, tint.a));
+                if (showAlert) Alert(style, dripping, left + offset, top, now);
+            }
         }
         compass.End();
+    }
+
+    private static void Reticle(NavigationLayer layer, float x, float y, float size, float alpha)
+    {
+        float diameter = Math.Max(20, size * 1.58f);
+        layer.Image(Glyph.Reticle, x, y, diameter, diameter, new Color(1, .08f, .1f, alpha));
     }
 
     private Color MarkerColor(Marker marker, Settings.ViewStyle style, float now)
@@ -258,6 +292,7 @@ internal sealed partial class NavigationHud : IDisposable
     public void Dispose()
     {
         Camera.onPreRender = Delegate.Remove(Camera.onPreRender, render)?.Cast<Callback>();
+        pursuit.Dispose();
         ReleaseLayers();
         art.Dispose();
     }

@@ -104,6 +104,7 @@ internal sealed partial class Settings
         {
             foreach (var o in Option.All.Where(o => o.RadarMode)) PersonalRow(child, o);
         });
+        AddPursuit(page, 7);
     }
     internal ViewLimits CompassView => Flag(Key.Compass)
         ? new ViewLimits(ReadModes(Key.CompassBosses), this[Key.CompassDistance], CompassStyle.Height, Flag(Key.CompassWarnings))
@@ -133,7 +134,14 @@ internal sealed partial class Settings
             CompassStyle.Row(child, Detail.Pulse);
             CompassStyle.Row(child, Detail.Blood);
         });
+        AddPursuit(page, 6);
     }
+
+    private void AddPursuit(PageBuilder page, int section) =>
+        page.AddSubpage(Text["page.pursuit"], child =>
+        {
+            foreach (var option in Option.All.Where(o => o.Pursuit && o.Page == section)) PersonalRow(child, option);
+        });
 
     internal static string Direction(int index) => Text.Get("direction." + index);
     internal static string Metres => Text.Get("unit.metres");

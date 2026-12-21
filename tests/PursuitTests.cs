@@ -11,13 +11,14 @@ using Object = UnityEngine.Object;
 
 internal static class PursuitTests
 {
-    internal static void Run(Player player, Action<bool, string> check)
+    internal static void Run(Player player, Settings settings, Action tick, Action<bool, string> check)
     {
         var owner = player.Owner;
         var prior = (owner.entity, BoltNetwork.IsRunning, BoltNetwork.IsServer, BoltNetwork.IsSinglePlayer,
             BehaviorManager.instance, player.Camera.transform.forward);
         BoltNetwork.IsRunning = BoltNetwork.IsServer = BoltNetwork.IsSinglePlayer = true;
         player.Camera.transform.forward = new(0, 0, 1);
+        void Set(Key key, float value) => settings.Set(Option.All[(int)key], value);
         var boss = new AzazelZaraBehaviour { entity = Entity(1) };
         var agent = new RichAI { Corners = [new(0, 0, 5), new(-3, 0, 5), new(-3, 0, 0), default] };
         boss.transform.position = agent.Corners[0];
@@ -118,10 +119,186 @@ internal static class PursuitTests
         tree.destroyBehavior = false;
         Task(-1);
         check(Sample() == null, "popped task");
+        Task(0);
+        agent.Corners = savedPath;
+        Set(Key.Radar, 1);
+        TestHud();
 
         (owner.entity, BoltNetwork.IsRunning, BoltNetwork.IsServer, BoltNetwork.IsSinglePlayer,
             BehaviorManager.instance, player.Camera.transform.forward) = prior;
+        Projection(check);
         PursuitNetworkTests.Run(check);
+
+        void TestHud()
+        {
+            IEnumerable<GameObject> Nodes(string root, string layer) => GameObject.Widgets.Where(o =>
+                o && o.activeInHierarchy && o.transform.parent?.gameObject.Name == layer &&
+                o.transform.parent.parent.gameObject.Name == root && o.transform.parent.parent.gameObject.activeInHierarchy);
+            const string top = "Tactical compass", map = "Radar";
+            Image[] Icons(string root) => Nodes(root, "Markers").Select(o => o.GetComponent<Image>()).ToArray();
+            Image[] Lines() => Nodes(map, "Background").Skip(5).Select(o => o.GetComponent<Image>()).ToArray();
+            Image[] Center() => Icons(top).Where(i => Math.Abs(i.rectTransform.anchoredPosition.y) < 60).ToArray();
+            bool HasName() => Nodes(top, "Labels").Any(o => o.GetComponent<Text>().text == "江南");
+            void Mirrored(int count)
+            {
+                var originals = Icons(top).Skip(1).Take(count).ToArray();
+                var copies = Center();
+                check(copies.Length == count && originals.Zip(copies).All(pair =>
+                    pair.First.sprite == pair.Second.sprite && pair.First.color == pair.Second.color &&
+                    pair.First.rectTransform.sizeDelta == pair.Second.rectTransform.sizeDelta &&
+                    pair.First.rectTransform.anchoredPosition.y - pair.Second.rectTransform.anchoredPosition.y == 301),
+                    "screen center uses the compass skull, claws and complete alert at the same size and phase");
+                check(Math.Abs(copies[0].rectTransform.anchoredPosition.x +
+                    copies[^1].rectTransform.anchoredPosition.x) < .001f, "warning group centered around the reticle");
+            }
+
+            tick();
+            Mirrored(6);
+            var first = Lines();
+            check(first.Length == 6 && Icons(map).Length == 3, "pulse and solid chase strokes, no radar alert or claws");
+            float opacity = first[0].color.a;
+            tick();
+            check(Lines()[0].color.a != opacity, "red pulse moves independently of the boss color");
+            int allocated = GameObject.Widgets.Count;
+            for (int i = 0; i < 25; i++) tick();
+            check(GameObject.Widgets.Count == allocated, "stable path and two animated alerts reuse canvas nodes");
+            boss.transform.position = new(0, 0, 5.01f);
+            tick();
+            Mirrored(3);
+            boss.transform.position = new(0, 0, 10);
+            tick();
+            Mirrored(3);
+            boss.transform.position = new(0, 0, 10.01f);
+            tick();
+            check(Center().Length == 0 && Icons(top).Length == 4, "outside ten meters only the chase claws remain");
+            boss.transform.position = new(0, 0, 5);
+            Set(Key.CompassCenterWarning, 0);
+            tick();
+            check(Center().Length == 0 && Icons(top).Length == 8, "disable central copy only");
+            Set(Key.CompassCenterWarning, 1);
+            Set(Key.CompassWarnings, 0);
+            tick();
+            check(Center().Length == 0 && Icons(top).Length == 4, "warnings off retains lock information");
+            Set(Key.CompassWarnings, 1);
+
+            var solid = new BoxCollider { gameObject = new GameObject("SM_Abattoir_Wall_4x4_LOD0"),
+                bounds = new Bounds(default, new(3, 3, .1f)) };
+            boss.transform.position = new(0, 3, 3);
+            Set(Key.CompassBosses, (int)IndicatorMode.ThroughWalls);
+            Physics.Rays = _ => [new RaycastHit { collider = solid, distance = 2 }];
+            for (int i = 0; i < 10; i++) tick();
+            check(Center().Length == 0 && Lines().Length == 0, "cross-floor obstruction suppresses center and hidden radar route");
+            Physics.Rays = null;
+            tick();
+            Mirrored(6);
+            Set(Key.CompassBosses, (int)IndicatorMode.Unobstructed);
+            boss.transform.position = new(0, 0, 5);
+            chase.target.Value = ally.gameObject;
+            tick();
+            check(Center().Length == 0 && HasName() && Icons(top).Length == 8 && Lines().Length == 3 &&
+                Icons(map).Length == 4, "switch to teammate replaces claws with name and reticles, stops pulse");
+            var reticle = Icons(top).Last();
+            check(reticle.color.g < .1f && Icons(map).Any(i => i.sprite == reticle.sprite) &&
+                reticle.rectTransform.anchoredPosition == Icons(top)[^2].rectTransform.anchoredPosition,
+                "one red crosshair sits on the currently targeted teammate in both views");
+            Set(Key.CompassReticle, 0);
+            tick();
+            check(HasName() && Icons(top).Length == 7 && Icons(map).Length == 4, "reticles can be disabled independently");
+            Set(Key.CompassReticle, 1);
+            Set(Key.RadarBosses, 0);
+            tick();
+            check(HasName() && Icons(map).Length == 2 && Lines().Length == 0, "no radar pursuit when radar boss is off");
+            Set(Key.RadarBosses, 2);
+            Set(Key.CompassPursuit, 0);
+            tick();
+            check(!HasName() && Icons(top).Length == 8, "reticle independent of name");
+            Set(Key.CompassPursuit, 1);
+            ally.behaviour.Crawling = true;
+            tick();
+            check(!HasName() && Icons(map).Length == 3 && Lines().Length == 0, "downing clears lock and routes");
+            ally.behaviour.Crawling = false;
+            ally.entity.IsAttached = false;
+            tick();
+            check(!HasName() && Icons(map).Length == 2 && Lines().Length == 0, "departed player never leaves a target");
+            ally.entity.IsAttached = true;
+            Task(1);
+            tick();
+            check(!HasName() && Lines().Length > 3 && Lines().All(line => line.color.a < .55f &&
+                line.rectTransform.sizeDelta.x <= 6.01f), "low opacity dashed wander without a target");
+            Task(2);
+            tick();
+            check(Lines().Length == 1 && Lines()[0].rectTransform.sizeDelta == new Vector2(13, 13) &&
+                NavigationArt.Shape(Glyph.SearchGoal, 0, 0) > 0, "search only shows a hollow destination");
+            agent.Corners = [default, new(21, 0, 0)];
+            tick();
+            check(Lines().Length == 0, "search outside radar is not clamped onto the edge");
+            agent.Corners = savedPath;
+            stack.Clear();
+            tick();
+            check(Center().Length == 0 && !HasName() && Icons(top).Length == 7 && Lines().Length == 0,
+                "no active task, no pursuit effects, distance alerts intact");
+            Task(0);
+            chase.target.Value = me.gameObject;
+            var savedPoller = PhotonPoller._instance;
+            var room = new Photon.Realtime.Room(81) { Players = { [1] = new(1), [2] = new(2) } };
+            var server = new Photon.Realtime.LoadBalancingClient { CurrentRoom = room, LocalPlayer = room.Players[1] };
+            var client = new Photon.Realtime.LoadBalancingClient { CurrentRoom = room, LocalPlayer = room.Players[2] };
+            var poller = PhotonPoller._instance = new PhotonPoller { LoadBalancerClient = client };
+            BoltNetwork.IsSinglePlayer = BoltNetwork.IsServer = false;
+            tick();
+            check(Center().Length == 0 && !HasName() && Lines().Length == 0 && Icons(top).Length == 7,
+                "guest never infers pursuit from local AI or proximity when the host has no mod");
+            using (var publisher = new NavigationChannel())
+            {
+                void Server()
+                {
+                    BoltNetwork.IsServer = true;
+                    poller.LoadBalancerClient = server;
+                    publisher.Poll(Time.unscaledTime, 0);
+                }
+                void Client()
+                {
+                    BoltNetwork.IsServer = false;
+                    poller.LoadBalancerClient = client;
+                }
+                Server();
+                Client();
+                Time.unscaledTime += .4f;
+                tick();
+                Server();
+                chase.target.Value = ally.gameObject;
+                Sample();
+                publisher.Send(frame, PursuitInfo.All, Time.unscaledTime);
+                Client();
+                SnapshotEvents.OnEvent(poller, server.Sent.Single().Event);
+                tick();
+                check(HasName() && Lines().Length == 3 && Icons(map).Length == 4 && Center().Length == 0,
+                    "real HUD consumes the host's active task, local character name and route");
+                ally.behaviour.Crawling = true;
+                tick();
+                check(!HasName() && Lines().Length == 0 && Icons(map).Length == 3,
+                    "local knockout cancels remote pursuit before the next snapshot");
+                ally.behaviour.Crawling = false;
+                Time.unscaledTime += .1f;
+                Server();
+                chase.target.Value = me.gameObject;
+                Sample();
+                publisher.Send(frame, PursuitInfo.All, Time.unscaledTime);
+                Client();
+                SnapshotEvents.OnEvent(poller, server.Sent.Last().Event);
+                tick();
+                Mirrored(6);
+                Time.unscaledTime += .51f;
+                tick();
+                check(Lines().Length == 0 && Center().Length == 0 && Icons(top).Length == 7,
+                    "lost host data removes all pursuit effects while preserving original proximity warnings");
+            }
+            BoltNetwork.IsSinglePlayer = BoltNetwork.IsServer = true;
+            PhotonPoller._instance = savedPoller;
+            tick();
+            check(NavigationPursuit.ShortName("\t \r") == null && NavigationPursuit.ShortName("一二三四五六七八") == "一二三四五六…" &&
+                NavigationPursuit.ShortName("abcd👨‍👩‍👧‍👦efghijkl") == "abcd👨‍👩‍👧‍👦efghij…", "single-line, grapheme-safe name labels");
+        }
     }
 
     private static BoltEntity Entity(ulong id) => new() { NetworkId = new(id), IsAttached = true };
@@ -131,5 +308,23 @@ internal static class PursuitTests
         var loader = new CharacterLoader { behaviour = owner, entity = value, Component = value };
         value.Component = loader.gameObject.Component = loader;
         return loader;
+    }
+
+    private static void Projection(Action<bool, string> check)
+    {
+        for (int yaw = 0; yaw < 360; yaw++)
+        {
+            var origin = new Vector3(17, 2, -33);
+            var p = new RadarProjection(origin, yaw, 5).Project(new(20, 9, -29));
+            var expected = NavigationLayout.Polar(Bearing.From(origin, new(20, 9, -29), yaw).Angle, 25);
+            check(Math.Abs(p.x - expected.X) < .0001f && Math.Abs(p.y - expected.Y) < .0001f,
+                "path rotates with radar bearing " + yaw);
+        }
+        check(RadarProjection.Clip(new(-30, 0), new(30, 0), 10, out var start, out var end) &&
+            start == new Vector2(-10, 0) && end == new Vector2(10, 0), "both ends clipped");
+        check(RadarProjection.Clip(new(0, 6), new(20, 6), 10, out start, out end) &&
+            start == new Vector2(0, 6) && end == new Vector2(8, 6), "path leaves radar");
+        check(!RadarProjection.Clip(new(-30, 15), new(30, 15), 10, out _, out _) &&
+            !RadarProjection.Clip(default, default, 10, out _, out _), "outside segment and coincident corners");
     }
 }

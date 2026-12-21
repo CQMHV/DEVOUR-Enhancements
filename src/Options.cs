@@ -14,8 +14,9 @@ internal enum Key
     BossOutlineWidth, MinionOutlineWidth, TeammateOutlineWidth,
     SelfProgress, TeammateProgress, BossProgress, MinionProgress, ObstacleProgress, CalmHint, Drain, Immunity, Stack, Rescue,
     Compass, CompassDistance, CompassWarnings, CompassBosses, CompassMinions, CompassTeammates,
-    CompassOfferings, CompassKeys, CompassItems, CompassCollectables,
-    Radar, RadarDistance, RadarBosses, RadarMinions, RadarTeammates, RadarOfferings, RadarKeys, RadarItems, RadarCollectables
+    CompassOfferings, CompassKeys, CompassItems, CompassCollectables, CompassPursuit, CompassReticle, CompassCenterWarning,
+    Radar, RadarDistance, RadarBosses, RadarMinions, RadarTeammates, RadarOfferings, RadarKeys, RadarItems, RadarCollectables,
+    RadarReticle, RadarPursuitRoute, RadarWanderRoute, RadarSearchPoint
 }
 
 internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
@@ -23,14 +24,23 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
     private const int LastMode = (int)HighlightMode.ThroughWalls;
     public bool Progress => Key is >= Key.SelfProgress and <= Key.ObstacleProgress;
     public bool Toggle => Key is Key.Immunity or Key.Rescue or Key.Compass or Key.CompassWarnings or Key.Radar ||
-        Progress || Key is >= Key.Grain and <= Key.RadialBlur;
+        Progress || Pursuit || Key is >= Key.Grain and <= Key.RadialBlur;
+    public bool Pursuit => Key is >= Key.CompassPursuit and <= Key.CompassCenterWarning or
+        >= Key.RadarReticle and <= Key.RadarSearchPoint;
     public bool Indicator => Key >= Key.Compass;
     public bool CompassMode => Key is >= Key.CompassBosses and <= Key.CompassCollectables;
     public bool RadarMode => Key is >= Key.RadarBosses and <= Key.RadarCollectables;
     public bool HudMode => CompassMode || RadarMode;
     public bool Distance => Key is Key.HighlightDistance or Key.CompassDistance or Key.RadarDistance;
     public bool Cappable => Highlight || HudMode || Distance;
-    public string Label => "option." + (HudMode ? Settings.Categories[Key - (CompassMode ? Key.CompassBosses : Key.RadarBosses)] : Key);
+    public string Label => Key switch
+    {
+        Key.CompassReticle or Key.RadarReticle => "option.ChasedTeammate",
+        Key.RadarPursuitRoute => "option.PursuitRoute",
+        Key.RadarWanderRoute => "option.WanderRoute",
+        Key.RadarSearchPoint => "option.SearchPoint",
+        _ => "option." + (HudMode ? Settings.Categories[Key - (CompassMode ? Key.CompassBosses : Key.RadarBosses)] : Key)
+    };
     public string ViewPage => Page == 7 ? "page.radar" : "page.compass";
     public bool Highlight => Key is >= Key.Items and <= Key.Minions;
     public bool OutlineWidth => Key is Key.BossOutlineWidth or Key.MinionOutlineWidth or Key.TeammateOutlineWidth;
@@ -40,6 +50,7 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
     {
         Key.ShadowLift or Key.HighlightCompression => 0,
         Key.CalmHint => (int)CalmHintMode.Aim,
+        _ when Pursuit => 1,
         _ when Distance => 20,
         Key.Compass or Key.CompassWarnings => 1,
         >= Key.CompassBosses and <= Key.CompassTeammates => (int)IndicatorMode.Unobstructed,
@@ -112,6 +123,9 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
         new(Key.CompassKeys, Max: 3),
         new(Key.CompassItems, Max: 3),
         new(Key.CompassCollectables, Max: 3),
+        new(Key.CompassPursuit),
+        new(Key.CompassReticle),
+        new(Key.CompassCenterWarning),
         new(Key.Radar),
         new(Key.RadarDistance, 5, 100, 5),
         new(Key.RadarBosses, Max: 3),
@@ -120,7 +134,11 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
         new(Key.RadarOfferings, Max: 3),
         new(Key.RadarKeys, Max: 3),
         new(Key.RadarItems, Max: 3),
-        new(Key.RadarCollectables, Max: 3)
+        new(Key.RadarCollectables, Max: 3),
+        new(Key.RadarReticle),
+        new(Key.RadarPursuitRoute),
+        new(Key.RadarWanderRoute),
+        new(Key.RadarSearchPoint)
     ];
 }
 

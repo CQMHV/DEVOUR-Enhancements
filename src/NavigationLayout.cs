@@ -81,6 +81,10 @@ internal sealed class NavigationLayout
                     (false, false) => separation,
                     _ => 66
                 };
+                if (marker.ChasedName != null || other.Marker.ChasedName != null)
+                    gap = Math.Max(gap, marker.ChasedName != null && other.Marker.ChasedName != null ? 108 : 82);
+                if (marker.ChasingMe || other.Marker.ChasingMe || marker.Targeted || other.Marker.Targeted)
+                    gap = Math.Max(gap, dripping || otherDripping ? 73 : 54);
                 if (Math.Abs(other.X - x) >= gap) continue;
                 if (other.Edge == edge && other.Near(marker))
                 {
@@ -89,6 +93,8 @@ internal sealed class NavigationLayout
                     break;
                 }
                 if (otherDripping && other.Y == 0) secondRow = 62;
+                if (other.Marker.ChasedName != null && other.Y == 0)
+                    secondRow = otherDripping ? 76 : distances ? 62 : 48;
                 occupied |= other.Y == 0 ? 1 : 2;
             }
             if (grouped || occupied == 3) continue;

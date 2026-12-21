@@ -93,6 +93,10 @@ internal struct OcclusionGate
 internal readonly record struct Marker(int Id, Key Kind, bool Down, Bearing Bearing, int Arrow, Danger Warning)
 {
     internal ulong ActorId { get; init; }
+    internal BossPlan Route { get; init; }
+    internal bool ChasingMe { get; init; }
+    internal bool Targeted { get; init; }
+    internal string ChasedName { get; init; }
     // A boss label of 5 m or 10 m must never appear before the player
     // actually enters that warning band. Do not quantize the trigger itself.
     internal int DisplayMetres => (int)(Kind == Key.Bosses

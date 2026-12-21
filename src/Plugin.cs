@@ -201,7 +201,10 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
         {
             try
             {
-                if (!playerFailed && player.Owner && (Plugin.Options.Flag(Key.Compass) || Plugin.Options.Flag(Key.Radar)))
+                bool serving = (navigation != null || player?.Owner) && BoltNetwork.IsRunning &&
+                    BoltNetwork.IsServer && !BoltNetwork.IsSinglePlayer;
+                if (!playerFailed && (serving || player.Owner && (Plugin.Options.Flag(Key.Compass) ||
+                    Plugin.Options.Flag(Key.Radar))))
                 {
                     navigation ??= new NavigationHud(player, Plugin.Options);
                     navigation.Tick();

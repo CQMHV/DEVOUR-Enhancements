@@ -10,7 +10,7 @@ internal enum Glyph
 {
     Skull, Horns, Person, Cross, InvertedPentagram, Key, Satchel, Star,
     Chevron, Warning, Bloodstain, Drop, Player, Tick, Pointer,
-    Smudge, Streak, Shade, Rim, RangeArc
+    Smudge, Streak, Shade, Rim, RangeArc, Claws, Reticle, RouteStroke, SearchGoal
 }
 
 // Small alpha masks. Symbols remain distinguishable in monochrome and use
@@ -42,6 +42,7 @@ internal sealed class NavigationArt : IDisposable
             Glyph.Smudge or Glyph.Streak => (1024, 16),
             Glyph.Shade or Glyph.Rim or Glyph.RangeArc => (256, 256),
             Glyph.Tick => (16, 64),
+            Glyph.RouteStroke => (16, 16),
             _ => (64, 64)
         };
         var pixels = new Color[width * height];
@@ -150,6 +151,24 @@ internal sealed class NavigationArt : IDisposable
             case Glyph.Star:
                 float b = Abs(y + .08f * x);
                 return Min(Abs(x - .05f * y) + .34f * b - .325f, b + .43f * a - .355f);
+            case Glyph.Claws:
+                // Three tapered cuts on each side, leaving the eye sockets clear.
+                float claw = 1;
+                for (int i = 0; i < 3; i++)
+                {
+                    float t = (a - .46f) * 2;
+                    float cut = y + .49f - i * .32f - t * (.23f + .06f * i + .13f * t);
+                    float thickness = .094f - .24f * (t - .39f) * (t - .39f);
+                    claw = Min(claw, Max(Abs(cut) - thickness, Abs(t - .5f) - (i == 1 ? .49f : .41f)));
+                }
+                return claw;
+            case Glyph.Reticle:
+                float ticks = Min(Box(a - .73f, y, .25f, .068f), Box(x, Abs(y) - .73f, .068f, .25f));
+                return Min(ticks, Abs(Disk(x, y, .703f)) - .066f);
+            case Glyph.SearchGoal:
+                return Abs(Disk(x, y, .72f)) - .155f;
+            case Glyph.RouteStroke:
+                return Box(x, y, 1, .64f);
             case Glyph.Chevron:
                 return Max(Abs(y + .91f * a - .38f + .05f * x) - .33f + .22f * a, a - .89f);
             case Glyph.Warning:

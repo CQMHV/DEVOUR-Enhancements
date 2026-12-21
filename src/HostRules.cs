@@ -67,7 +67,7 @@ internal sealed partial class Settings
         {
             int i = (int)o.Key;
             var name = o.Key.ToString();
-            var label = o.HudMode ? Text.Bind("config.indicator", Text[o.ViewPage], Text[o.Label]) : Text[o.Label];
+            var label = o.HudMode || o.Pursuit ? Text.Bind("config.indicator", Text[o.ViewPage], Text[o.Label]) : Text[o.Label];
             policies[i] = config.Bind("HostRules", name, DefaultPolicy(o.Key),
                 new ConfigDescription(string.Empty, new PolicyRange(o)));
             fixedValues[i] = config.Bind("HostValues", name, o.Default,
