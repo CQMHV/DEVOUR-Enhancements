@@ -60,7 +60,8 @@ public sealed class Plugin : BasePlugin
 public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
 {
     private Player player;
-    private bool stopped, playerFailed;
+    private Beam beam;
+    private bool stopped, beamFailed, playerFailed;
 
     private void Update()
     {
@@ -75,9 +76,26 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
             }
             catch (Exception e)
             {
-                playerFailed = true;
+                playerFailed = beamFailed = true;
                 Plugin.LogError(e);
+                beam?.Dispose();
+                beam = null;
                 player?.Release();
+            }
+        }
+        if (!beamFailed)
+        {
+            try
+            {
+                beam ??= new Beam(player, Plugin.Options);
+                beam.Restore();
+            }
+            catch (Exception e)
+            {
+                beamFailed = true;
+                Plugin.LogError(e);
+                beam?.Dispose();
+                beam = null;
             }
         }
     }
@@ -86,6 +104,7 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
     {
         if (stopped) return;
         stopped = true;
+        beam?.Dispose();
         player?.Release();
     }
 }

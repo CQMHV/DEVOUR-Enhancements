@@ -8,9 +8,9 @@
     <ItemGroup>
         <None Include="../src/Devour.Enhancements.Localization.json;../../DEVOUR-ModSettingsMenu/src/Devour.ModSettingsMenu.Localization.json" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
         <Compile Include="../../DEVOUR-LocalizationAPI/src/LocalizationApi.cs;../../DEVOUR-LocalizationAPI/src/ModLocalizer.cs;../../DEVOUR-LocalizationAPI/src/ConfigDescriptions.cs"/>
-        <Compile Include="../src/HostRules.cs;../src/Supplies.cs;../src/Options.cs;../src/Settings.cs;../src/Player.cs"/>
+        <Compile Include="../src/HostRules.cs;../src/Supplies.cs;../src/Options.cs;../src/Settings.cs;../src/Player.cs;../src/Beam.cs"/>
         <Compile Include="../../DEVOUR-ModSettingsMenu/src/SettingsMenu.cs"/>
-
+        <Compile Include="../src/CameraEffect.cs"/>
 
     </ItemGroup>
 </Project>

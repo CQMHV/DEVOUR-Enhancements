@@ -344,6 +344,32 @@ player.Tick();
 Check(jump.Force == 9 && motor.MotorAcceleration == original * .5f, "live defaults");
 Sample(1, 1, "defaults");
 RuleTests.Run(settings, mod, Check);
+Check(Camera.onPreCull == null && Camera.onPostRender == null && Camera.onPreRender == null, "all render callbacks detached");
+
+var light = owner.flashlightSpot;
+light.spotAngle = 50;
+light.intensity = 2;
+light.color = new Color(1, 1, 1, 1);
+light.range = 15;
+using (var beam = new Beam(player, settings))
+{
+    Set(Key.Angle, 5);
+    Set(Key.Range, 4);
+    Set(Key.Brightness, 3);
+    Set(Key.Green, .5f);
+    Set(Key.UV, 2);
+    Camera.onPreCull.Invoke(new Camera());
+    Check(light.range == 15, "other camera");
+    Camera.onPreCull.Invoke(camera);
+    Check(light.range == 60 && light.spotAngle == 179 && light.intensity == 6 && light.color.g == .5f, "spot");
+    Camera.onPostRender.Invoke(camera);
+    Check(light.range == 15 && light.spotAngle == 50 && light.intensity == 2 && light.color.g == 1, "restore spot");
+    owner.UV = true;
+    Camera.onPreCull.Invoke(camera);
+    Check(light.intensity == 4 && light.range == 15 && light.spotAngle == 50 && light.color.g == 1, "UV brightness only");
+}
+Check(light.intensity == 2 && Camera.onPreCull == null && Camera.onPostRender == null, "missing post and disposal");
+
 player.Release();
 handle.Dispose();
 Check(SettingsMenu.Mods.Count == 0, "unregister on unload");
