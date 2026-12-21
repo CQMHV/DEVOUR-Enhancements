@@ -42,7 +42,7 @@ internal static class RuleTests
         foreach (var o in Option.All)
         {
             var child = groups[o.Page].Child;
-            check(child.Title.Key == mod.Pages[o.Page].Title.Key, "category title " + o.Key);
+            check(child.Title.Key == (o.Page == 3 ? "page.highlights" : mod.Pages[o.Page].Title.Key), "category title " + o.Key);
             var mode = child.Items.OfType<ChoiceSetting>().Single(it => it.Label.Key == "option." + o.Key);
             var fixedRow = child.Items.SkipWhile(it => it != mode).Skip(1).First();
             if (o.Key is Key.Immunity or Key.Rescue)

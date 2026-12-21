@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+using BepInEx.Configuration;
+using Devour.LocalizationAPI;
 using Devour.ModSettingsMenu;
 using UnityEngine;
 
@@ -21,9 +23,28 @@ internal sealed partial class Settings
         _ => throw new ArgumentOutOfRangeException(nameof(category))
     };
 
+    private readonly Dictionary<Key, ConfigEntry<string>> colors = new();
+    private void BindColors(ConfigFile config, List<(ConfigEntryBase, LocalizedText)> entries)
+    {
+        foreach (var key in Categories)
+        {
+            var value = config.Bind("IndicatorColors", key.ToString(), DefaultColor(key).ToString(), string.Empty);
+            colors.Add(key, value);
+            entries.Add((value, Text.Bind("config.color", Text["option." + key])));
+        }
+    }
+
+    private Rgb ReadColor(Key key) => Rgb.TryParse(colors[key].Value, out var rgb) ? rgb : DefaultColor(key);
     internal Color Tint(Key key)
     {
-        var rgb = DefaultColor(key);
+        var rgb = ReadColor(key);
         return new Color(rgb.Red / 255f, rgb.Green / 255f, rgb.Blue / 255f, 1);
+    }
+
+    private void AddColors(PageBuilder page)
+    {
+        foreach (var key in Categories)
+            page.AddColor(Text["option." + key], DefaultColor(key), () => ReadColor(key),
+                value => colors[key].Value = value.ToString(), ColorSample.Outline | ColorSample.Marker);
     }
 }

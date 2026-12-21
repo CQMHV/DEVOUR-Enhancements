@@ -82,7 +82,10 @@
         "option.Immunity": "Ignore gradual damage",
         "option.Stack": "Stack limit",
         "option.Rescue": "Self-revive (co-op)",
-        "option.Offerings": "Offerings"
+        "page.indicators": "Entity indicators",
+        "page.colors": "Indicator colors",
+        "option.Offerings": "Offerings",
+        "config.color": "Color for {0} (#RRGGBB)."
     },
     "japanese": {
         "mod.name": "プレイ補助",
@@ -167,7 +170,10 @@
         "option.Immunity": "蓄積ダメージ無効",
         "option.Stack": "スタック上限",
         "option.Rescue": "自己蘇生（協力）",
-        "option.Offerings": "生贄"
+        "page.indicators": "対象の表示",
+        "page.colors": "表示色",
+        "option.Offerings": "生贄",
+        "config.color": "{0}の表示色（#RRGGBB）。"
     },
     "chinese": {
         "mod.name": "辅助功能",
@@ -252,7 +258,10 @@
         "option.Immunity": "免疫非致死伤害",
         "option.Stack": "同类物品堆叠上限",
         "option.Rescue": "自救（仅联机）",
-        "option.Offerings": "祭品"
+        "page.indicators": "实体提示",
+        "page.colors": "提示颜色",
+        "option.Offerings": "祭品",
+        "config.color": "{0}的提示颜色（#RRGGBB）。"
     },
     "russian": {
         "mod.name": "Улучшения DEVOUR",
@@ -337,7 +346,10 @@
         "option.Immunity": "Защита от накопления урона",
         "option.Stack": "Размер стопки",
         "option.Rescue": "Самоподъём (кооп)",
-        "option.Offerings": "Жертвы"
+        "page.indicators": "Метки объектов",
+        "page.colors": "Цвета меток",
+        "option.Offerings": "Жертвы",
+        "config.color": "Цвет метки «{0}» (#RRGGBB)."
     },
     "polish": {
         "mod.name": "Ułatwienia DEVOUR",
@@ -422,7 +434,10 @@
         "option.Immunity": "Odporność na narastające obrażenia",
         "option.Stack": "Limit stosu",
         "option.Rescue": "Samoreanimacja (kooperacja)",
-        "option.Offerings": "Ofiary"
+        "page.indicators": "Znaczniki obiektów",
+        "page.colors": "Kolory znaczników",
+        "option.Offerings": "Ofiary",
+        "config.color": "Kolor znacznika „{0}” (#RRGGBB)."
     },
     "german": {
         "mod.name": "DEVOUR-Hilfen",
@@ -507,7 +522,10 @@
         "option.Immunity": "Schutz vor schleichendem Schaden",
         "option.Stack": "Stapelgröße",
         "option.Rescue": "Selbstrettung (Koop)",
-        "option.Offerings": "Opfergaben"
+        "page.indicators": "Objektmarkierungen",
+        "page.colors": "Markierungsfarben",
+        "option.Offerings": "Opfergaben",
+        "config.color": "Farbe für „{0}“ (#RRGGBB)."
     },
     "spanish-sp": {
         "mod.name": "Ayudas de juego",
@@ -592,7 +610,10 @@
         "option.Immunity": "Ignorar daño gradual",
         "option.Stack": "Límite de pila",
         "option.Rescue": "Autorreanimación (coop.)",
-        "option.Offerings": "Ofrendas"
+        "page.indicators": "Indicadores de entidades",
+        "page.colors": "Colores de indicadores",
+        "option.Offerings": "Ofrendas",
+        "config.color": "Color de «{0}» (#RRGGBB)."
     },
     "french": {
         "mod.name": "Aides de jeu",
@@ -677,7 +698,10 @@
         "option.Immunity": "Ignorer les dégâts progressifs",
         "option.Stack": "Taille de pile",
         "option.Rescue": "Auto-réanimation (coop)",
-        "option.Offerings": "Offrandes"
+        "page.indicators": "Repères",
+        "page.colors": "Couleurs des repères",
+        "option.Offerings": "Offrandes",
+        "config.color": "Couleur de « {0} » (#RRGGBB)."
     },
     "italian": {
         "mod.name": "Aiuti di gioco",
@@ -762,7 +786,10 @@
         "option.Immunity": "Ignora danni graduali",
         "option.Stack": "Limite pila",
         "option.Rescue": "Autorianimazione (coop)",
-        "option.Offerings": "Offerte"
+        "page.indicators": "Indicatori",
+        "page.colors": "Colori degli indicatori",
+        "option.Offerings": "Offerte",
+        "config.color": "Colore di «{0}» (#RRGGBB)."
     },
     "korean": {
         "mod.name": "플레이 도우미",
@@ -847,7 +874,10 @@
         "option.Immunity": "누적 피해 면역",
         "option.Stack": "중첩 한도",
         "option.Rescue": "자가 소생 (협동)",
-        "option.Offerings": "제물"
+        "page.indicators": "대상 표시",
+        "page.colors": "표시 색상",
+        "option.Offerings": "제물",
+        "config.color": "{0} 표시 색상 (#RRGGBB)."
     },
     "turkish": {
         "mod.name": "Oyun yardımları",
@@ -932,7 +962,10 @@
         "option.Immunity": "Kademeli hasarı engelle",
         "option.Stack": "Yığın sınırı",
         "option.Rescue": "Kendini dirilt (eşli)",
-        "option.Offerings": "Kurbanlar"
+        "page.indicators": "Varlık işaretleri",
+        "page.colors": "İşaret renkleri",
+        "option.Offerings": "Kurbanlar",
+        "config.color": "{0} rengi (#RRGGBB)."
     },
     "spanish-la": {
         "mod.name": "Ayudas de juego",
@@ -1017,7 +1050,10 @@
         "option.Immunity": "Ignorar daño gradual",
         "option.Stack": "Límite de pila",
         "option.Rescue": "Autorreanimación (coop.)",
-        "option.Offerings": "Ofrendas"
+        "page.indicators": "Indicadores de entidades",
+        "page.colors": "Colores de indicadores",
+        "option.Offerings": "Ofrendas",
+        "config.color": "Color de «{0}» (#RRGGBB)."
     },
     "portuguese": {
         "mod.name": "Ajudas de jogo",
@@ -1102,7 +1138,10 @@
         "option.Immunity": "Ignorar dano gradual",
         "option.Stack": "Limite de pilha",
         "option.Rescue": "Autorressurreição (coop.)",
-        "option.Offerings": "Oferendas"
+        "page.indicators": "Indicadores",
+        "page.colors": "Cores dos indicadores",
+        "option.Offerings": "Oferendas",
+        "config.color": "Cor de «{0}» (#RRGGBB)."
     },
     "thai": {
         "mod.name": "ตัวช่วยเล่นเกม",
@@ -1187,7 +1226,10 @@
         "option.Immunity": "ป้องกันความเสียหายสะสม",
         "option.Stack": "จำนวนซ้อนสูงสุด",
         "option.Rescue": "ชุบชีวิตตัวเอง (ร่วมมือ)",
-        "option.Offerings": "เครื่องสังเวย"
+        "page.indicators": "เครื่องหมายเป้าหมาย",
+        "page.colors": "สีเครื่องหมาย",
+        "option.Offerings": "เครื่องสังเวย",
+        "config.color": "สีของ {0} (#RRGGBB)"
     },
     "czech": {
         "mod.name": "Herní pomůcky",
@@ -1272,7 +1314,10 @@
         "option.Immunity": "Imunita vůči postupnému poškození",
         "option.Stack": "Limit stohu",
         "option.Rescue": "Sebeobživení (kooperace)",
-        "option.Offerings": "Obětiny"
+        "page.indicators": "Značky objektů",
+        "page.colors": "Barvy značek",
+        "option.Offerings": "Obětiny",
+        "config.color": "Barva značky „{0}“ (#RRGGBB)."
     },
     "hungary": {
         "mod.name": "Játéksegéd",
@@ -1357,7 +1402,10 @@
         "option.Immunity": "Fokozatos sebzés kivédése",
         "option.Stack": "Halomkorlát",
         "option.Rescue": "Önélesztés (kooperatív)",
-        "option.Offerings": "Áldozatok"
+        "page.indicators": "Jelölések",
+        "page.colors": "Jelölők színei",
+        "option.Offerings": "Áldozatok",
+        "config.color": "A(z) {0} színe (#RRGGBB)."
     },
     "Romanian": {
         "mod.name": "Ajutoare de joc",
@@ -1442,7 +1490,10 @@
         "option.Immunity": "Imunitate la daune treptate",
         "option.Stack": "Limită stivă",
         "option.Rescue": "Autoreînviere (cooperare)",
-        "option.Offerings": "Ofrande"
+        "page.indicators": "Marcaje",
+        "page.colors": "Culori marcaje",
+        "option.Offerings": "Ofrande",
+        "config.color": "Culoare pentru „{0}” (#RRGGBB)."
     },
     "slovak": {
         "mod.name": "Herné pomôcky",
@@ -1527,7 +1578,10 @@
         "option.Immunity": "Imunita voči postupnému poškodeniu",
         "option.Stack": "Limit stohu",
         "option.Rescue": "Sebaoživenie (kooperácia)",
-        "option.Offerings": "Obetiny"
+        "page.indicators": "Značky objektov",
+        "page.colors": "Farby značiek",
+        "option.Offerings": "Obetiny",
+        "config.color": "Farba značky „{0}“ (#RRGGBB)."
     },
     "dutch": {
         "mod.name": "Spelhulp",
@@ -1612,7 +1666,10 @@
         "option.Immunity": "Geleidelijke schade negeren",
         "option.Stack": "Stapellimiet",
         "option.Rescue": "Zelf herleven (coöp)",
-        "option.Offerings": "Offers"
+        "page.indicators": "Markeringen",
+        "page.colors": "Markeringskleuren",
+        "option.Offerings": "Offers",
+        "config.color": "Kleur voor ‘{0}’ (#RRGGBB)."
     },
     "norwegian": {
         "mod.name": "Spillhjelp",
@@ -1697,7 +1754,10 @@
         "option.Immunity": "Ignorer gradvis skade",
         "option.Stack": "Stabelgrense",
         "option.Rescue": "Selvgjenoppliving (samarbeid)",
-        "option.Offerings": "Offergaver"
+        "page.indicators": "Markører",
+        "page.colors": "Markørfarger",
+        "option.Offerings": "Offergaver",
+        "config.color": "Farge for «{0}» (#RRGGBB)."
     },
     "portuguese-br": {
         "mod.name": "Ajudas de jogo",
@@ -1782,7 +1842,10 @@
         "option.Immunity": "Ignorar dano gradual",
         "option.Stack": "Limite de pilha",
         "option.Rescue": "Autorressurreição (coop.)",
-        "option.Offerings": "Oferendas"
+        "page.indicators": "Indicadores",
+        "page.colors": "Cores dos indicadores",
+        "option.Offerings": "Oferendas",
+        "config.color": "Cor de «{0}» (#RRGGBB)."
     },
     "indonesian": {
         "mod.name": "Bantuan Bermain",
@@ -1867,7 +1930,10 @@
         "option.Immunity": "Kebal kerusakan bertahap",
         "option.Stack": "Batas tumpukan",
         "option.Rescue": "Bangkit sendiri (kooperatif)",
-        "option.Offerings": "Persembahan"
+        "page.indicators": "Penanda entitas",
+        "page.colors": "Warna penanda",
+        "option.Offerings": "Persembahan",
+        "config.color": "Warna {0} (#RRGGBB)."
     },
     "finnish": {
         "mod.name": "Peliavut",
@@ -1952,7 +2018,10 @@
         "option.Immunity": "Estä asteittainen vahinko",
         "option.Stack": "Pinon koko",
         "option.Rescue": "Itse-elvytys (yhteispeli)",
-        "option.Offerings": "Uhrit"
+        "page.indicators": "Kohdemerkit",
+        "page.colors": "Merkkien värit",
+        "option.Offerings": "Uhrit",
+        "config.color": "Kohteen {0} väri (#RRGGBB)."
     },
     "ukrainian": {
         "mod.name": "Поліпшення DEVOUR",
@@ -2037,6 +2106,9 @@
         "option.Immunity": "Захист від поступової шкоди",
         "option.Stack": "Розмір стосу",
         "option.Rescue": "Самовідродження (кооп)",
-        "option.Offerings": "Жертви"
+        "page.indicators": "Позначки об’єктів",
+        "page.colors": "Кольори позначок",
+        "option.Offerings": "Жертви",
+        "config.color": "Колір позначки «{0}» (#RRGGBB)."
     }
 }

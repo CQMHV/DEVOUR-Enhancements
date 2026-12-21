@@ -55,6 +55,7 @@ internal sealed partial class Settings : IDisposable
                 }));
             }
         }
+        BindColors(config, entries);
         BindRules(config, entries);
         descriptions = ConfigDescriptions.Bind(entries.ToArray());
     }
@@ -114,18 +115,25 @@ internal sealed partial class Settings : IDisposable
                 mod.AddPage(Text["page.flashlight"]),
                 mod.AddPage(Text["page.movement"]),
                 mod.AddPage(Text["page.effects"]),
-                mod.AddPage(Text["page.highlights"]),
+                mod.AddPage(Text["page.indicators"]),
                 mod.AddPage(Text["page.progress"]),
                 mod.AddPage(Text["page.survival"])
             ];
-            foreach (var o in Option.All)
+            pages[3].AddSubpage(Text["page.highlights"], page =>
             {
-                var page = pages[o.Page];
-                AddValue(page, o, Text["option." + o.Key], () => this[o.Key], v => Set(o, v));
-                page.ConfigureLast(null, () => !Locked(o.Key), Text["rule.locked"]);
-            }
+                foreach (var option in Option.All.Where(o => o.Page == 3)) PersonalRow(page, option);
+            });
+            pages[3].AddSubpage(Text["page.colors"], AddColors);
+            foreach (var o in Option.All.Where(o => o.Page != 3))
+                PersonalRow(pages[o.Page], o);
             AddRules(mod.AddPage(Text["rule.title"]));
         });
+
+    private void PersonalRow(PageBuilder page, Option o)
+    {
+        AddValue(page, o, Text["option." + o.Key], () => this[o.Key], v => Set(o, v));
+        page.ConfigureLast(null, () => !Locked(o.Key), Text["rule.locked"]);
+    }
 
     private static void AddValue(PageBuilder page, Option o, LocalizedText label, Func<float> read, Action<float> write)
     {

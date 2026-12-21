@@ -1,12 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using Devour.Enhancements;
+using Devour.ModSettingsMenu;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
 internal static class EntityTests
 {
-    internal static void Run(Action<bool, string> check)
+    internal static void Run(Settings settings, Page colors, Action<bool, string> check)
     {
+        string[] expected = ["#FF3030", "#FF8C20", "#40E0FF", "#D080FF", "#FFD040", "#FFFFFF", "#60FF80"];
+        for (int i = 0; i < expected.Length; i++)
+        {
+            var key = Settings.Categories[i];
+            var picker = (ColorSetting)colors.Items[i];
+            check(picker.Initial.ToString() == expected[i] && picker.Current == picker.Initial, "palette " + key);
+            picker.Save(new Rgb(1, 2, 3));
+            check(settings.Tint(key) == new Color(1 / 255f, 2 / 255f, 3 / 255f, 1) &&
+                colors.Items.Cast<ColorSetting>().Count(c => c.Current != c.Initial) == 1, "single color edit " + key);
+            picker.Reset();
+        }
         var mask = EntityMask.Union(default, new EntityMask().With(Key.Bosses).With(Key.Offerings),
             new EntityMask().With(Key.Minions).With(Key.Items).With(Key.Offerings));
         var targets = new EntityIndex();
