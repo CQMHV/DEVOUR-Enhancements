@@ -243,8 +243,48 @@ internal static partial class SurvivalTools
         nextScan = Time.time + .3f;
     }
 
-    private static bool Close(NolanBehaviour player, SurvivalInteractable item, float distance)
+    private static bool CanReachPickup(NolanBehaviour player, SurvivalInteractable item)
     {
+        if (!Ground(item)) return false;
+
+        // Opsive aims from the look source. A remote controller has no
+        // local camera here, so use that player's anchor inside their capsule.
+        Vector3 eye;
+        if (player == local)
+        {
+            var source = player.locomotion?.LookSource?.GameObject;
+            if (!source) return false;
+            eye = source.transform.position;
+        }
+        else
+        {
+            var anchor = player.cameraAnchor;
+            var body = player.GetCapsuleCollider();
+            if (!anchor || !body) return false;
+            eye = body.ClosestPoint(anchor.transform.position);
+        }
+
+        const float reach = 3f;
+        bool Visible(Vector3 point) => (point - eye).sqrMagnitude <= reach * reach &&
+            (!Physics.Linecast(eye, point, out var hit, player.obstaclesLayerMask, QueryTriggerInteraction.Ignore) ||
+                hit.collider && hit.collider.transform.IsChildOf(item.transform));
+
+        // A bale or shelf may hide the pivot while the pickup box is in
+        // plain view. Probe the actual surface, also for rotated items.
+        foreach (var box in item.gameObject.GetComponents<BoxCollider>())
+        {
+            if (!box || !box.enabled) continue;
+            if (Visible(box.ClosestPoint(eye))) return true;
+            var bounds = box.bounds;
+            if (Visible(bounds.center) || Visible(box.ClosestPoint(bounds.center + Vector3.up * bounds.size.y)))
+                return true;
+        }
+        return false;
+    }
+
+    private static bool CanReachKit(NolanBehaviour player, SurvivalInteractable item)
+    {
+        const float distance = 1.65f;
         if (!Ground(item)) return false;
         var from = player.transform.position + Vector3.up * .45f;
         var to = item.transform.position + Vector3.up * .1f;
@@ -288,7 +328,7 @@ internal static partial class SurvivalTools
         {
             bool valid = CanRescue(p) && frame.Rescue && item.prefabName == "SurvivalFirstAid" &&
                 (peer == null ? Settings.Flag(Key.Rescue) : Settings.Allowed(Key.Rescue, 1) != 0) &&
-                Close(p, item, 1.65f);
+                CanReachKit(p, item);
             if (!bag.Hold.Advance(valid ? frame.Item : 0, Time.time)) return;
             if (!Object.FindObjectsOfType<CharacterLoader>().Any(c =>
                 c && c.behaviour && c.behaviour != p && c.entity && c.entity.IsAttached &&
@@ -296,7 +336,7 @@ internal static partial class SurvivalTools
         }
         else
         {
-            if (!bag.Accepts(item.prefabName, frame.Revision) || !Close(p, item, 3f))
+            if (!bag.Accepts(item.prefabName, frame.Revision) || !CanReachPickup(p, item))
             {
                 bag.Notify(true);
                 return;
@@ -365,10 +405,10 @@ internal static partial class SurvivalTools
         {
             nextSearch = Time.time + .15f;
             if (Time.time >= nextScan) Scan();
-            kit = world.Values.Where(i => i && i.prefabName == "SurvivalFirstAid" && Close(player, i, 1.65f))
+            kit = world.Values.Where(i => i && i.prefabName == "SurvivalFirstAid" && CanReachKit(player, i))
                 .OrderBy(i => (i.transform.position - player.transform.position).sqrMagnitude).FirstOrDefault();
         }
-        bool near = rescue && kit && Close(player, kit, 1.65f);
+        bool near = rescue && kit && CanReachKit(player, kit);
         ulong next = near && player.devourInput && player.devourInput.GetButton("Interact")
             ? kit.m_BoltEntity.NetworkId.PackedValue : 0;
         if (next != holding || next != 0 && Time.time >= nextHold)

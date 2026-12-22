@@ -145,6 +145,7 @@ namespace UnityEngine
     internal partial class GameObject : Object
     {
         public static List<GameObject> Created = [];
+        public T[] GetComponents<T>() => Children.OfType<T>().ToArray();
         public Transform transform = new();
         public int layer;
         public T GetComponentInParent<T>() where T : class
@@ -440,7 +441,9 @@ namespace Opsive.UltimateCharacterController.Character
     internal class UltimateCharacterLocomotion : CharacterLocomotion
     {
         public Ability[] Abilities;
+        public TestLookSource LookSource { get; set; } = new();
     }
+    internal class TestLookSource { public GameObject GameObject { get; set; } = new("Look source"); }
 }
 namespace Photon.Bolt
 {

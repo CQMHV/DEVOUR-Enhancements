@@ -104,10 +104,34 @@ internal static partial class SupplyTests
         check(Last().Hand == Pig && Last()[1].Count == 2 && other.state.CarryObjectName == Pig,
             "server changes the hand without spending a copy");
         var selected = peer.Sent.Last();
+        // The controller's view is not the host's camera. Only the remote
+        // character's anchor, stance and inventory belong to this request.
+        other.locomotion.LookSource = null;
+        owner.locomotion.LookSource.GameObject.transform.position = new(30, 1.6f, 20);
         var nextCan = pickup with { Item = 413, Revision = Last().Revision };
+        var shape = raised.gameObject.GetComponent<BoxCollider>();
+        raised.transform.position = new(0, 1.35f, 4);
+        shape.bounds = new(new(0, 1.64f, 4), new(.7f, .58f, .47f));
+        Send(nextCan);
+        check(Last().Hand == Pig && Last()[1].Count == 2 && BoltNetwork.Destroyed.Count == 1,
+            "a remote pickup too far from the player cannot change the hand");
+        raised.transform.position = new(0, 1.35f, 1.3f);
+        shape.bounds = new(new(0, 1.64f, 1.3f), new(.7f, .58f, .47f));
+        shape.enabled = false;
+        Send(nextCan);
+        shape.enabled = true;
+        var wall = new BoxCollider();
+        Physics.Segment = (eye, point) => eye.y + (point.y - eye.y) * (.55f / point.z) < 1.35f ? wall : null;
+        var standing = other.Body.bounds;
+        other.Body.bounds = new(new(0, .4f, 0), new(.7f, .8f, .7f));
+        Send(nextCan);
+        check(other.state.CarryObjectName == Pig && Last().Revision == nextCan.Revision && BoltNetwork.Destroyed.Count == 1,
+            "disabled pickup boxes and a completely occluded crouched view cannot change the guest hand");
+        other.Body.bounds = standing;
         int replies = peer.Sent.Count;
         Send(nextCan);
         Send(nextCan);
+        Physics.Segment = null;
         check(peer.Sent.Count == replies + 1 && Last().Hand == Oil && Last().Active == 1 &&
             Last()[1].Count == 3 && Last()[0] == new SupplyItem(Pig, 1) && other.state.CarryObjectName == Oil &&
             BoltNetwork.Destroyed.Count == 2 && BoltNetwork.Destroyed.Last() == raised.gameObject,

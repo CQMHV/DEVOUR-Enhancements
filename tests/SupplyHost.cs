@@ -125,6 +125,9 @@ internal class DevourInput : MonoBehaviour
 internal partial class NolanBehaviour
 {
     public GameObject gameObject => transform.gameObject;
+    public GameObject cameraAnchor { get; set; } = new("CameraAnchor");
+    public Collider Body { get; } = new Collider();
+    public Collider GetCapsuleCollider() => Body;
     public PlayerState state = new();
     public TestInteraction survivalPlopLongInteractable = new(), manorFountainInteractable = new(), manorShrineSoilInteractable = new();
     public string pendingCarryObjectNameHost { get; set; }

@@ -45,6 +45,13 @@ namespace UnityEngine
         public Object attachedRigidbody { get; set; }
         public bool enabled = true;
         public Bounds bounds;
+        public Vector3 ClosestPoint(Vector3 p)
+        {
+            var half = bounds.size * .5f;
+            var delta = p - bounds.center;
+            return bounds.center + new Vector3(Math.Clamp(delta.x, -half.x, half.x),
+                Math.Clamp(delta.y, -half.y, half.y), Math.Clamp(delta.z, -half.z, half.z));
+        }
         public bool Aimed { get; set; }
         public bool Raycast(Ray ray, out RaycastHit hit, float range) { hit = default; return Aimed; }
     }
@@ -72,11 +79,12 @@ namespace UnityEngine
             return count;
         }
         public static Func<Vector3, Collider> Obstacle;
+        internal static Func<Vector3, Vector3, Collider> Segment { get; set; }
         public static bool Linecast(Vector3 origin, Vector3 end, int layers, QueryTriggerInteraction mode) =>
             Linecast(origin, end, out _, layers, mode);
         public static bool Linecast(Vector3 origin, Vector3 end, out RaycastHit hit, int layers, QueryTriggerInteraction mode)
         {
-            hit = new RaycastHit { collider = Obstacle?.Invoke(end) };
+            hit = new RaycastHit { collider = Segment == null ? Obstacle?.Invoke(end) : Segment(origin, end) };
             return hit.collider;
         }
     }

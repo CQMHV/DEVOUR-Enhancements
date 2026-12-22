@@ -41,6 +41,9 @@ internal static partial class SupplyTests
     private static NolanBehaviour Character(ulong id, Survival match)
     {
         var player = new NolanBehaviour { m_Survival = match, gameUI = Interface() };
+        player.cameraAnchor.transform.position = new Vector3(0, 1.644f, 0);
+        player.locomotion.LookSource.GameObject.transform.position = player.cameraAnchor.transform.position;
+        player.Body.bounds = new(new(0, .91f, 0), new(.7f, 1.82f, .7f));
         player.entity = new BoltEntity
         {
             NetworkId = new(id), IsAttached = true, IsOwner = true, Component = player,
@@ -52,6 +55,7 @@ internal static partial class SupplyTests
     private static SurvivalInteractable Ground(ulong id, string name)
     {
         var obj = new GameObject(name);
+        obj.AddComponent<BoxCollider>().bounds = new(new(0, .15f, 0), new(.3f, .3f, .3f));
         return new SurvivalInteractable
         {
             prefabName = name, interactObjectState = new(), gameObject = obj,
@@ -193,7 +197,22 @@ internal static partial class SupplyTests
         player.Placing = true;
         check(!Allowed(supplies[0]) && !Allowed(supplies[5]), "no reserve or hand stacking during placement");
         player.Placing = false;
-        foreach (var item in supplies.Where((_, i) => i != 4 && i != 9))
+        // The bale sits between the player's knees and the can. From the
+        // native look position the pickup is directly in sight.
+        var bale = new BoxCollider();
+        var raised = supplies[0];
+        raised.transform.position = new(0, 1.35f, 1.3f);
+        var canShape = raised.gameObject.GetComponent<BoxCollider>();
+        canShape.bounds = new(new(0, 1.64f, 1.3f), new(.7f, .58f, .47f));
+        Physics.Segment = (eye, point) => eye.y + (point.y - eye.y) * (.7f / point.z) < 1.35f ? bale : canShape;
+        check(Allowed(raised) && !pickup(raised, player.gameObject), "interact with a can at eye level");
+        Physics.Segment = null;
+        Tick();
+        check(Count(2) == "×2" && BoltNetwork.Destroyed.SequenceEqual([raised.gameObject]),
+            "pick up the can on the bale without climbing onto it");
+        check(Selected(2) && !Selected(3) && player.state.CarryObjectName == Oil && Count(3) == "×1",
+            "picking up another can equips the oil stack and stores the bone");
+        foreach (var item in supplies.Where((_, i) => i is not (0 or 4 or 9)))
         {
             check(Allowed(item, false) && !pickup(item, player.gameObject), "stack on selected and reserved slots");
             Tick();
@@ -278,6 +297,8 @@ internal static partial class SupplyTests
         Press(KeyCode.Alpha0);
         var hay = Ground(950, "SurvivalHay");
         hay.Tag = "Hay";
+        hay.transform.position = new(0, 1.3f, 1.4f);
+        hay.gameObject.GetComponent<BoxCollider>().bounds = new(new(0, 1.38f, 1.4f), new(.55f, .36f, 1.23f));
         Object.Scene = [player.entity, hay];
         Tick(.4f);
         BoltNetwork.FailDestroy = true;
@@ -292,8 +313,13 @@ internal static partial class SupplyTests
         check(failed && player.m_Survival.Carried.Count == 0 && Count(4) == "×1" && Selected(10) &&
             player.state.CarryObjectName == "RitualBook-Active-1",
             "a failed pickup leaves the lure active, the stack unchanged and the book equipped");
+        var look = player.locomotion.LookSource.GameObject.transform;
+        look.position = new(0, 1.1f, 0);
+        Physics.Segment = (eye, point) => eye == look.position && point.y > 1.5f ? null : bale;
         check(!pickup(hay, player.gameObject) && player.m_Survival.Carried.Single() == hay.gameObject,
-            "stacked bait is removed from the native lure list");
+            "the visible top of a pickup box works when its pivot and near face are behind a ledge");
+        Physics.Segment = null;
+        look.position = player.cameraAnchor.transform.position;
         Tick();
         check(Selected(4) && Count(4) == "×2" && player.state.CarryObjectName == "SurvivalHay" &&
             Count(10) == "×1" && Widget(10, "Mark").GetComponent<Image>().sprite == ui.heldItemRitualBookSprites[1],

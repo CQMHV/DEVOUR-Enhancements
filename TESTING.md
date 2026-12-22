@@ -15,6 +15,7 @@ Run the Release builds and tests in the [build guide](README.md#build-and-test).
 - [x] Simulate 40 consecutive chase replans with changing corners. Check target children, previous destinations, stale paths and live ground mesh lengths.
 - [x] Correlate simulated task callbacks with the stack sample, UV exposure, partial focus, lost target, reacquisition, stagger, calm, missing floor, missed camera and resumed drawing. Confirm that collecting diagnostics does not issue additional path queries.
 - [x] Simulate native pickup, switching, consumption, drop, failed drop, knockout and capacity reduction with one pig, five gasoline cans and five bones. Check that the held copy is counted once.
+- [x] Simulate stacked pickups at eye level, above a ledge and on the floor during refill. Check automatic selection locally and in the guest snapshot. Reject blocked, disabled, distant and duplicate pickups without changing the hand.
 - [x] Test the ten-slot HUD at 1280 and 1920 canvas widths, digit zero, wheel wraparound, emotes, voting, menu closure, transformed books and clean eggs. Keep the original hand fixed, show it in the inventory too, verify the 1:4 slot area and reset the radar to the upper right.
 - [x] Exercise owner-only inventory delivery, invalid controllers, duplicate pickups, stale selections, interrupted actions, limits, disconnect, self-revival and the order of native hand and inventory updates.
 - [x] Simulate simultaneous progress, compass-only and full radar subscriptions. Verify targeted delivery, permission changes, invalid packets, host loss, expiry and an unmodded peer.
@@ -32,6 +33,7 @@ Leave these unchecked until they have been observed in the game.
 
 - [ ] In the Slaughterhouse, let Nathan pursue you before and after brief UV exposure, then break line of sight and allow him to reacquire you. Compare `[Pursuit]` events in `BepInEx/LogOutput.log` with the UTC times in `Player.log`. Check each episode's native task, stack, UV, focus, ability data, path, camera submission and sampled points in view. A queued command does not establish that pixels were visible.
 - [ ] Carry a pig, gasoline and bones. Change slots in both directions, use one can, drop a bone and check the fixed native hand, use binding and all three small icons and quantities. Verify the selected item in both places. Check the upper-right radar, move it to the upper left and reset it. Repeat with V, during a vote and after being knocked down.
+- [ ] At the Farmhouse, carry hay, switch to another item and pick up more hay from a bale while standing beside it. Check the held item, highlighted slot, both quantities and the previous item's state. Repeat from the ground, behind solid cover and as a guest.
 - [ ] Store each map's offering, switch twice, and verify its symbol, identity, state, timing and ritual outcome against an uninterrupted pickup. Check that bait on the ground still attracts animals after a drop.
 - [ ] With two matching clients, check late join, quick switches during pickup, host limits, changing the guest limit, one dropped connection and a host without the mod. Verify that no supply disappears or duplicates.
 
