@@ -16,6 +16,11 @@ internal static class ProgressNetworkTests
     internal static void Run(NolanBehaviour owner, Settings settings, Action<bool, string> check)
     {
         Frames(check);
+        var blend = default(ProgressBlend).Next(new(ProgressKind.Calm, .25f, 0, 2), 1);
+        blend = blend.Next(new(ProgressKind.Calm, .45f, 0, 2), 1.1f);
+        check(Near(blend.Display(1.15f).Fraction, .35f), "smooth calm progress");
+        check(blend.Next(new(ProgressKind.Calm, .55f, 1, 2), 1.2f).Display(1.2f).Percent == 55,
+            "new stagger switches immediately");
         var master = new Actor(1);
         var watcher = new Actor(2);
         var vanilla = new Actor(3);
@@ -86,6 +91,81 @@ internal static class ProgressNetworkTests
         master.CustomProperties.Clear();
         watcher.CustomProperties.Clear();
         Guest(owner, settings, client, server, poller, Switch, check);
+        BehaviorManager.instance = new BehaviorManager();
+        server.Sent.Clear();
+        var web = new InnWebController { entity = Entity(88), timeToFry = 4, fryDuration = 3 };
+        var lump = new ManorLumpController { entity = Entity(89), timeToFry = 4, fryDuration = 1, TIME_TO_KNOCKOUT = 4 };
+        lump.state.HoldingPlayer = owner.entity;
+        var timer = new ManorLumpController._WaitToKnockout_d__68
+            { __4__this = lump, player = owner.entity, _duration_5__2 = 3 };
+        Object.Scene = [web, lump, owner.entity];
+        using (var host = new ProgressSource(settings))
+        using (var guest = new ProgressSource(settings))
+        {
+            void Host(float now)
+            {
+                Switch(true, now);
+                web.entity.IsOwner = lump.entity.IsOwner = true;
+                settings.Set(Option.All[(int)Key.ObstacleProgress], 0);
+                host.Read(null);
+                settings.Set(Option.All[(int)Key.ObstacleProgress], 1);
+            }
+            void GuestRead(float now, bool receive = false)
+            {
+                Switch(false, now);
+                web.entity.IsOwner = lump.entity.IsOwner = false;
+                if (receive) SnapshotEvents.OnEvent(poller, server.Sent.Last().Event);
+                guest.Read(owner);
+            }
+            foreach (var option in Option.All.Where(o => o.Progress && o.Key != Key.ObstacleProgress))
+                settings.Set(option, 0);
+            Host(40);
+            GuestRead(40.1f);
+            check(!guest.Targets.Any(), "static guest obstacle values are not evidence");
+            web.fryDuration = 2;
+            GuestRead(40.2f);
+            check(guest.Targets.Single().Value is { Estimated: true, Percent: 50 }, "local obstacle change without packets");
+            web.fryDuration = 3;
+            Host(40.6f);
+            check(server.Sent.Count == 1, "obstacle-only subscription starts publishing");
+            foreach (var option in Option.All.Where(o => o.Progress)) settings.Set(option, 1);
+            ProgressSource.AfterLumpTick(timer, true);
+            Host(40.8f);
+            web.fryDuration = 4;
+            GuestRead(40.81f, true);
+            check(host.Targets.Count == 0 && guest.Targets.Select(t => t.Value.Percent).SequenceEqual(new[] { 25, 75 }) &&
+                guest.Self.Single().Percent == 25, "host publishes both obstacles and restraint with obstacle HUD off");
+            web.fryDuration = lump.fryDuration = timer._duration_5__2 = 2;
+            Host(40.92f);
+            GuestRead(40.93f, true);
+            GuestRead(40.99f);
+            check(Near(guest.Targets[0].Value.Fraction, .375f) && Near(guest.Targets[1].Value.Fraction, .625f) &&
+                Near(guest.Self.Single().Fraction, .375f), "independent burn, recovery and restraint interpolation");
+            GuestRead(41.5f);
+            check(guest.Targets.Count == 0 && guest.Self.Single().Estimated, "stale break hidden, active grip estimated");
+            web.fryDuration = 1;
+            GuestRead(41.6f);
+            check(guest.Targets.Single().Value is { Estimated: true, Percent: 75 }, "local break resumes on new evidence");
+            GuestRead(42.2f);
+            check(guest.Targets.Count == 0, "unchanged local break expires");
+            web.fryDuration = lump.fryDuration = 4;
+            lump.state.HoldingPlayer = null;
+            Host(42.3f);
+            GuestRead(42.31f, true);
+            check(!guest.Targets.Any() && !guest.Self.Any(), "empty frame clears grip and break");
+            client.CurrentRoom = new Room(42) { Players = { [2] = watcher } };
+            web.fryDuration = 2;
+            GuestRead(43);
+            check(!guest.Targets.Any(), "room transition cannot reuse old obstacle baseline");
+            web.fryDuration = 1;
+            GuestRead(43.1f);
+            check(guest.Targets.Single().Value.Estimated, "no host mod uses local changes");
+            BoltNetwork.IsRunning = false;
+            GuestRead(43.7f);
+            check(!guest.Targets.Any(), "disconnect does not promote stale local state to authority");
+            client.CurrentRoom = room;
+        }
+        Object.Scene = [];
         PhotonPoller._instance = null;
         BoltNetwork.IsRunning = false;
         BoltNetwork.IsServer = false;
@@ -228,6 +308,25 @@ internal static class ProgressNetworkTests
         ProgressChannel.OnEvent(poller, server.Sent.Last().Event);
         Sample(13.72f);
         check(guest.Targets.Count == 0 && client.Sent.Count == 0, "fresh empty list wins, no client rebroadcast");
+        tree.activeStack.Add(new Stack<int>([0]));
+        void Confirm(float now, float remaining)
+        {
+            focus.waitDuration = remaining;
+            change(true, now);
+            publisher.Read(null);
+            change(false, now + .01f);
+            ProgressChannel.OnEvent(poller, server.Sent.Last().Event);
+            Sample(now + .02f);
+        }
+        Confirm(14, 1.6f);
+        check(Near(At(demon).Fraction, .2f), "first confirmed burn after release");
+        Confirm(14.12f, 1.2f);
+        Sample(14.19f);
+        check(Near(At(demon).Fraction, .3f) && !At(demon).Estimated, "interpolate confirmed UV between packets");
+        Sample(14.27f);
+        check(Near(At(demon).Fraction, .4f), "never extrapolate confirmed progress");
+        Confirm(14.3f, 1.9f);
+        check(Near(At(demon).Fraction, .05f), "UV reset is immediate");
         owner.UV = false;
         owner.Hits.Clear();
         owner.poisonAttribute.Value = 0;

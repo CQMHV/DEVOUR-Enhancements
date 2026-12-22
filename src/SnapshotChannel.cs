@@ -56,6 +56,7 @@ internal abstract class SnapshotChannel<T>(string key, byte eventCode, int maxBy
     private int actor;
     private bool sentEmpty;
 
+    internal int RoomGeneration { get; private set; }
     internal byte Demand { get; private set; }
     internal bool Publishing => host && Demand != 0;
     internal T Remote(float now) => !host && protocol?.Fresh(now) == true ? protocol : null;
@@ -111,6 +112,7 @@ internal abstract class SnapshotChannel<T>(string key, byte eventCode, int maxBy
                 Clear();
                 client = current;
                 room = here;
+                RoomGeneration++;
                 // Photon can retain player properties between rooms. A marker
                 // from the same actor in another room cannot be a request here.
                 scope = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(here.Name)).AsSpan(0, 8));

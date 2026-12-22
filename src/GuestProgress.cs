@@ -151,7 +151,7 @@ internal sealed class GuestProgress(Settings settings, ProgressDiagnostics diagn
                 if (entry.Value.Kind == ProgressKind.Restraint)
                 {
                     var victim = BoltNetwork.FindEntity(new NetworkId(entry.Entity));
-                    if (victim && victim.IsAttached) hold(victim, entry.Value);
+                    if (victim && victim.IsAttached) hold(victim, remote.Display(entry.Entity, Time.unscaledTime));
                 }
         foreach (var (id, target) in enemies)
         {
@@ -167,7 +167,7 @@ internal sealed class GuestProgress(Settings settings, ProgressDiagnostics diagn
                 target.Elapsed = 0;
                 continue;
             }
-            var value = target.Estimate(owner, globals, time, players);
+            var value = owner ? target.Estimate(owner, globals, time, players) : default;
             if (remote != null)
             {
                 // An empty fresh snapshot explicitly cancels an earlier target.
@@ -187,6 +187,12 @@ internal sealed class GuestProgress(Settings settings, ProgressDiagnostics diagn
                         }
                         break;
                     }
+                if (value.Fraction > 0) value = remote.Display(id, Time.unscaledTime);
+                if (received && value.Fraction <= 0)
+                {
+                    target.Elapsed = 0;
+                    target.LastHit = float.NegativeInfinity;
+                }
             }
             var trace = target.Boss ? diagnostics.Track(target.Boss) : null;
             if (trace != null)

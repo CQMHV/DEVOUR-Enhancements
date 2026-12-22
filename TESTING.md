@@ -21,6 +21,8 @@ Run the Release builds and tests in the [build guide](README.md#build-and-test).
 - [x] Simulate repeated identical animals, exchanging eggs, full stacks, fixed numbered cells, manual storage, optional swap drops and rollback, empty hands, remote selection replay, interrupted pickups, failed drops, early revival and disconnection.
 - [x] Test the ten-slot HUD at 1280 and 1920 canvas widths, digit zero, wheel wraparound, emotes, voting, menu closure, transformed books and clean eggs. Keep the original hand fixed, count only stored items in the backpack, verify the 1:4 slot area and reset the radar to the upper right.
 - [x] Exercise owner-only inventory delivery, invalid controllers, duplicate pickups, stale selections, interrupted actions, limits, disconnect, self-revival and the order of native hand and inventory updates.
+- [x] Test obstacle-only subscription, owner and guest timers, simultaneous restraint and obstacle smoothing, host HUD disabled, packet loss, room changes, missing host mod and disconnect.
+- [x] Simulate UV interpolation, interruption and reset.
 - [x] Simulate simultaneous progress, compass-only and full radar subscriptions. Verify targeted delivery, permission changes, invalid packets, host loss, expiry and an unmodded peer.
 - [x] Reverse monster depth and discovery order and restore the progress layer below HUD siblings.
 - [x] Verify that native prompts and the fading offering banner leave compass, radar, central warning and ring positions unchanged. Check sorting above native UI and below navigation for rings.
@@ -30,10 +32,10 @@ Run the Release builds and tests in the [build guide](README.md#build-and-test).
 - [x] Run the [world route GPU checks](shader/README.md#world-routes) in Unity 2022.3.22f1 on Windows. Verify arrow spacing, direction, speed on long and short segments, dashed lines, clipping and both depth modes. Render a separate two-level staircase scene in both directions.
 - [x] Check transparent brush edges, cached symbol masks, live prompt text weight, narrow layouts and separate switches for ticks, headings, degrees and range rings.
 - [x] Turn through 360° in one-degree steps at each corner with the smallest, default and largest radar. Check that the range and all four direction labels stay on screen and do not intersect.
+- [x] Check the six rule categories against the main menu, including nested indicator groups. Verify that Match host and Disable all preserve guest outline widths.
 - [x] Test same-build host and guest rules, invalid values, master changes, caps, solo play and reconnects. Keep personal choices intact.
 - [x] Verify menu color drafts, cancellation, language changes and read-only limit rows in the menu test project.
 
-- [x] Check the six rule categories against the main menu, including nested indicator groups. Verify that Match host and Disable all preserve guest outline widths.
 ## In DEVOUR
 
 Leave these unchecked until they have been observed in the game.

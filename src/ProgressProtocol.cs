@@ -3,18 +3,45 @@ using System.Buffers.Binary;
 
 namespace Devour.Enhancements;
 
+// Arrival time belongs to the packet, not the first HUD frame that reads it.
+// Keep the confirmed sample separate from the displayed value for estimates.
+internal readonly record struct ProgressBlend(ProgressValue Value, float At, float From, float Duration)
+{
+    internal ProgressValue Display(float now)
+    {
+        if (Duration <= 0 || now >= At + Duration) return Value;
+        float amount = From + (Value.Fraction - From) * Math.Clamp((now - At) / Duration, 0, 1);
+        return Value with { Fraction = amount };
+    }
+
+    internal ProgressBlend Next(ProgressValue next, float now)
+    {
+        float gap = now - At;
+        bool continuous = gap is > 0 and < .5f && Value.Kind == next.Kind &&
+            Value.Fraction is > 0 and < 1 && next.Fraction is > 0 and < 1 &&
+            next.Staggers == Value.Staggers && next.Required == Value.Required &&
+            (next.Fraction >= Value.Fraction || next.Kind is ProgressKind.Injury or ProgressKind.Break);
+        return continuous ? new(next, now, Display(now).Fraction, Math.Min(.13f, gap)) :
+            new(next, now, next.Fraction, 0);
+    }
+}
+
 internal readonly record struct ProgressEntry(ulong Entity, ProgressValue Value);
 
 // One self-contained, replaceable snapshot. The sender never publishes an
 // estimate, player attributes, positions, names, or a game's own ability data.
-internal sealed class ProgressProtocol(int master, Guid session, string scope) : SnapshotSession(master, session, scope, 1)
+internal sealed class ProgressProtocol(int master, Guid session, string scope) : SnapshotSession(master, session, scope, 2)
 {
     private const int Header = 25, Entry = 13;
     internal const int MaxTargets = 32;
     internal const int MaxBytes = Header + Entry * MaxTargets;
-    private const uint Magic = 0x01504744;
+    private const uint Magic = 0x02504744;
     private readonly List<ProgressEntry> pending = new();
     private readonly HashSet<ulong> ids = new();
+    private Dictionary<ulong, ProgressBlend> visible = new(), staging = new();
+    internal ProgressValue Display(ulong entity, float now) =>
+        Fresh(now) && visible.TryGetValue(entity, out var blend) ? blend.Display(now) : default;
+
     private uint sequence;
     private float lastSeen = float.NegativeInfinity;
 
@@ -54,7 +81,7 @@ internal sealed class ProgressProtocol(int master, Guid session, string scope) :
             return value.Required is > 0 and <= byte.MaxValue && value.Staggers >= 0 && value.Staggers < value.Required &&
                 value.Fraction * value.Required >= value.Staggers - .005f &&
                 value.Fraction * value.Required <= value.Staggers + 1.005f;
-        return value.Kind is ProgressKind.Restraint or ProgressKind.Burn && value.Staggers == 0 && value.Required == 0;
+        return value.Kind is ProgressKind.Restraint or ProgressKind.Burn or ProgressKind.Break && value.Staggers == 0 && value.Required == 0;
     }
 
     internal override bool Receive(int sender, ReadOnlySpan<byte> bytes, float now)
@@ -75,6 +102,10 @@ internal sealed class ProgressProtocol(int master, Guid session, string scope) :
             if (entity == 0 || !ids.Add(entity) || !Valid(value)) return false;
             pending.Add(new ProgressEntry(entity, value));
         }
+        staging.Clear();
+        foreach (var entry in pending)
+            staging.Add(entry.Entity, visible.GetValueOrDefault(entry.Entity).Next(entry.Value, now));
+        (visible, staging) = (staging, visible);
         sequence = next;
         lastSeen = now;
         Current.Clear();

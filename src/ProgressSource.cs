@@ -53,6 +53,9 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
     private readonly List<CharacterLoader> teammates = new();
     private readonly List<InnWebController> webs = new();
     private readonly List<ManorLumpController> lumps = new();
+    private readonly Dictionary<ulong, (float Value, float Changed)> observations = new();
+    private bool clientSide;
+    private int generation;
     private readonly Dictionary<int, ProgressValue> holds = new();
     private readonly List<ProgressEntry> outgoing = new();
     private readonly ProgressChannel channel = new();
@@ -102,10 +105,24 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
         outgoing.Clear();
         float now = Time.unscaledTime;
         bool online = BoltNetwork.IsRunning && !BoltNetwork.IsSinglePlayer;
-        if (online) channel.Poll(now, settings.Flag(Key.SelfProgress) || settings.Flag(Key.TeammateProgress) ||
-            settings.Flag(Key.BossProgress) || settings.Flag(Key.MinionProgress));
+        if (online || BoltNetwork.IsSinglePlayer) clientSide = online && !BoltNetwork.IsServer;
+        if (online) channel.Poll(now, settings.AnyProgress);
         else channel.Dispose();
-        if (!settings.AnyProgress && !channel.Publishing) return;
+        if (generation != channel.RoomGeneration)
+        {
+            generation = channel.RoomGeneration;
+            observations.Clear();
+            guest = null;
+            nextScan = 0;
+        }
+        var remote = online && clientSide ? channel.Remote(now) : null;
+        if (!settings.AnyProgress && !channel.Publishing)
+        {
+            guest = null;
+            observations.Clear();
+            nextScan = 0;
+            return;
+        }
         if (Time.unscaledTime >= nextScan)
         {
             bosses.Clear();
@@ -117,7 +134,7 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
             lumps.Clear();
             if (settings.Flag(Key.TeammateProgress))
                 foreach (var loader in Object.FindObjectsOfType<CharacterLoader>()) teammates.Add(loader);
-            if (settings.Flag(Key.ObstacleProgress))
+            if (settings.Flag(Key.ObstacleProgress) || channel.Publishing)
             {
                 foreach (var web in Object.FindObjectsOfType<InnWebController>()) webs.Add(web);
                 foreach (var lump in Object.FindObjectsOfType<ManorLumpController>()) lumps.Add(lump);
@@ -127,10 +144,10 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
 
         foreach (var boss in bosses) if (boss) diagnostics.Track(boss);
         diagnostics.Begin(owner, !online ? "solo" : BoltNetwork.IsServer ? "host" : "guest", settings.Flag(Key.BossProgress));
-        if (online && !BoltNetwork.IsServer)
+        if (clientSide)
         {
             guest ??= new GuestProgress(settings, diagnostics);
-            guest.Read(owner, channel.Remote(now), Targets, Hold);
+            guest.Read(owner, remote, Targets, Hold);
         }
         else
         {
@@ -140,6 +157,7 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
         focusTicks.Clear();
         diagnostics.End();
         if (owner && settings.Flag(Key.BossProgress) && settings.Flag(Key.CalmHint)) ReadHints(owner);
+        if (clientSide) timers.Clear();
         foreach (var (id, timer) in timers)
         {
             var lump = timer.__4__this;
@@ -151,6 +169,7 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
             }
             Hold(timer.player, new(ProgressKind.Restraint, Progress.Burn(timer._duration_5__2, lump.TIME_TO_KNOCKOUT)));
         }
+        if (settings.Flag(Key.ObstacleProgress) || channel.Publishing) ReadObstacles(remote, now);
         channel.Send(outgoing, now);
         if (settings.Flag(Key.SelfProgress) && Ready(owner))
             PlayerDamage(owner.entity, owner.poisonAttribute?.Value ?? 0, null);
@@ -163,7 +182,6 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
                 if (Rules.Local(entity.HasControl, entity.IsOwner, entity.IsControlled) || !Ready(loader.behaviour)) continue;
                 PlayerDamage(entity, loader.state.Poison, loader);
             }
-        if (settings.Flag(Key.ObstacleProgress)) ReadObstacles();
     }
 
     private static bool Attached(BoltEntity entity) => entity && entity.IsAttached;
@@ -205,23 +223,49 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
         }
     }
 
-    private void ReadObstacles()
+    private void ReadObstacles(ProgressProtocol remote, float now)
     {
+        bool show = settings.Flag(Key.ObstacleProgress);
         foreach (var web in webs)
         {
             if (!web || !web.isActiveAndEnabled || !web.webParent || !web.webParent.activeInHierarchy ||
                 !Attached(web.entity) || !web.state.On) continue;
-            float amount = Progress.Burn(web.fryDuration, web.timeToFry);
-            if (amount > 0 && amount < 1)
-                Targets.Add(new(web.transform, web.webParent.transform, web.playerBlockingCollider, new(ProgressKind.Break, amount)));
+            Read(web.entity, web.transform, web.webParent.transform, web.playerBlockingCollider,
+                web.fryDuration, web.timeToFry);
         }
         foreach (var lump in lumps)
         {
             if (!lump || !lump.isActiveAndEnabled || !lump.lump || !lump.lump.gameObject.activeInHierarchy ||
                 !Attached(lump.entity) || !lump.state.On) continue;
-            float amount = Progress.Burn(lump.fryDuration, lump.timeToFry);
-            if (amount > 0 && amount < 1)
-                Targets.Add(new(lump.transform, lump.lump, lump.triggerCollider, new(ProgressKind.Break, amount)));
+            Read(lump.entity, lump.transform, lump.lump, lump.triggerCollider, lump.fryDuration, lump.timeToFry);
+        }
+
+        void Read(BoltEntity entity, Transform root, Transform anchor, Collider shape, float remaining, float duration)
+        {
+            var id = entity.NetworkId.PackedValue;
+            float amount = Progress.Burn(remaining, duration);
+            ProgressValue value;
+            if (entity.IsOwner || (!clientSide && (!BoltNetwork.IsRunning || BoltNetwork.IsSinglePlayer)))
+            {
+                if (amount is <= 0 or >= 1) return;
+                value = new(ProgressKind.Break, amount);
+                Publish(entity, value);
+            }
+            else
+            {
+                if (!clientSide || id == 0) return;
+                bool known = observations.TryGetValue(id, out var prior);
+                float changed = !known || remote != null ? float.NegativeInfinity :
+                    prior.Value != amount ? now : prior.Changed;
+                observations[id] = (amount, changed);
+                if (remote != null) value = remote.Display(id, now);
+                else if (now - changed is >= 0 and < .5f)
+                    value = new(ProgressKind.Break, Math.Min(.99f, amount), Estimated: true);
+                else return;
+                if (value.Kind != ProgressKind.Break || value.Fraction is <= 0 or >= 1 ||
+                    value.Estimated && amount >= 1) return;
+            }
+            if (show) Targets.Add(new(root, anchor, shape, value));
         }
     }
 
