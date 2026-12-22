@@ -186,6 +186,39 @@ internal static partial class SupplyTests
         ReviveEvent.Sent.Clear();
         BoltNetwork.Destroyed.Clear();
         other.Crawling = false;
+        var hostKit = Ground(414, Kit);
+        hostKit.PendingState = hostKit.interactObjectState;
+        hostKit.interactObjectState = null;
+        var standingGuest = new CharacterLoader { entity = other.entity, behaviour = other };
+        Object.Scene = [owner.entity, other.entity, standingGuest, hostKit];
+        owner.Crawling = true;
+        owner.devourInput.Held = true;
+        host.Set(Option.All[(int)Key.Rescue], 1);
+        Physics.Obstacle = _ => wall;
+        for (int i = 0; i < 20; i++) Tick(owner);
+        check(ReviveEvent.Sent.Count == 0 && BoltNetwork.Destroyed.Count == 0, "no self-revive through a wall");
+        Physics.Obstacle = _ => hostKit.gameObject.GetComponent<BoxCollider>();
+        owner.devourInput.Held = false;
+        Tick(owner);
+        var prompt = GameObject.Widgets.Last(o => o.Name == "Supplies");
+        check(prompt.transform.parent == owner.gameUI.uiCanvasRT &&
+            prompt.GetComponent<UnityEngine.UI.Text>().text.EndsWith("0%"),
+            "untouched kit shows a prompt before pressing Action without a message monitor");
+        owner.devourInput.Held = true;
+        for (int i = 0; i < 10; i++) Tick(owner);
+        owner.devourInput.Held = false;
+        Tick(owner);
+        owner.devourInput.Held = true;
+        for (int i = 0; i < 10; i++) Tick(owner);
+        check(ReviveEvent.Sent.Count == 0, "releasing Action resets the local hold");
+        for (int i = 0; i < 10; i++) Tick(owner);
+        check(ReviveEvent.Sent.Count == 1 && ReviveEvent.Sent[0].Player == owner.entity &&
+            BoltNetwork.Destroyed.Single() == hostKit.gameObject, "host holds Action on a visible kit and consumes it once");
+        owner.Crawling = owner.devourInput.Held = false;
+        Physics.Obstacle = null;
+        BoltNetwork.Destroyed.Clear();
+        ReviveEvent.Sent.Clear();
+        Object.Scene = [owner.entity, other.entity, fellow, kit];
         SurvivalTools.Reset();
 
         // Replay the actual server snapshot in the other role. The guest cannot
@@ -251,6 +284,17 @@ internal static partial class SupplyTests
         Tick(other);
         check(SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var saved) && saved.Limits.Slots == 1 &&
             saved.Action == SupplyRequest.Sync, "guest limit reduction reaches host without additional pickup");
+        guest.Set(Option.All[(int)Key.Rescue], 1);
+        other.state.CarryObjectName = "";
+        other.Crawling = other.devourInput.Held = true;
+        Tick(other);
+        check(SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var hold) && hold.Action == SupplyRequest.Hold &&
+            hold.Item == 412 && hold.Rescue && BoltNetwork.Destroyed.Count == 0, "guest Action requests the kit without consuming it locally");
+        other.devourInput.Held = false;
+        Tick(other);
+        check(SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var stop) && stop.Action == SupplyRequest.Hold &&
+            stop.Item == 0, "guest release cancels the hold");
+        other.Crawling = false;
         client.CurrentRoom = null;
         guest.PollRules(3);
         Tick(other);

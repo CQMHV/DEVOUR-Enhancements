@@ -19,6 +19,7 @@ internal static partial class SupplyTests
     {
         var ui = new GameUI { mapController = new ManorMapController() };
         var canvas = new GameObject("Canvas", typeof(RectTransform));
+        ui.uiCanvasRT = (RectTransform)canvas.transform;
         var hand = new GameObject("Held Item", typeof(RectTransform));
         hand.transform.SetParent(canvas.transform, false);
         var rect = (RectTransform)hand.transform;

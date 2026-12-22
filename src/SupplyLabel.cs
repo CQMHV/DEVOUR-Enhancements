@@ -19,14 +19,14 @@ internal sealed class SupplyLabel
     internal void Show(NolanBehaviour player, string value)
     {
         if (value == null) { Clear(); return; }
-        var group = player.gameUI.messageMonitorCanvasGroup;
-        if (!group || !group.transform.parent) { Clear(); return; }
-        if (!text || text.transform.parent != group.transform.parent)
+        var canvas = player.gameUI.uiCanvasRT;
+        if (!canvas) { Clear(); return; }
+        if (!text || text.transform.parent != canvas)
         {
             Clear();
             var rect = new GameObject("Supplies", Il2CppType.Of<RectTransform>()).GetComponent<RectTransform>();
-            rect.SetParent(group.transform.parent, false);
-            rect.gameObject.layer = group.gameObject.layer;
+            rect.SetParent(canvas, false);
+            rect.gameObject.layer = canvas.gameObject.layer;
             rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
             rect.sizeDelta = new Vector2(500, 42);
             rect.anchoredPosition = new Vector2(0, -135);
@@ -39,9 +39,9 @@ internal sealed class SupplyLabel
         }
         var font = LocalizationApi.LanguageFont;
         if (font) text.font = font;
-        else if (!text.font)
+        else if (!text.font && player.gameUI.messageMonitorCanvasGroup)
         {
-            var monitor = group.GetComponent<SurvivalMessageMonitor>();
+            var monitor = player.gameUI.messageMonitorCanvasGroup.GetComponent<SurvivalMessageMonitor>();
             if (monitor && monitor.m_Text) text.font = monitor.m_Text.font;
         }
         text.text = value;

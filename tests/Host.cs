@@ -502,7 +502,12 @@ internal class SurvivalInteractable : ObjectInteractable
     public bool startingCarry, Available = true;
     public class InteractState { public bool DisableInteract { get; set; } public string Metadata { get; set; } }
     public InteractState interactObjectState { get; set; }
-    public bool IsInteractable() => Available;
+    public InteractState PendingState { get; set; }
+    public bool IsInteractable()
+    {
+        interactObjectState ??= PendingState;
+        return Available && interactObjectState?.DisableInteract != true;
+    }
 }
 internal class KeyInteractable : MonoBehaviour { public Outline outline = new(); }
 internal class PresentMesh : MonoBehaviour { public Outline outline = new(); }

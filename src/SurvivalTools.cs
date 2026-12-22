@@ -175,7 +175,8 @@ internal static partial class SurvivalTools
     }
     private static bool Ground(SurvivalInteractable item) => item && item.isActiveAndEnabled &&
         item.m_BoltEntity && item.m_BoltEntity.IsAttached && !item.startingCarry &&
-        item.interactObjectState != null && !item.interactObjectState.DisableInteract && item.IsInteractable();
+        // The native query lazily binds interactObjectState on untouched pickups.
+        item.IsInteractable() && item.interactObjectState != null && !item.interactObjectState.DisableInteract;
 
     private static bool Carries => Available && local && local.entity && local.entity.IsAttached &&
         (Authority || Settings.HasHostRules) && view != null && viewer == local.entity.NetworkId.PackedValue;
@@ -332,7 +333,8 @@ internal static partial class SurvivalTools
         var from = player.transform.position + Vector3.up * .45f;
         var to = item.transform.position + Vector3.up * .1f;
         return (from - to).sqrMagnitude <= distance * distance &&
-            !Physics.Linecast(from, to, player.obstaclesLayerMask, QueryTriggerInteraction.Ignore);
+            (!Physics.Linecast(from, to, out var hit, player.obstaclesLayerMask, QueryTriggerInteraction.Ignore) ||
+                hit.collider && hit.collider.transform.IsChildOf(item.transform));
     }
 
     private static bool CanRescue(NolanBehaviour p) =>
@@ -452,8 +454,11 @@ internal static partial class SurvivalTools
                 .OrderBy(i => (i.transform.position - player.transform.position).sqrMagnitude).FirstOrDefault();
         }
         bool near = rescue && kit && CanReachKit(player, kit);
-        ulong next = near && player.devourInput && player.devourInput.GetButton("Interact")
+        // ObjectInteractable and SurvivalMessageMonitor use Rewired's Action binding.
+        ulong next = near && player.devourInput && player.devourInput.GetButton("Action")
             ? kit.m_BoltEntity.NetworkId.PackedValue : 0;
+        if (player.IsCrawling() && !BoltNetwork.IsSinglePlayer)
+            TraceSupply($"rescue enabled={Settings.Flag(Key.Rescue)} authority={Authority} eligible={rescue} near={near} held={next != 0}");
         if (next != holding || next != 0 && Time.time >= nextHold)
         {
             holding = next;

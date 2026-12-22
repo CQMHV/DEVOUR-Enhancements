@@ -119,7 +119,7 @@ internal class Emote
 internal class DevourInput : MonoBehaviour
 {
     public bool Held { get; set; }
-    public bool GetButton(string key) => key == "Interact" && Held;
+    public bool GetButton(string key) => key == "Action" && Held;
 }
 
 internal partial class NolanBehaviour
@@ -167,6 +167,7 @@ internal class ManorMapController : MapController
 }
 internal partial class GameUI
 {
+    public RectTransform uiCanvasRT { get; set; }
     public bool isVoteActive { get; set; }
     public bool Wheel { get; set; }
     public bool EmotesIsOpen() => Wheel;

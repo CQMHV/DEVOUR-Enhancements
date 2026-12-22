@@ -30,7 +30,6 @@ foreach (var o in Option.All)
 Check(settings[Key.HighlightDistance] == 20, "fresh highlight range");
 Check(Supplies.Battery(40, 36, 0, true) == 40 && Supplies.Battery(40, 36, .5f, true) == 38 &&
     Supplies.Battery(40, 45, 0, true) == 45 && Supplies.Battery(40, 36, 0, false) == 36, "drain only");
-SupplyTests.Run(Check);
 var hold = new Supplies.Hold();
 for (int i = 0; i < 16; i++) Check(!hold.Advance(10, i / 4f), "hold duration");
 Check(!hold.Advance(11, 4) && !hold.Advance(11, 6) && hold.Progress == 0, "changed kit or lost heartbeat");
@@ -42,6 +41,7 @@ var mod = SettingsMenu.Mods.Single();
 var sprint = config.Entries[("Movement", "Sprint")];
 var rangeBefore = sprint.Description.AcceptableValues;
 LocalizationApi.Publish("english");
+SupplyTests.Run(Check);
 Check(config.Saves == 1 && mod.Title.Value == "DEVOUR Enhancements" &&
     sprint.Description.Description.Contains("Sprint speed"), "batch English configuration");
 settings.Set(Option.All[(int)Key.Sprint], 2.5f);
