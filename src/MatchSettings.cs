@@ -43,8 +43,8 @@ internal sealed partial class Settings
 
         void Slider(string key, ConfigEntry<float> entry)
         {
-            page.AddSlider(Text[key], Slowest, Fastest, .1f, 1, () => NormalizeSpeed(entry.Value),
-                value => { if (Editable()) entry.Value = NormalizeSpeed(value); }, Text["unit.multiplier"]);
+            page.AddFormattedSlider(Text[key], Slowest, Fastest, .1f, 1, () => NormalizeSpeed(entry.Value),
+                value => { if (Editable()) entry.Value = NormalizeSpeed(value); }, v => WithOriginal(MultiplierText(v), v, 1));
             page.ConfigureLast(null, Editable, locked);
         }
     }

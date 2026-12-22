@@ -83,7 +83,11 @@ internal static class RuleTests
             check(guest[o.Key] == o.Max, "live follow max " + o.Key);
             mode.Advance();
             check(fixedRow.Visible, "fixed visible " + o.Key);
-            if (fixedRow is SliderSetting slider) slider.Change(0);
+            if (fixedRow is SliderSetting slider)
+            {
+                if (o.Key == Key.StandingSprint) check(slider.Display(10) == "2x（原版）", "fixed sprint marker");
+                slider.Change(0);
+            }
             else ((ButtonSetting)fixedRow).Advance();
             Sync();
             check(guest[o.Key] == (fixedRow is SliderSetting ? o.Min : (o.Default + 1) % (o.Max + 1)),
@@ -93,7 +97,11 @@ internal static class RuleTests
             {
                 var cap = child.Items.SkipWhile(it => it != mode).Skip(2).First();
                 check(mode.Display() == "限制上限" && !fixedRow.Visible && cap.Visible, "exclusive cap row " + o.Key);
-                if (cap is SliderSetting distance) distance.Change(3);
+                if (cap is SliderSetting distance)
+                {
+                    if (o.Key == Key.Slots) check(distance.Display(0) == "0（原版）", "backpack limit marker");
+                    distance.Change(3);
+                }
                 else
                 {
                     var choice = (ChoiceSetting)cap;

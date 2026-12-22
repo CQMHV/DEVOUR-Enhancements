@@ -36,6 +36,8 @@ internal static class MatchTests
         MatchSpeed.Install(hooks);
         check(hooks.Hooks.Count == 3, "three movement hooks");
         check(!settings.UnlockDoors && settings.BossSpeed == 1 && settings.MinionSpeed == 1, "stock match defaults");
+        check(boss.Display(10) == "1x (Vanilla)" && minion.Display(10) == "1x (Vanilla)" &&
+            boss.Display(11) == "1.1x", "original monster speeds");
         boss.Change(20);
         minion.Change(5);
         check(settings.BossSpeed == 2 && settings.MinionSpeed == .5f, "independent multipliers");

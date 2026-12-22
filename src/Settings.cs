@@ -208,7 +208,7 @@ internal sealed partial class Settings : IDisposable
         if (!Capped(o.Key)) return string.Empty;
         string Format(float value)
         {
-            if (o.Key == Key.Slots) return value.ToString("0");
+            if (o.Key == Key.Slots) return WithOriginal(value.ToString("0"), value, 0);
             if (o.Distance) return FormattableString.Invariant($"{value:0}{Metres}");
             if (o.Key == Key.SceneMode) return Text.Get((RouteMode)(int)value switch
             {
@@ -247,18 +247,34 @@ internal sealed partial class Settings : IDisposable
         else if (o.Toggle)
             page.AddToggle(label, o.Default != 0, () => read() != 0, value => write(value ? 1 : 0),
                 o.Progress || o.Page == 5 ? null : Text["state.disabled"], o.Progress || o.Page == 5 ? null : Text["state.default"]);
-        else if (o.Key is Key.ShadowLift or Key.HighlightCompression)
-            page.AddFormattedSlider(label, o.Min, o.Max, o.Step, o.Default, read, write, v => $"{v:0}%");
-        else if (o.Key is Key.Drain or Key.Stack)
-            page.AddFormattedSlider(label, o.Min, o.Max, o.Step, o.Default, read, write, v =>
-                o.Key == Key.Stack ? v == Supplies.Unlimited ? "∞" : v.ToString("0") :
-                v == 0 ? Text.Get("state.noDrain") : FormattableString.Invariant($"{v:0.##}×"));
+        else if (o.Distance || o.OutlineWidth)
+            page.AddSlider(label, o.Min, o.Max, o.Step, o.Default, read, write,
+                o.Distance ? Text["unit.metres"] : null);
         else
-            page.AddSlider(label, o.Min, o.Max, o.Step, o.Default, read, write, o switch
+            page.AddFormattedSlider(label, o.Min, o.Max, o.Step, o.Default, read, write, v =>
             {
-                { Distance: true } => Text["unit.metres"],
-                { OutlineWidth: true } or { Key: Key.Slots } => null,
-                _ => Text["unit.multiplier"]
+                string value = o.Key switch
+                {
+                    Key.ShadowLift or Key.HighlightCompression => $"{v:0}%",
+                    Key.Stack when v == Supplies.Unlimited => "∞",
+                    Key.Stack or Key.Slots => v.ToString("0"),
+                    Key.Drain when v == 0 => Text.Get("state.noDrain"),
+                    Key.Drain => FormattableString.Invariant($"{v:0.##}×"),
+                    _ => MultiplierText(v)
+                };
+                return o.Key switch
+                {
+                    Key.StandingSprint => WithOriginal(value, v, Rules.NativeSprintFactor),
+                    Key.ShadowLift or Key.HighlightCompression or Key.Slots => WithOriginal(value, v, 0),
+                    >= Key.Brightness and <= Key.Jump or Key.Drain or Key.Stack => WithOriginal(value, v, 1),
+                    _ => value
+                };
             });
     }
+
+    private static string MultiplierText(float value) =>
+        FormattableString.Invariant($"{value:0.##}{Text.Get("unit.multiplier")}");
+
+    private static string WithOriginal(string text, float value, float original) =>
+        Math.Abs(value - original) < .00001f ? text + Text.Get("unit.original") : text;
 }

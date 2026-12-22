@@ -219,13 +219,20 @@ foreach (var option in Option.All)
             Key.StandingSprint => "2x",
             _ => "1x"
         };
+        bool native = !option.Distance && !option.OutlineWidth;
+        if (native) initial += "（原版）";
         if (option.Key == Key.Stack) Check(slider.Display(slider.Count) == "∞", "stack endpoint");
         if (option.Key == Key.Slots) Check(slider.Display(slider.Count) == "10", "all ten number keys");
         if (option.Key == Key.Drain) Check(slider.Display(0) == "不消耗", "drain endpoint");
+        if (option.Key is Key.StandingSprint or Key.CrouchSprint or Key.VentSprint or Key.CrawlSprint)
+            Check(slider.Count == 90 && slider.Display(0) == (option.Key == Key.StandingSprint ? "1x" : "1x（原版）") && slider.Display(90) == "10x" &&
+                option.Normalize(.5f) == 1 && option.Normalize(11) == 10, "sprint limits " + option.Key);
         Check(slider.Display(slider.Tick) == initial, "default " + option.Key);
         for (int tick = 0; tick <= slider.Count; tick++)
         {
             slider.Change(tick);
+            Check(slider.Display(tick).EndsWith("（原版）") == (native && Math.Abs(settings[option.Key] - option.Default) < .00001f),
+                $"original marker {option.Key} tick {tick}");
             Check(slider.Tick == tick && Math.Abs(settings[option.Key] - (option.Min + tick * option.Step)) < .00001f,
                 $"round trip {option.Key} tick {tick}");
         }
