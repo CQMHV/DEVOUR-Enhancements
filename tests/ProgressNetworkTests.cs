@@ -91,7 +91,75 @@ internal static class ProgressNetworkTests
         master.CustomProperties.Clear();
         watcher.CustomProperties.Clear();
         Guest(owner, settings, client, server, poller, Switch, check);
+        void Injury(bool receiveAsHost)
+        {
+            var sender = receiveAsHost ? client : server;
+            sender.Sent.Clear();
+            using var source = new ProgressInjury();
+            using var receiver = new ProgressInjury();
+            Switch(receiveAsHost, 20);
+            receiver.Tick(11, 0, true, 20);
+            check(receiver.Read(12, 30, 20).Fraction == 0, "ignore old poison on join");
+            check(receiver.Read(12, 55, 20.1f) is { Estimated: true, Percent: 55 } &&
+                receiver.Read(12, 55, 20.61f).Fraction == 0, "short vanilla injury indication expires");
+            EventData Send(float now, float damage)
+            {
+                Switch(!receiveAsHost, now);
+                source.Tick(12, damage, false, now);
+                var packet = sender.Sent.Last();
+                check(packet.Targets.SequenceEqual(new[] { receiveAsHost ? 1 : 2 }), "injury sent only to subscribers");
+                Switch(receiveAsHost, now);
+                SnapshotEvents.OnEvent(poller, packet.Event);
+                return packet.Event;
+            }
+            var first = Send(21, 53);
+            check(receiver.Read(12, 55, 21) is { Percent: 53, Estimated: false }, "live teammate damage");
+            Send(21.2f, 14);
+            SnapshotEvents.OnEvent(poller, first);
+            check(receiver.Read(12, 55, 21.265f).Percent == 34 && receiver.Read(12, 55, 21.34f).Percent == 14, "recovery with stale poison and reordered event");
+            Send(21.4f, 0);
+            check(receiver.Read(12, 55, 21.4f).Fraction == 0, "zero clears immediately");
+            Send(22, 38);
+            check(receiver.Read(12, 55, 22).Percent == 38 && receiver.Read(12, 55, 22.51f).Fraction == 0,
+                "lost recovery packet cannot freeze ring");
+            receiver.Tick(11, 0, false, 23);
+            Switch(!receiveAsHost, 23);
+            source.Tick(12, 23, false, 23);
+            check(sender.Sent.Count == 4, "unsubscribe stops teammate injury events");
+        }
+        Injury(true);
+        Injury(false);
         BehaviorManager.instance = new BehaviorManager();
+        var loader = new CharacterLoader { entity = Entity(77), behaviour = new NolanBehaviour(), hipsTransform = new Transform() };
+        loader.state.Poison = 65;
+        Object.Scene = [loader];
+        using (var viewer = new ProgressSource(settings))
+        using (var peer = new ProgressSource(settings))
+        {
+            var other = new NolanBehaviour { entity = loader.entity };
+            Switch(true, 30);
+            viewer.Read(owner);
+            void Live(float now, float damage)
+            {
+                Switch(false, now);
+                other.poisonAttribute.Value = damage;
+                settings.Set(Option.All[(int)Key.TeammateProgress], 0);
+                peer.Read(other);
+                settings.Set(Option.All[(int)Key.TeammateProgress], 1);
+                Switch(true, now);
+                SnapshotEvents.OnEvent(poller, client.Sent.Last().Event);
+                viewer.Read(owner);
+            }
+            Live(30.2f, 65);
+            check(viewer.Targets.Single().Value is { Percent: 65, Estimated: false }, "live teammate ring");
+            Live(30.4f, 25);
+            Switch(true, 30.55f);
+            viewer.Read(owner);
+            check(viewer.Targets.Single().Value.Percent == 25, "teammate ring recovers despite unchanged network field");
+            Live(30.6f, 0);
+            check(viewer.Targets.Count == 0, "recovered teammate ring disappears");
+        }
+        Object.Scene = [];
         server.Sent.Clear();
         var web = new InnWebController { entity = Entity(88), timeToFry = 4, fryDuration = 3 };
         var lump = new ManorLumpController { entity = Entity(89), timeToFry = 4, fryDuration = 1, TIME_TO_KNOCKOUT = 4 };

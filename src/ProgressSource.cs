@@ -59,6 +59,7 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
     private readonly Dictionary<int, ProgressValue> holds = new();
     private readonly List<ProgressEntry> outgoing = new();
     private readonly ProgressChannel channel = new();
+    private readonly ProgressInjury injuries = new();
     private GuestProgress guest;
     private readonly Dictionary<int, LumpTimer> timers = new();
     private readonly ProgressDiagnostics diagnostics = new();
@@ -115,6 +116,10 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
             guest = null;
             nextScan = 0;
         }
+        if (online && owner && Attached(owner.entity))
+            injuries.Tick(owner.entity.NetworkId.PackedValue, Ready(owner) ? owner.poisonAttribute?.Value ?? 0 : 0,
+                settings.Flag(Key.TeammateProgress), now);
+        else injuries.Disconnect();
         var remote = online && clientSide ? channel.Remote(now) : null;
         if (!settings.AnyProgress && !channel.Publishing)
         {
@@ -172,7 +177,7 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
         if (settings.Flag(Key.ObstacleProgress) || channel.Publishing) ReadObstacles(remote, now);
         channel.Send(outgoing, now);
         if (settings.Flag(Key.SelfProgress) && Ready(owner))
-            PlayerDamage(owner.entity, owner.poisonAttribute?.Value ?? 0, null);
+            PlayerDamage(owner.entity, new(ProgressKind.Injury, Progress.Injury(owner.poisonAttribute?.Value ?? 0)), null);
         if (settings.Flag(Key.TeammateProgress))
             foreach (var loader in teammates)
             {
@@ -180,7 +185,7 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
                     loader.behaviour == owner || !Attached(loader.entity)) continue;
                 var entity = loader.entity;
                 if (Rules.Local(entity.HasControl, entity.IsOwner, entity.IsControlled) || !Ready(loader.behaviour)) continue;
-                PlayerDamage(entity, loader.state.Poison, loader);
+                PlayerDamage(entity, injuries.Read(entity.NetworkId.PackedValue, loader.state.Poison, now), loader);
             }
     }
 
@@ -209,10 +214,10 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
         if (outgoing.Count < ProgressProtocol.MaxTargets) outgoing.Add(entry);
     }
 
-    private void PlayerDamage(BoltEntity entity, float damage, CharacterLoader teammate)
+    private void PlayerDamage(BoltEntity entity, ProgressValue damage, CharacterLoader teammate)
     {
         if (!Attached(entity)) return;
-        Add(new(ProgressKind.Injury, Progress.Injury(damage)));
+        Add(damage);
         Add(holds.GetValueOrDefault(entity.GetInstanceID()));
 
         void Add(ProgressValue value)
@@ -400,6 +405,7 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
     {
         if (active == this) active = null;
         channel.Dispose();
+        injuries.Dispose();
         timers.Clear();
     }
 }

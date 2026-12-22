@@ -234,8 +234,9 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
         {
             try
             {
-                bool serving = (progress != null || player?.Owner) && BoltNetwork.IsRunning &&
-                    BoltNetwork.IsServer && !BoltNetwork.IsSinglePlayer;
+                // Guests also report their injury while their own HUD is off.
+                bool serving = BoltNetwork.IsRunning && !BoltNetwork.IsSinglePlayer &&
+                    (player?.Owner || (progress != null && BoltNetwork.IsServer));
                 bool show = !playerFailed && (serving || (player.Owner && Plugin.Options.AnyProgress));
                 if (progress != null && (!show || (!serving && progress.Owner != player.Owner)))
                 {

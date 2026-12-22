@@ -22,7 +22,8 @@ Run the Release builds and tests in the [build guide](README.md#build-and-test).
 - [x] Test the ten-slot HUD at 1280 and 1920 canvas widths, digit zero, wheel wraparound, emotes, voting, menu closure, transformed books and clean eggs. Keep the original hand fixed, count only stored items in the backpack, verify the 1:4 slot area and reset the radar to the upper right.
 - [x] Exercise owner-only inventory delivery, invalid controllers, duplicate pickups, stale selections, interrupted actions, limits, disconnect, self-revival and the order of native hand and inventory updates.
 - [x] Test obstacle-only subscription, owner and guest timers, simultaneous restraint and obstacle smoothing, host HUD disabled, packet loss, room changes, missing host mod and disconnect.
-- [x] Simulate UV interpolation, interruption and reset.
+- [x] Simulate UV interpolation, interruption and reset. Test injury recovery in both directions with stale replicated damage, reordered packets, loss, zero and unsubscribe.
+- [ ] In a same-build room, swap host and guest. Compare continuous UV on both screens and watch injury rings clear during recovery while the original damage field stays unchanged.
 - [x] Simulate simultaneous progress, compass-only and full radar subscriptions. Verify targeted delivery, permission changes, invalid packets, host loss, expiry and an unmodded peer.
 - [x] Reverse monster depth and discovery order and restore the progress layer below HUD siblings.
 - [x] Verify that native prompts and the fading offering banner leave compass, radar, central warning and ring positions unchanged. Check sorting above native UI and below navigation for rings.

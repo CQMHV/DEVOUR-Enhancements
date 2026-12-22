@@ -16,6 +16,7 @@ internal static class SnapshotEvents
     internal static void OnEvent(PhotonPoller __instance, EventData __0)
     {
         ProgressChannel.OnEvent(__instance, __0);
+        ProgressInjury.OnEvent(__instance, __0);
         NavigationChannel.OnEvent(__instance, __0);
     }
 }

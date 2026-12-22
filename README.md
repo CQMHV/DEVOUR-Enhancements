@@ -121,6 +121,8 @@ Five indicators start enabled. Your injury and restraint rings appear near the b
 
 In solo play and on the host, monster timers come from active AI tasks. With compatible peers, the host can send active target IDs, progress and stagger counts up to ten times a second to requesting clients. This works even if the host hides their own rings. The host also reports grabs, Inn webs and Manor lumps. All remote rings interpolate between confirmed readings for up to 130 ms, including recovery. The first reading, completion, release and new stagger stages take effect immediately. Local readings have no added delay.
 
+Use the same build on all players. Each player sends their injury percentage directly to teammates who enabled teammate rings, even if the sender hides their own rings. A zero reading clears the ring. Live samples expire after 0.5 seconds. During interruptions, a change in the game's replicated damage briefly appears with **≈** for up to 0.5 seconds. Grab timers remain independent.
+
 **≈** marks a local estimate when host data is unavailable. Timing, simultaneous beams and joining late can affect accuracy. If host data stops or the host has no mod, a changing local obstacle timer can supply an estimate for up to 0.5 seconds after its last change. Rings with no usable evidence disappear. Estimates stop at 99% and stay local. An empty host snapshot clears inactive targets.
 
 ### Survival

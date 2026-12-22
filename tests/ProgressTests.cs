@@ -211,7 +211,7 @@ internal static class ProgressTests
         IEnumerable<ProgressValue> Values(ProgressKind kind) => data.Targets.Select(t => t.Value).Where(v => v.Kind == kind);
         Read();
         check(data.Self.Count == 2 && data.Self[0].Percent == 37 && data.Self[1].Percent == 40, "direct injury and grip");
-        check(Values(ProgressKind.Injury).Single().Percent == 59, "read remote state, not remote attribute");
+        check(!Values(ProgressKind.Injury).Any(), "stale replicated poison is never treated as live injury");
         check(Values(ProgressKind.Break).Select(v => v.Percent).SequenceEqual(new[] { 25, 75 }), "two objects");
         check(Values(ProgressKind.Burn).Select(v => v.Percent).SequenceEqual(new[] { 75, 50 }), "two enemies");
         check(Values(ProgressKind.Calm).Single() is { Required: 3, Staggers: 1, Percent: 50 }, "map and solo calculation");
