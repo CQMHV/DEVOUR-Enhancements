@@ -1,6 +1,6 @@
 {
     "english": {
-        "match.title": "Match (solo or host)",
+        "page.environment": "Environment settings",
         "match.doors": "Unlock doors without keys",
         "match.boss": "Boss speed",
         "match.minion": "Minion speed",
@@ -158,7 +158,7 @@
         "rule.effective": "{0} · Active {1}"
     },
     "japanese": {
-        "match.title": "マッチ設定（ソロ・ホスト）",
+        "page.environment": "環境設定",
         "match.doors": "鍵なしでドアを解錠",
         "match.boss": "ボスの移動速度",
         "match.minion": "ザコ敵の移動速度",
@@ -316,7 +316,7 @@
         "view.opacity": "不透明度"
     },
     "chinese": {
-        "match.title": "对局设置（单人或房主）",
+        "page.environment": "环境设置",
         "match.doors": "无钥匙开门",
         "match.boss": "主怪移速",
         "match.minion": "小怪移速",
@@ -474,7 +474,7 @@
         "rule.effective": "{0} · 生效 {1}"
     },
     "russian": {
-        "match.title": "Матч (соло или хост)",
+        "page.environment": "Настройки окружения",
         "match.doors": "Открывать замки без ключей",
         "match.boss": "Скорость босса",
         "match.minion": "Скорость приспешников",
@@ -632,7 +632,7 @@
         "view.opacity": "Непрозрачность"
     },
     "polish": {
-        "match.title": "Rozgrywka (solo lub host)",
+        "page.environment": "Ustawienia otoczenia",
         "match.doors": "Odblokuj wszystkie drzwi",
         "match.boss": "Prędkość bossa",
         "match.minion": "Prędkość sług",
@@ -790,7 +790,7 @@
         "view.opacity": "Krycie"
     },
     "german": {
-        "match.title": "Partie (Solo oder Host)",
+        "page.environment": "Umgebungseinstellungen",
         "match.doors": "Alle Türen entriegeln",
         "match.boss": "Tempo des Bosses",
         "match.minion": "Tempo der Diener",
@@ -948,7 +948,7 @@
         "view.opacity": "Deckkraft"
     },
     "spanish-sp": {
-        "match.title": "Partida (solo o anfitrión)",
+        "page.environment": "Ajustes del entorno",
         "match.doors": "Desbloquear todas las puertas",
         "match.boss": "Velocidad del jefe",
         "match.minion": "Velocidad de los esbirros",
@@ -1106,7 +1106,7 @@
         "view.opacity": "Opacidad"
     },
     "french": {
-        "match.title": "Partie (solo ou hôte)",
+        "page.environment": "Paramètres de l’environnement",
         "match.doors": "Déverrouiller toutes les portes",
         "match.boss": "Vitesse du boss",
         "match.minion": "Vitesse des sbires",
@@ -1264,7 +1264,7 @@
         "view.opacity": "Opacité"
     },
     "italian": {
-        "match.title": "Partita (singolo o host)",
+        "page.environment": "Impostazioni ambiente",
         "match.doors": "Sblocca tutte le porte",
         "match.boss": "Velocità del boss",
         "match.minion": "Velocità dei servitori",
@@ -1422,7 +1422,7 @@
         "view.opacity": "Opacità"
     },
     "korean": {
-        "match.title": "게임 설정 (싱글 또는 방장)",
+        "page.environment": "환경 설정",
         "match.doors": "모든 문 잠금 해제",
         "match.boss": "보스 이동 속도",
         "match.minion": "일반 적 이동 속도",
@@ -1580,7 +1580,7 @@
         "view.opacity": "불투명도"
     },
     "turkish": {
-        "match.title": "Oyun (tek oyuncu veya oda sahibi)",
+        "page.environment": "Ortam ayarları",
         "match.doors": "Tüm kapıların kilidini aç",
         "match.boss": "Baş düşman hızı",
         "match.minion": "Yardımcı düşmanların hızı",
@@ -1738,7 +1738,7 @@
         "view.opacity": "Opaklık"
     },
     "spanish-la": {
-        "match.title": "Partida (solo o anfitrión)",
+        "page.environment": "Configuración del entorno",
         "match.doors": "Desbloquear todas las puertas",
         "match.boss": "Velocidad del jefe",
         "match.minion": "Velocidad de los secuaces",
@@ -1896,7 +1896,7 @@
         "view.opacity": "Opacidad"
     },
     "portuguese": {
-        "match.title": "Partida (a solo ou anfitrião)",
+        "page.environment": "Definições do ambiente",
         "match.doors": "Destrancar todas as portas",
         "match.boss": "Velocidade do chefe",
         "match.minion": "Velocidade dos lacaios",
@@ -2054,7 +2054,7 @@
         "view.opacity": "Opacidade"
     },
     "thai": {
-        "match.title": "การเล่น (คนเดียวหรือเจ้าห้อง)",
+        "page.environment": "การตั้งค่าสภาพแวดล้อม",
         "match.doors": "ปลดล็อกประตูทุกบาน",
         "match.boss": "ความเร็วบอส",
         "match.minion": "ความเร็วลูกสมุน",
@@ -2212,7 +2212,7 @@
         "view.opacity": "ความทึบ"
     },
     "czech": {
-        "match.title": "Hra (sólo nebo hostitel)",
+        "page.environment": "Nastavení prostředí",
         "match.doors": "Odemknout všechny dveře",
         "match.boss": "Rychlost bosse",
         "match.minion": "Rychlost přisluhovačů",
@@ -2370,7 +2370,7 @@
         "view.opacity": "Krytí"
     },
     "hungary": {
-        "match.title": "Játék (egyéni vagy házigazda)",
+        "page.environment": "Környezeti beállítások",
         "match.doors": "Minden ajtó feloldása",
         "match.boss": "Főellenség sebessége",
         "match.minion": "Csatlósok sebessége",
@@ -2528,7 +2528,7 @@
         "view.opacity": "Átlátszatlanság"
     },
     "Romanian": {
-        "match.title": "Joc (solo sau gazdă)",
+        "page.environment": "Setări de mediu",
         "match.doors": "Deblochează toate ușile",
         "match.boss": "Viteza șefului",
         "match.minion": "Viteza slujitorilor",
@@ -2686,7 +2686,7 @@
         "view.opacity": "Opacitate"
     },
     "slovak": {
-        "match.title": "Hra (sólo alebo hostiteľ)",
+        "page.environment": "Nastavenia prostredia",
         "match.doors": "Odomknúť všetky dvere",
         "match.boss": "Rýchlosť bossa",
         "match.minion": "Rýchlosť prisluhovačov",
@@ -2844,7 +2844,7 @@
         "view.opacity": "Krytie"
     },
     "dutch": {
-        "match.title": "Spel (solo of host)",
+        "page.environment": "Omgevingsinstellingen",
         "match.doors": "Alle deuren ontgrendelen",
         "match.boss": "Snelheid van de baas",
         "match.minion": "Snelheid van handlangers",
@@ -3002,7 +3002,7 @@
         "view.opacity": "Dekking"
     },
     "norwegian": {
-        "match.title": "Spill (alene eller vert)",
+        "page.environment": "Miljøinnstillinger",
         "match.doors": "Lås opp alle dører",
         "match.boss": "Sjefens hastighet",
         "match.minion": "Hjelpernes hastighet",
@@ -3160,7 +3160,7 @@
         "view.opacity": "Ugjennomsiktighet"
     },
     "portuguese-br": {
-        "match.title": "Partida (solo ou anfitrião)",
+        "page.environment": "Configurações do ambiente",
         "match.doors": "Destrancar todas as portas",
         "match.boss": "Velocidade do chefe",
         "match.minion": "Velocidade dos lacaios",
@@ -3318,7 +3318,7 @@
         "view.opacity": "Opacidade"
     },
     "indonesian": {
-        "match.title": "Permainan (solo atau host)",
+        "page.environment": "Pengaturan lingkungan",
         "match.doors": "Buka kunci semua pintu",
         "match.boss": "Kecepatan bos",
         "match.minion": "Kecepatan anak buah",
@@ -3476,7 +3476,7 @@
         "view.opacity": "Opasitas"
     },
     "finnish": {
-        "match.title": "Peli (yksinpeli tai isäntä)",
+        "page.environment": "Ympäristöasetukset",
         "match.doors": "Avaa kaikkien ovien lukot",
         "match.boss": "Päävihollisen nopeus",
         "match.minion": "Kätyrien nopeus",
@@ -3634,7 +3634,7 @@
         "view.opacity": "Peittävyys"
     },
     "ukrainian": {
-        "match.title": "Гра (соло або хост)",
+        "page.environment": "Налаштування середовища",
         "match.doors": "Відімкнути всі двері",
         "match.boss": "Швидкість боса",
         "match.minion": "Швидкість поплічників",

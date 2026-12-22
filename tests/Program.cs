@@ -60,8 +60,12 @@ LocalizationApi.Publish("english");
 Check(config.Saves == 2 && sprint.Description.Description.Contains("Sprint speed"), "manual save honored");
 mod.Reset();
 Check(mod.Pages.Select(p => p.Items.Count).SequenceEqual(new[] { 8, 5, 10, 5, 6, 6, 10, 2 }), "menu sections");
-MatchTests.Run(settings, (ToggleSetting)mod.Pages[5].Items.Last(), (SliderSetting)mod.Pages[7].Items[0],
-    (SliderSetting)mod.Pages[7].Items[1], Check);
+var environment = mod.Pages.Single(page => page.Title.Key == "page.environment");
+Check(environment.Title.Value == "Environment settings" &&
+    environment.Items.Select(row => row.Label.Key).SequenceEqual(new[] { "match.boss", "match.minion" }) &&
+    mod.Pages.Count(page => page.Title.Key == "rule.title") == 1, "environment and multiplayer rules are independent pages");
+MatchTests.Run(settings, (ToggleSetting)mod.Pages[5].Items.Last(), (SliderSetting)environment.Items[0],
+    (SliderSetting)environment.Items[1], Check);
 var outlines = ((SubpageSetting)mod.Pages[3].Items[0]).Child;
 var compassPage = ((SubpageSetting)mod.Pages[3].Items[1]).Child;
 Page IndicatorPage(Option option)

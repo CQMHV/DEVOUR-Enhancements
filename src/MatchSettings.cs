@@ -34,7 +34,7 @@ internal sealed partial class Settings
         }
     }
 
-    private void AddMatch(PageBuilder page)
+    private void AddEnvironment(PageBuilder page)
     {
         static bool Editable() => !BoltNetwork.IsRunning || BoltNetwork.IsSinglePlayer || BoltNetwork.IsServer;
         var locked = Text["rule.locked"];

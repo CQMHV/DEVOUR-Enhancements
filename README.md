@@ -43,7 +43,7 @@ Missing a dependency prevents the plugin from loading. The settings follow the g
 | Entity indicators | Highlights, tactical compass, radar minimap, world routes and seven shared colors |
 | Action progress | Personal and teammate injuries and restraints, boss calming, UV damage to minions, obstacle destruction and calm status |
 | Survival | Gradual damage protection, stack limit, carry slots, co-op self-revive and keyless doors |
-| Match (solo or host) | Separate boss and minion movement speeds |
+| Environment settings | Separate boss and minion movement speeds |
 
 A multiplier of 1 preserves the game value. Ground movement uses crouch, sprint or walk in that order. The plugin scales acceleration during each motor calculation. Collisions, inertia and network corrections still affect speed. Light adjustments apply during local camera rendering. UV brightness leaves range and battery use unchanged. **UV drain** separately ranges from no drain to 2× and never replenishes spent energy.
 
@@ -138,7 +138,7 @@ Everyone can walk through an open door. If the game unlocks it on opening, every
 
 Co-op stacks, carry slots and self-revival require matching installations on the host and participating client. The host checks supplies and sends each inventory only to its owner. These features still need live co-op verification.
 
-### Match (solo or host)
+### Environment settings
 
 Set boss and minion movement speeds separately from 0× to 3× in 0.1× steps. Both default to 1×. At 0× monsters stop walking. The multiplier scales movement before collision handling, including horizontal steps driven by animation. Gravity, turning, attacks, pathfinding and stun timers remain active. Teleports and scripted sequences can still move a monster. In co-op the host adjusts the simulation. Guests receive normal game movement updates and keep their own settings for future solo or hosted games.
 

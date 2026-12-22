@@ -34,10 +34,12 @@ internal static class RuleTests
         check(!guest.HasHostRules, "no supplies on mismatched channel");
         guest.SupplyChannel = 5;
         check(guest.HasHostRules, "confirmed supply channel");
-        var rows = mod.Pages[6].Items;
+        var environment = mod.Pages.Single(page => page.Title.Key == "page.environment");
+        var rules = mod.Pages.Single(page => page.Title.Key == "rule.title");
+        var rows = rules.Items;
         var all = (ChoiceSetting)rows[0];
         LocalizationApi.Publish("chinese");
-        check(mod.Pages[6].Title.Value == "联机规则" && all.Display() == "逐项设置", "rules page default");
+        check(environment.Title.Value == "环境设置" && rules.Title.Value == "联机规则" && all.Display() == "逐项设置", "rules page default");
         var groups = rows.Skip(1).Cast<SubpageSetting>().ToArray();
         check(groups.Length == 9 && groups.All(g => g.Visible), "nine rule links");
         foreach (var o in Option.All)
