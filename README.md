@@ -71,9 +71,11 @@ An **inverted pentagram inside a circle** marks all offerings on the compass and
 
 Aim within 100 m and press the middle mouse button. A gold pin follows a player or monster you hit. Other hits mark a fixed position, even on an object that moves. Ping the same character again or mark within 0.75 m of a fixed pin to cancel it. A new ping replaces your previous one. A miss leaves it intact.
 
-Set **Ping duration** from 1 to 120 seconds in one-second steps. The default is 15 seconds. Your choice applies to new pings.
+Set **Ping duration** from 1 to 120 seconds in one-second steps. The default is 15 seconds. Your choice applies to new pings and determines their lifetime for everyone.
 
-Under **Entity indicators → Pings**, independently toggle middle mouse pings, visibility through walls, compass markers and radar markers. All four switches start on. Turning off through-wall display hides obstructed pins on all three views. The radar uses its configured radius. Disabling the compass or radar leaves world pins available.
+Under **Entity indicators → Pings**, independently toggle middle mouse pings, teammate sharing, visibility through walls, compass markers and radar markers. All five switches start on. Turning off through-wall display hides obstructed pins on all three views. The radar uses its configured radius. Disabling the compass or radar leaves world pins available.
+
+Players who enable sharing exchange positions or target IDs directly with other participants using the same build. The host can play without the mod. Each player has one pin. Teammate pins use different colors from your own. An interrupted stream expires within two seconds on teammates’ screens.
 
 #### Read the compass and radar
 

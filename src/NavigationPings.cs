@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 
 namespace Devour.Enhancements;
 
-internal sealed class NavigationPings : IDisposable
+internal sealed partial class NavigationPings : IDisposable
 {
     internal readonly record struct Mark(Vector3 Point, Color Color);
     internal readonly List<Mark> Visible = new();
@@ -49,7 +49,7 @@ internal sealed class NavigationPings : IDisposable
     private float expires;
     private static readonly Color Gold = new(1, .76f, .19f, 1);
 
-    internal void Tick(bool enabled, bool ready, NolanBehaviour owner)
+    internal void Tick(bool enabled, bool share, bool ready, NolanBehaviour owner)
     {
         int current = SceneManager.GetActiveScene().handle;
         if (!enabled || !owner || current != scene)
@@ -61,7 +61,9 @@ internal sealed class NavigationPings : IDisposable
         if (point is { } currentPin && (Time.unscaledTime >= expires || !currentPin.Alive))
         {
             point = null;
+            changed = true;
         }
+        Exchange(share, Time.unscaledTime);
         // Project only once, from the actual rendering camera (including F5).
         click = ready && Application.isFocused && Input.GetKeyDown(KeyCode.Mouse2) ? Time.frameCount : -1;
     }
@@ -77,8 +79,12 @@ internal sealed class NavigationPings : IDisposable
                 var next = Aim(hit);
                 point = point is { } old && old.Same(next) ? null : next;
                 expires = Time.unscaledTime + duration;
+                changed = true;
             }
         }
+        foreach (var (id, sample) in peers)
+            if (sample.Until > Time.unscaledTime && sample.Session == Peer(room.GetPlayer(id, false)))
+                Show(sample.Point, PeerColors[id % PeerColors.Length]);
         if (point is { } target) Show(target, Gold);
 
         void Show(Pin pin, Color tint)
@@ -114,6 +120,7 @@ internal sealed class NavigationPings : IDisposable
 
     public void Dispose()
     {
+        Leave();
         click = -1;
         point = null;
         Visible.Clear();

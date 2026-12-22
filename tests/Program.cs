@@ -55,7 +55,7 @@ LocalizationApi.Publish("chinese");
 Check(config.Saves == 2 && mod.Title.Value == "辅助功能" && settings[Key.Sprint] == 2.5f &&
     sprint.Description.Description.Contains("奔跑速度") && sprint.Description.AcceptableValues == rangeBefore,
     "change language without touching settings or limits");
-Check(config.Entries.Count == 251 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
+Check(config.Entries.Count == 252 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
     "all configurations described");
 Check(config.Entries[("Highlights", "HighlightDistance")].Description.Description == "高亮显示的最大距离，单位为米。",
     "distance description applies to both highlight modes");
@@ -416,6 +416,7 @@ Set(Key.HighlightDistance, 10);
 HighlightTests.Run(player, settings, Check);
 ActorTests.Run(player, settings, Check);
 NavigationHudTests.Run(player, settings, mod, Check);
+PingTests.Run(Check);
 RuleTests.Run(settings, mod, Check);
 ProgressTests.Run(player, settings, entity, Check);
 Check(Camera.onPreCull == null && Camera.onPostRender == null && Camera.onPreRender == null, "all render callbacks detached");

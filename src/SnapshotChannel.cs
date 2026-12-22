@@ -18,6 +18,7 @@ internal static class SnapshotEvents
         ProgressChannel.OnEvent(__instance, __0);
         ProgressInjury.OnEvent(__instance, __0);
         NavigationChannel.OnEvent(__instance, __0);
+        NavigationPings.OnEvent(__instance, __0);
     }
 }
 

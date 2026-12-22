@@ -2,6 +2,7 @@
     "english": {
         "ping.duration": "Ping duration",
         "unit.seconds": " s",
+        "ping.share": "Share pings with teammates",
         "page.pings": "Pings",
         "ping.enable": "Middle mouse ping",
         "ping.walls": "Show through walls",
@@ -161,6 +162,7 @@
     "japanese": {
         "ping.duration": "ピンの表示時間",
         "unit.seconds": "秒",
+        "ping.share": "チームとピンを共有",
         "page.pings": "ピン",
         "ping.enable": "マウス中ボタンでピンを立てる",
         "ping.walls": "壁越しに表示",
@@ -320,6 +322,7 @@
     "chinese": {
         "ping.duration": "标点持续时长",
         "unit.seconds": " 秒",
+        "ping.share": "与队友共享标点",
         "page.pings": "标点",
         "ping.enable": "鼠标中键标点",
         "ping.walls": "穿墙显示",
@@ -479,6 +482,7 @@
     "russian": {
         "ping.duration": "Длительность метки",
         "unit.seconds": " с",
+        "ping.share": "Обмен метками с командой",
         "page.pings": "Метки",
         "ping.enable": "Метка средней кнопкой мыши",
         "ping.walls": "Показывать сквозь стены",
@@ -638,6 +642,7 @@
     "polish": {
         "ping.duration": "Czas wyświetlania znacznika",
         "unit.seconds": " s",
+        "ping.share": "Udostępniaj znaczniki drużynie",
         "page.pings": "Znaczniki",
         "ping.enable": "Oznacz środkowym przyciskiem myszy",
         "ping.walls": "Pokazuj przez ściany",
@@ -797,6 +802,7 @@
     "german": {
         "ping.duration": "Anzeigedauer der Markierung",
         "unit.seconds": " s",
+        "ping.share": "Markierungen mit dem Team teilen",
         "page.pings": "Markierungen",
         "ping.enable": "Mit mittlerer Maustaste markieren",
         "ping.walls": "Durch Wände anzeigen",
@@ -956,6 +962,7 @@
     "spanish-sp": {
         "ping.duration": "Duración del marcador",
         "unit.seconds": " s",
+        "ping.share": "Compartir marcadores con el equipo",
         "page.pings": "Marcadores",
         "ping.enable": "Marcar con el botón central del ratón",
         "ping.walls": "Mostrar a través de paredes",
@@ -1115,6 +1122,7 @@
     "french": {
         "ping.duration": "Durée du marqueur",
         "unit.seconds": " s",
+        "ping.share": "Partager les marqueurs avec l’équipe",
         "page.pings": "Marqueurs",
         "ping.enable": "Marquer avec le bouton central",
         "ping.walls": "Afficher à travers les murs",
@@ -1274,6 +1282,7 @@
     "italian": {
         "ping.duration": "Durata del segnalino",
         "unit.seconds": " s",
+        "ping.share": "Condividi i segnalini con la squadra",
         "page.pings": "Segnalini",
         "ping.enable": "Segna con il tasto centrale del mouse",
         "ping.walls": "Mostra attraverso i muri",
@@ -1433,6 +1442,7 @@
     "korean": {
         "ping.duration": "핑 유지 시간",
         "unit.seconds": "초",
+        "ping.share": "팀원과 핑 공유",
         "page.pings": "핑",
         "ping.enable": "마우스 가운데 버튼으로 핑 찍기",
         "ping.walls": "벽 너머 표시",
@@ -1592,6 +1602,7 @@
     "turkish": {
         "ping.duration": "İşaret süresi",
         "unit.seconds": " sn",
+        "ping.share": "İşaretleri takımla paylaş",
         "page.pings": "İşaretler",
         "ping.enable": "Orta fare tuşuyla işaretle",
         "ping.walls": "Duvarların arkasında göster",
@@ -1751,6 +1762,7 @@
     "spanish-la": {
         "ping.duration": "Duración del marcador",
         "unit.seconds": " s",
+        "ping.share": "Compartir marcadores con el equipo",
         "page.pings": "Marcadores",
         "ping.enable": "Marcar con el botón central del mouse",
         "ping.walls": "Mostrar a través de paredes",
@@ -1910,6 +1922,7 @@
     "portuguese": {
         "ping.duration": "Duração do marcador",
         "unit.seconds": " s",
+        "ping.share": "Partilhar marcadores com a equipa",
         "page.pings": "Marcadores",
         "ping.enable": "Marcar com o botão central do rato",
         "ping.walls": "Mostrar através das paredes",
@@ -2069,6 +2082,7 @@
     "thai": {
         "ping.duration": "ระยะเวลาแสดงหมุด",
         "unit.seconds": " วินาที",
+        "ping.share": "แชร์หมุดกับเพื่อนร่วมทีม",
         "page.pings": "หมุด",
         "ping.enable": "ปักหมุดด้วยปุ่มกลางเมาส์",
         "ping.walls": "แสดงทะลุกำแพง",
@@ -2228,6 +2242,7 @@
     "czech": {
         "ping.duration": "Doba zobrazení značky",
         "unit.seconds": " s",
+        "ping.share": "Sdílet značky s týmem",
         "page.pings": "Značky",
         "ping.enable": "Označit prostředním tlačítkem myši",
         "ping.walls": "Zobrazit skrz zdi",
@@ -2387,6 +2402,7 @@
     "hungary": {
         "ping.duration": "Jelölés időtartama",
         "unit.seconds": " mp",
+        "ping.share": "Jelölések megosztása a csapattal",
         "page.pings": "Jelölések",
         "ping.enable": "Jelölés a középső egérgombbal",
         "ping.walls": "Látható a falakon át",
@@ -2546,6 +2562,7 @@
     "Romanian": {
         "ping.duration": "Durata marcajului",
         "unit.seconds": " s",
+        "ping.share": "Partajează marcajele cu echipa",
         "page.pings": "Marcaje",
         "ping.enable": "Marchează cu butonul din mijloc al mouse-ului",
         "ping.walls": "Arată prin pereți",
@@ -2705,6 +2722,7 @@
     "slovak": {
         "ping.duration": "Trvanie značky",
         "unit.seconds": " s",
+        "ping.share": "Zdieľať značky s tímom",
         "page.pings": "Značky",
         "ping.enable": "Označiť stredným tlačidlom myši",
         "ping.walls": "Zobraziť cez steny",
@@ -2864,6 +2882,7 @@
     "dutch": {
         "ping.duration": "Duur van markering",
         "unit.seconds": " s",
+        "ping.share": "Markeringen met team delen",
         "page.pings": "Markeringen",
         "ping.enable": "Markeren met middelste muisknop",
         "ping.walls": "Door muren tonen",
@@ -3023,6 +3042,7 @@
     "norwegian": {
         "ping.duration": "Varighet for markør",
         "unit.seconds": " s",
+        "ping.share": "Del markører med laget",
         "page.pings": "Markører",
         "ping.enable": "Marker med midtre museknapp",
         "ping.walls": "Vis gjennom vegger",
@@ -3182,6 +3202,7 @@
     "portuguese-br": {
         "ping.duration": "Duração do marcador",
         "unit.seconds": " s",
+        "ping.share": "Compartilhar marcadores com a equipe",
         "page.pings": "Marcadores",
         "ping.enable": "Marcar com o botão do meio do mouse",
         "ping.walls": "Mostrar através de paredes",
@@ -3341,6 +3362,7 @@
     "indonesian": {
         "ping.duration": "Durasi penanda",
         "unit.seconds": " dtk",
+        "ping.share": "Bagikan penanda dengan tim",
         "page.pings": "Penanda",
         "ping.enable": "Tandai dengan tombol tengah mouse",
         "ping.walls": "Tampilkan menembus dinding",
@@ -3500,6 +3522,7 @@
     "finnish": {
         "ping.duration": "Merkin kesto",
         "unit.seconds": " s",
+        "ping.share": "Jaa merkit tiimille",
         "page.pings": "Merkit",
         "ping.enable": "Merkitse hiiren keskipainikkeella",
         "ping.walls": "Näytä seinien läpi",
@@ -3659,6 +3682,7 @@
     "ukrainian": {
         "ping.duration": "Тривалість позначки",
         "unit.seconds": " с",
+        "ping.share": "Ділитися позначками з командою",
         "page.pings": "Позначки",
         "ping.enable": "Позначити середньою кнопкою миші",
         "ping.walls": "Показувати крізь стіни",

@@ -22,9 +22,9 @@ Run the Release builds and tests in the [build guide](README.md#build-and-test).
 - [x] Test the ten-slot HUD at 1280 and 1920 canvas widths, digit zero, wheel wraparound, emotes, voting, menu closure, transformed books and clean eggs. Keep the original hand fixed, count only stored items in the backpack, verify the 1:4 slot area and reset the radar to the upper right.
 - [x] Exercise owner-only inventory delivery, invalid controllers, duplicate pickups, stale selections, interrupted actions, limits, disconnect, self-revival and the order of native hand and inventory updates.
 - [x] Test obstacle-only subscription, owner and guest timers, simultaneous restraint and obstacle smoothing, host HUD disabled, packet loss, room changes, missing host mod and disconnect.
-- [x] Simulate middle mouse placement, UI blocking, wall visibility, separate compass and radar switches, replacement, cancellation, expiry and scene changes.
-- [x] Simulate moving player and monster pins, expiry, death, repeated clicks after movement and fixed prop positions.
-- [ ] Verify first-person and F5 aim and nearby obstacles.
+- [x] Simulate middle mouse placement, UI blocking, wall visibility, separate compass and radar switches, replacement, cancellation, expiry, targeted sharing, invalid packets, loss and room changes.
+- [x] Simulate moving player and monster pins, expiry on both peers, death, repeated clicks after movement and fixed prop positions.
+- [ ] Verify first-person and F5 aim, nearby obstacles and two-way pings with a second client in a private room.
 - [x] Simulate UV interpolation, interruption and reset. Test injury recovery in both directions with stale replicated damage, reordered packets, loss, zero and unsubscribe.
 - [ ] In a same-build room, swap host and guest. Compare continuous UV on both screens and watch injury rings clear during recovery while the original damage field stays unchanged.
 - [x] Simulate simultaneous progress, compass-only and full radar subscriptions. Verify targeted delivery, permission changes, invalid packets, host loss, expiry and an unmodded peer.

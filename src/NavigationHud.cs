@@ -62,7 +62,7 @@ internal sealed partial class NavigationHud : IDisposable
         bool hud = !failed && (settings.Pings || settings.CenterAllowed || settings.Flag(Key.Compass) || settings.Flag(Key.Radar));
         bool scene = settings.SceneEnabled;
         bool visible = (hud || scene) && Ready();
-        pings.Tick(settings.Pings, visible, player.Owner);
+        pings.Tick(settings.Pings, settings.SharePings, visible, player.Owner);
         pursuit.Diagnostics.Begin(player.Owner, scene && settings.Flag(Key.ScenePursuitRoute), visible);
         pursuit.Tick(visible, Time.unscaledTime);
         if (scene && visible)

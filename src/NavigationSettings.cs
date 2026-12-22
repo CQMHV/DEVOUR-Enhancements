@@ -84,10 +84,11 @@ internal sealed partial class Settings
     internal float Diameter => float.IsFinite(diameter.Value) ? Math.Clamp(diameter.Value, 140, 340) : 200;
     internal float Opacity => float.IsFinite(opacity.Value) ? Math.Clamp(opacity.Value, 30, 100) / 100 : .85f;
 
-    private ConfigEntry<bool> pings, pingWalls, pingCompass, pingRadar;
+    private ConfigEntry<bool> pings, pingWalls, pingCompass, pingRadar, sharePings;
     private ConfigEntry<float> pingDuration;
     internal float PingDuration => float.IsFinite(pingDuration.Value)
         ? Math.Clamp(MathF.Round(pingDuration.Value), 1, NavigationPings.MaxDuration) : NavigationPings.DefaultDuration;
+    internal bool SharePings => sharePings.Value;
     internal bool Pings => pings.Value;
     internal bool PingWalls => pingWalls.Value;
     internal bool PingCompass => pingCompass.Value;
@@ -102,6 +103,7 @@ internal sealed partial class Settings
             return entry;
         }
         pings = Bind("Enabled", "ping.enable");
+        sharePings = Bind("Shared", "ping.share");
         pingDuration = config.Bind("Pings", "DurationSeconds", NavigationPings.DefaultDuration,
             new ConfigDescription(string.Empty, new AcceptableValueRange<float>(1, NavigationPings.MaxDuration)));
         entries.Add((pingDuration, Text["ping.duration"]));
@@ -115,6 +117,7 @@ internal sealed partial class Settings
         void Toggle(string key, ConfigEntry<bool> entry) =>
             page.AddToggle(Text[key], true, () => entry.Value, value => entry.Value = value);
         Toggle("ping.enable", pings);
+        Toggle("ping.share", sharePings);
         page.AddSlider(Text["ping.duration"], 1, NavigationPings.MaxDuration, 1, NavigationPings.DefaultDuration,
             () => PingDuration, value => pingDuration.Value = value, Text["unit.seconds"]);
         Toggle("ping.walls", pingWalls);
