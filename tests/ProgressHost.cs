@@ -219,6 +219,9 @@ namespace Photon.Bolt
         public float Poison;
         public string PlayerName { get; set; }
         public string CarryObjectName { get; set; }
+        public string Perk { get; set; }
+        public string Perk2 { get; set; }
+        public bool IsFlashlightActive { get; set; }
         public BoltEntity Reviving { get; set; }
     }
     internal class ObjectState { public bool On = true; public BoltEntity HoldingPlayer; }

@@ -42,6 +42,7 @@ namespace Opsive.UltimateCharacterController.Traits
         public enum AutoUpdateValue { None, Decrease }
         public AutoUpdateValue AutoUpdateValueType { get; set; }
         public float m_AutoUpdateAmount { get; set; }
+        public void SetState(string key, bool active) { }
         public nint Pointer => GetHashCode();
         public float Value { get; set; }
     }
@@ -147,7 +148,7 @@ internal partial class NolanBehaviour
     public Opsive.UltimateCharacterController.Traits.Attribute batteryAttribute = new();
 }
 
-internal class InGameHelpers
+internal partial class InGameHelpers
 {
     public static readonly InGameHelpers singleton = new();
     public static readonly List<string> Drops = [];

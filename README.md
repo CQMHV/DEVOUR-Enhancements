@@ -44,7 +44,7 @@ Missing a dependency prevents the plugin from loading. The settings follow the g
 | Visual effects | Adjust shadow lift and highlight compression independently (0–100%, both off by default). Disable grain, chromatic aberration, depth of field, distortion, vignette, bloom, motion blur or radial blur individually |
 | Entity indicators | Highlights, tactical compass, radar minimap, world routes and seven shared colors |
 | Action progress | Personal and teammate injuries and restraints, boss calming, UV damage to minions, obstacle destruction and calm status |
-| Survival | Gradual damage protection, stack limit, backpack slots, co-op self-revive and keyless doors |
+| Survival | All unlocked perks, gradual damage protection, stack limit, backpack slots, co-op self-revive and keyless doors |
 | Environment settings | Separate boss and minion movement speeds |
 
 Each sprint multiplier ranges from 1× to 10× in 0.1× steps and applies to the corresponding movement speed. Standing sprint uses the native sprint action and defaults to 2× including the game’s boost. Hold the mapped sprint button while crouching, moving through vents or crawling when downed. These three multipliers default to 1× for unchanged speed. Downed movement takes priority over vents, then crouching and standing. Purgatory ignores crawl and vent flags. The plugin scales acceleration during each motor calculation. Collisions, inertia and network corrections still affect speed. Light adjustments apply during local camera rendering. UV brightness leaves range and battery use unchanged. **UV drain** separately ranges from no drain to 2× and never replenishes spent energy.
@@ -136,6 +136,8 @@ Use the same build on all players. Each player sends their injury percentage dir
 **≈** marks a local estimate when host data is unavailable. Timing, simultaneous beams and joining late can affect accuracy. If host data stops or the host has no mod, a changing local obstacle timer can supply an estimate for up to 0.5 seconds after its last change. Rings with no usable evidence disappear. Estimates stop at 99% and stay local. An empty host snapshot clears inactive targets.
 
 ### Survival
+
+**Equip all unlocked perks** defaults to off. During play it adds the perks you own, with their normal activation conditions. Your two lobby slots and unlock records stay intact. Turning it off restores the original selection. Guests choose independently by default. Matching builds share the character ID and active perk IDs through Photon player properties for teammate and host AI checks. Unmodded peers still evaluate the two native slots.
 
 **Unlock doors without keys** defaults to off. Aim at a locked door and interact as usual. Each player controls this independently, including guests. This applies to key locks and story doors with a normal door interaction. It leaves lockboxes, non-interactive barriers and key inventories alone. Early access may change the order of story events.
 

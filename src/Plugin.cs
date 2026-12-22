@@ -44,6 +44,7 @@ public sealed class Plugin : BasePlugin
                 "OnEvent", [typeof(ExitGames.Client.Photon.EventData)]),
                 postfix: new HarmonyMethod(typeof(SnapshotEvents), nameof(SnapshotEvents.OnEvent)));
             SurvivalTools.Install(harmony);
+            PerkLoadout.Install(harmony);
             harmony.Patch(AccessTools.DeclaredMethod(typeof(LockedInteractable), "CanInteract", [typeof(GameObject)]),
                 postfix: new HarmonyMethod(typeof(SurvivalTools), nameof(SurvivalTools.CheckDoor)));
             harmony.Patch(AccessTools.DeclaredMethod(typeof(LockedFeedbackInteractable), "CanInteract", [typeof(GameObject)]),
@@ -141,6 +142,8 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
                 player?.Release();
             }
         }
+        try { PerkLoadout.Tick(player?.Owner, Plugin.Options); }
+        catch (Exception e) { SurvivalTools.Report(e); }
         try { SurvivalTools.Tick(player?.Owner); }
         catch (Exception e) { SurvivalTools.Report(e); }
         if (!beamFailed)
@@ -313,6 +316,7 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
         if (stopped) return;
         stopped = true;
         tone?.Dispose();
+        PerkLoadout.Clear();
         SurvivalTools.Reset();
         progress?.Dispose();
         navigation?.Dispose();
