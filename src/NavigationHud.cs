@@ -52,9 +52,9 @@ internal sealed partial class NavigationHud : IDisposable
         // Prompts may be hidden independently. Our layers are siblings of the prompt.
         var parent = ui.messageMonitorCanvasGroup.transform.parent;
         return parent && parent.gameObject.activeInHierarchy;
-
-        static bool Visible(CanvasGroup group) => group && group.gameObject.activeInHierarchy && group.alpha > .01f;
     }
+
+    private static bool Visible(CanvasGroup group) => group && group.gameObject.activeInHierarchy && group.alpha > .01f;
 
     internal void Tick()
     {
@@ -143,7 +143,16 @@ internal sealed partial class NavigationHud : IDisposable
     {
         var style = settings.CompassStyle;
         float span = Math.Min(720, width * .57f / unit);
-        compass.Begin(face, monitor.m_Text.fontStyle, 0, height * .5f - 33 * unit, unit);
+        float origin = height * .5f - 33 * unit;
+        var banner = player.Owner.gameUI.goatCountCanvasGroup;
+        if (Visible(banner))
+        {
+            var rect = banner.transform.TryCast<RectTransform>();
+            // The top-anchored 128-unit banner includes a 180-unit glow.
+            if (rect)
+                origin -= Math.Max(0, rect.rect.height * rect.localScale.y * (180f / 128) - rect.anchoredPosition.y);
+        }
+        compass.Begin(face, monitor.m_Text.fontStyle, 0, origin, unit);
         bool ticks = style[Detail.Ticks], names = style[Detail.Directions], degrees = style[Detail.Degrees];
         if (ticks || names || degrees)
         {
@@ -204,7 +213,7 @@ internal sealed partial class NavigationHud : IDisposable
             {
                 // Same glyphs, size, side and animation phase. The group, not
                 // the skull alone, is centred in the game's HUD coordinates.
-                Symbol(-offset * .5f, 33 - height * .5f / unit, claws);
+                Symbol(-offset * .5f, -origin / unit, claws);
                 center = false;
             }
             if (marker.Targeted) Reticle(compass, x, y, size, tint.a);

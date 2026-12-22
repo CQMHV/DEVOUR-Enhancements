@@ -190,6 +190,7 @@ namespace Opsive.UltimateCharacterController.UI
 internal partial class GameUI : MonoBehaviour
 {
     public CanvasGroup messageMonitorCanvasGroup;
+    public CanvasGroup goatCountCanvasGroup { get; set; }
     public CanvasGroup introModalCanvasGroup { get; set; }
     public CanvasGroup introTextModalCanvasGroup { get; set; }
     public CanvasGroup loadingMenuCanvasGroup { get; set; }

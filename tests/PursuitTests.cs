@@ -169,6 +169,19 @@ internal static class PursuitTests
 
             tick();
             Mirrored(6);
+            var bannerObject = new GameObject("Goat Count", typeof(RectTransform));
+            var banner = owner.gameUI.goatCountCanvasGroup = bannerObject.AddComponent<CanvasGroup>();
+            var rect = (RectTransform)bannerObject.transform;
+            rect.sizeDelta = new(256, 128);
+            rect.localScale = Vector3.one * .7f;
+            banner.alpha = .3f;
+            tick();
+            check(Math.Abs(Icons(top)[1].rectTransform.anchoredPosition.y - 175) < .001f &&
+                Math.Abs(Center()[0].rectTransform.anchoredPosition.y) < .001f, "banner clears compass but not central warning");
+            banner.alpha = 0;
+            tick();
+            Mirrored(6);
+            owner.gameUI.goatCountCanvasGroup = null;
             var first = Lines();
             check(first.Length == 6 && Icons(map).Length == 3, "pulse and solid chase strokes, no radar alert or claws");
             float opacity = first[0].color.a;

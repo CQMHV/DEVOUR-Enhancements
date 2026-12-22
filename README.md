@@ -68,6 +68,8 @@ An **inverted pentagram inside a circle** marks all offerings on the compass and
 
 #### Read the compass and radar
 
+The compass moves down while the offering counter is visible. The central chase warning stays in place.
+
 Choose each category under **Entity visibility** in either display. **Off** hides it. **Visible on screen** requires it to be in the camera view without confirmed obstruction. **Clear line of sight (360°)** includes targets behind you. **Through walls** also shows obstructed targets. The settings are independent of outlines.
 
 - The top compass covers the forward 180°. Rear cues sit at the edges. The camera sets heading. Three-dimensional distance from your character controls range, size, fading and alerts. Bosses and minions take priority over all teammates. Nearby items of the same type and elevation can share a count.
