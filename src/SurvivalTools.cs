@@ -66,7 +66,11 @@ internal static partial class SurvivalTools
         After(typeof(GoatInteractable), "CanInteract", nameof(CanInteract));
         After(typeof(GoatMetadataInteractable), "CanInteract", nameof(CanInteract));
         Prefix(typeof(NolanBehaviour), "KnockoutDropObject", nameof(Knockout));
-        Prefix(typeof(InGameHelpers), "CreateDroppedObject", nameof(BeforeDrop));
+        hooks.Patch(AccessTools.DeclaredMethod(typeof(InGameHelpers), "CreateDroppedObject"),
+            prefix: new HarmonyMethod(typeof(SurvivalTools), nameof(BeforeDrop)),
+            postfix: new HarmonyMethod(typeof(SurvivalTools), nameof(AfterDrop)));
+        Prefix(typeof(GoatBehaviour), "Detached", nameof(AnimalDetached));
+        Prefix(typeof(GoatBehaviour._WaitForTamedToEnd_d__48), "MoveNext", nameof(WaitForAnimal));
         Prefix(typeof(Emote), "CanStartAbility", nameof(AllowEmote));
         After(typeof(GlobalEventListenerBase), "BoltStartBeginInvoke", nameof(Start));
         After(typeof(GlobalEventListenerBase), "BoltShutdownBeginInvoke", nameof(Reset));
@@ -107,6 +111,7 @@ internal static partial class SurvivalTools
         match = null;
         viewer = 0;
         requested = default;
+        resting.Clear();
         nextSync = fullUntil = 0;
         mismatchSince = -1;
         lastGuestStatus = null;

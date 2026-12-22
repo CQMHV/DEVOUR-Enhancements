@@ -25,6 +25,7 @@ internal static partial class SurvivalTools
         internal readonly Supplies.Hold Hold = new();
         internal readonly SupplyInventory Pack = new();
         internal SupplyLimits Requested = new(1, 0);
+        internal bool Releasing => releasing;
         private Vector3 position = owner.transform.position;
         private int reserved;
         private bool draining;

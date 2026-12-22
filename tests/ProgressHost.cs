@@ -324,7 +324,7 @@ namespace BehaviorDesigner.Runtime
     internal class SharedIntList : UnityEngine.Object { public List<int> Value; }
     internal class SharedBool : UnityEngine.Object { public bool Value { get; set; } }
     internal class SharedFloat : UnityEngine.Object { public float Value; }
-    internal class Behavior : MonoBehaviour { public bool isPaused; }
+    internal class Behavior : MonoBehaviour { public bool isPaused; public bool enabled = true; public int Group { get; set; } }
     internal class BehaviorManager : MonoBehaviour
     {
         public static BehaviorManager instance;

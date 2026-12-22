@@ -27,7 +27,7 @@ namespace BehaviorDesigner.Runtime.Tasks.Movement
 
 internal static class MatchTests
 {
-    internal static void Run(Settings settings, ToggleSetting doors, SliderSetting boss, SliderSetting minion,
+    internal static void Run(Settings settings, ToggleSetting doors, SliderSetting boss, SliderSetting minion, ToggleSetting stay,
         Action<bool, string> check)
     {
         var prior = (Plugin.Options, BoltNetwork.IsRunning, BoltNetwork.IsServer, BoltNetwork.IsSinglePlayer);
@@ -87,6 +87,8 @@ internal static class MatchTests
         BoltNetwork.IsServer = BoltNetwork.IsSinglePlayer = false;
         SurvivalTools.Tick(me);
         Query(me.gameObject, false);
+        stay.Advance();
+        check(!settings.KeepAnimals, "guests cannot change animal behavior");
         doors.Advance();
         Query(me.gameObject, true);
         Query(peer, false);
@@ -113,6 +115,36 @@ internal static class MatchTests
         {
             BoltNetwork.IsSinglePlayer = solo;
             BoltNetwork.IsServer = !solo;
+            stay.Advance();
+            check(settings.KeepAnimals, "solo or host can keep dropped animals");
+            var dropper = new BoltEntity { IsAttached = true, IsOwner = solo };
+            foreach (string name in new[] { "SurvivalRat", "SurvivalGoat", "SurvivalPig" })
+            {
+                var tree = new BehaviorDesigner.Runtime.Behavior();
+                var animal = new GoatBehaviour();
+                var entity = animal.entity = new BoltEntity { IsAttached = true, IsOwner = true, Component = animal };
+                entity.gameObject.Children = [tree];
+                SurvivalTools.AfterDrop(name, dropper, true, null, entity);
+                SurvivalTools.AfterDrop(name, dropper, false, me.entity, entity);
+                SurvivalTools.AfterDrop("SurvivalDollHead", dropper, false, null, entity);
+                check(tree.enabled && animal.Tames == 0, "no knockout, AI or unrelated drop");
+                SurvivalTools.AfterDrop(name, dropper, false, null, entity);
+                check(!tree.enabled && animal.Tames == 1, "normal drop enters tamed state");
+                var timer = new GoatBehaviour._WaitForTamedToEnd_d__48 { __4__this = animal, __2__current = new object() };
+                bool wait = false;
+                check(SurvivalTools.WaitForAnimal(timer, ref wait), "run original animation setup");
+                timer.__1__state = 1;
+                check(!SurvivalTools.WaitForAnimal(timer, ref wait) && wait && timer.__2__current == null,
+                    "defer original release after the timer");
+                stay.Reset();
+                check(SurvivalTools.WaitForAnimal(timer, ref wait), "resume native release when disabled");
+                stay.Advance();
+                SurvivalTools.AfterDrop(name, dropper, false, null, entity);
+                check(animal.Tames == 1, "do not start a second native timer");
+                SurvivalTools.AnimalDetached(animal);
+                check(SurvivalTools.WaitForAnimal(timer, ref wait), "pickup clears held animation");
+            }
+            stay.Reset();
             Query(me.gameObject, true);
             Motor(new SurvivalAzazelBehaviour(), 2);
             Motor(new SurvivalDemonBehaviour(), .5f);
