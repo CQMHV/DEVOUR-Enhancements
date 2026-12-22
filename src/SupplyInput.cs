@@ -36,7 +36,28 @@ internal static partial class SurvivalTools
             view = null;
             requested = default;
             nextSync = 0;
+            mismatchSince = -1;
             bar.Clear();
+        }
+
+        // Bolt replicates the hand separately from the inventory stream.
+        // Allow normal delivery skew, then request only an authoritative snapshot.
+        bool mismatch = !authority && id != 0 && limits.Enabled && view != null &&
+            (string.IsNullOrEmpty(player.state.CarryObjectName) ||
+                SupplyItem.Identify(player.state.CarryObjectName) != SupplyKind.None) &&
+            !view.MatchesHand(player.state.CarryObjectName);
+        if (!mismatch) mismatchSince = -1;
+        else if (mismatchSince < 0) mismatchSince = Time.unscaledTime;
+        bool stale = mismatch && Time.unscaledTime - mismatchSince >= 1f;
+        if (!authority)
+        {
+            string status = !Settings.HasHostRules ? Settings.SupplyStatus : id == 0 ? "no-player" :
+                !limits.Enabled ? "disabled" : view == null ? "waiting-snapshot" : stale ? "stale-hand" : "ready";
+            if (lastGuestStatus != status)
+            {
+                lastGuestStatus = status;
+                TraceSupply($"guest state={status} channel={Settings.SupplyChannel} host={Settings.HostChannel} stack={limits.Stack} slots={limits.Slots}");
+            }
         }
 
         if (authority)
@@ -47,7 +68,7 @@ internal static partial class SurvivalTools
             view = bags.GetValueOrDefault(id)?.Pack;
         }
         else if (id != 0 && Settings.HasHostRules && (limits.Enabled || requested.Enabled) &&
-            (limits != requested || view == null && Time.unscaledTime >= nextSync))
+            (limits != requested || (view == null || stale) && Time.unscaledTime >= nextSync))
         {
             Request(SupplyRequest.Sync, 0);
             nextSync = Time.unscaledTime + 1f;

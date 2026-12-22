@@ -41,6 +41,7 @@ internal static partial class SurvivalTools
         {
             if (Peer == null || !force && sent == Pack.Revision || !Attached || outgoing != null) return;
             Peer.StreamBytes(channel, new Il2CppStructArray<byte>(SupplySnapshot.Encode(id, Pack)));
+            TraceSupply($"host snapshot sent used={Pack.Used} stack={Limits.Stack} slots={Limits.Slots}");
             sent = Pack.Revision;
         }
 

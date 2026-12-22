@@ -30,6 +30,8 @@ internal sealed partial class Settings
     internal int SupplyChannel { get; set; } = -1;
     internal int HostChannel { get; private set; } = -1;
     internal bool HasHostRules => remote != null && SupplyChannel >= 0 && SupplyChannel == HostChannel;
+    internal string SupplyStatus => roomName == null ? "no-room" : remote == null ? "waiting-rules" :
+        SupplyChannel < 0 ? "no-channel" : SupplyChannel != HostChannel ? "channel-mismatch" : "ready";
     private bool Capped(Key key) => remote?[(int)key].Mode == Policy.Cap;
     private bool Locked(Key key) => remote?[(int)key].Value.HasValue == true && !Capped(key);
 
@@ -160,6 +162,7 @@ internal sealed partial class Settings
         if (value == last) return;
         remote = null;
         last = null;
+        HostChannel = -1;
         Span<byte> bytes = stackalloc byte[5 + 2 * Option.All.Length];
         if (value == null || value.Length != scope.Length + (bytes.Length + 2) / 3 * 4 ||
             !value.StartsWith(scope, StringComparison.Ordinal) ||
@@ -191,6 +194,7 @@ internal sealed partial class Settings
     private void Leave()
     {
         remote = null;
+        HostChannel = -1;
         roomName = last = scope = null;
         nextPoll = retry = 0;
     }

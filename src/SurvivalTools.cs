@@ -26,6 +26,14 @@ internal static partial class SurvivalTools
     private static SupplyLimits requested;
     private static ulong viewer;
     private static float nextSync;
+    private static float mismatchSince = -1;
+    private static string lastGuestStatus;
+    private static readonly HashSet<string> supplyEvents = new();
+    private static void TraceSupply(string message)
+    {
+        if (supplyEvents.Count < 80 && supplyEvents.Add(message))
+            Plugin.LogInfo("[Supplies] " + message);
+    }
     private static readonly SupplyBar bar = new();
     private static readonly Supplies.Hold preview = new();
     private static readonly SupplyLabel label = new();
@@ -70,6 +78,7 @@ internal static partial class SurvivalTools
         {
             channel = BoltNetwork.CreateStreamChannel(ChannelName, UdpChannelMode.Reliable, 1);
             Settings.SupplyChannel = channel.Id;
+            Plugin.LogInfo($"[Supplies] registered channel={channel.Id} name={ChannelName}");
         }
         catch (Exception e) { Report(e); }
     }
@@ -91,6 +100,9 @@ internal static partial class SurvivalTools
         viewer = 0;
         requested = default;
         nextSync = 0;
+        mismatchSince = -1;
+        lastGuestStatus = null;
+        supplyEvents.Clear();
         view = null;
         bar.Clear();
         holding = 0;
@@ -221,7 +233,11 @@ internal static partial class SurvivalTools
             Settings.Flag(Key.Rescue), view?.Revision ?? 0);
         if (Authority) Handle(local, null, request);
         else if (Settings.HasHostRules && channel != null && BoltNetwork.Server is { } server)
+        {
             server.StreamBytes(channel, new Il2CppStructArray<byte>(request.Encode()));
+            TraceSupply($"guest sent action={action} stack={request.Limits.Stack} slots={request.Limits.Slots}");
+        }
+        else if (!Authority) TraceSupply("guest cannot send: missing rules, channel or server");
     }
 
     private static void Receive(BoltConnection __0, UdpStreamData __1)
@@ -239,14 +255,24 @@ internal static partial class SurvivalTools
                 if (__0.Pointer == BoltNetwork.Server?.Pointer && Settings.HasHostRules && local && local.entity &&
                     local.entity.IsAttached && viewer == local.entity.NetworkId.PackedValue &&
                     SupplySnapshot.TryRead(bytes, viewer, view?.Revision ?? 0, out var updated))
+                {
                     view = updated;
+                    TraceSupply($"guest snapshot accepted used={view.Used}");
+                }
+                else TraceSupply($"guest snapshot rejected server={__0.Pointer == BoltNetwork.Server?.Pointer} rules={Settings.HasHostRules} local={local != null} bytes={bytes.Length}");
                 return;
             }
-            if (!SupplyRequest.TryRead(bytes, out var request)) return;
+            if (!SupplyRequest.TryRead(bytes, out var request)) { TraceSupply("host invalid request"); return; }
             var entity = BoltNetwork.FindEntity(new NetworkId(request.Player));
-            if (!entity || !entity.IsAttached || !entity.IsOwner || !entity.IsController(__0)) return;
+            if (!entity || !entity.IsAttached) { TraceSupply("host missing attached entity"); return; }
+            if (!entity.IsOwner || !entity.IsController(__0))
+            {
+                TraceSupply($"host rejected owner={entity.IsOwner} controller={entity.IsController(__0)}");
+                return;
+            }
             var player = entity.GetComponent<NolanBehaviour>();
             if (player && player != local) Handle(player, __0, request);
+            else TraceSupply("host missing remote player");
         }
         catch (Exception e) { Report(e); }
     }

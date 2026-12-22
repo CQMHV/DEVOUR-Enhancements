@@ -212,8 +212,19 @@ internal static partial class SupplyTests
         receive(server, selected);
         Tick(other);
         check(SupplyBar.Bottom == 0, "defer mismatched Bolt hand and layout");
-        other.state.CarryObjectName = Pig;
+        int beforeRefresh = server.Sent.Count;
+        Tick(other, .75f);
+        check(server.Sent.Count == beforeRefresh, "allow normal hand replication skew");
+        Tick(other, .5f);
+        check(server.Sent.Count == beforeRefresh + 1 &&
+            SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var refresh) &&
+            refresh.Action == SupplyRequest.Sync && refresh.Item == 0 && refresh.Limits == Three,
+            "stale guest hand requests a snapshot without replaying an action");
         Tick(other);
+        check(server.Sent.Count == beforeRefresh + 1, "throttle stale guest refresh");
+        other.state.CarryObjectName = Pig;
+        Tick(other, 1.25f);
+        check(server.Sent.Count == beforeRefresh + 1, "matching hand stops refresh");
         check(SupplyBar.Bottom > 0 && Widget(2, "Quantity").GetComponent<UnityEngine.UI.Text>().text == "×2" &&
             Widget(1, "Item").GetComponent<UnityEngine.UI.Image>().enabled &&
             Widget(1, "Item").GetComponent<UnityEngine.UI.Image>().sprite == other.gameUI.heldItemPigIcon.GetComponent<UnityEngine.UI.Image>().sprite &&
