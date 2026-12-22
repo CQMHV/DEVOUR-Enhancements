@@ -49,8 +49,11 @@ namespace Il2CppSystem.Collections.Generic
 
 namespace Pathfinding
 {
+    internal class CompletedPath { public ushort pathID = 1; }
+    internal class Seeker { public CompletedPath prevPath = new(); }
     internal class RichAI : MonoBehaviour
     {
+        public Seeker seeker = new();
         public bool hasPath { get; set; } = true;
         public bool pathPending { get; set; }
         public bool isStopped { get; set; }

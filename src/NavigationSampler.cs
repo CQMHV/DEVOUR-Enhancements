@@ -14,6 +14,7 @@ internal sealed class NavigationSampler
 {
     private CornerList corners;
     private bool pathError;
+    private readonly Dictionary<ulong, (ushort Path, Intent Kind, ulong Target)> destinations = new();
 
     internal static ulong Id(BoltEntity entity) => entity && entity.IsAttached ? entity.NetworkId.PackedValue : 0;
 
@@ -50,10 +51,12 @@ internal sealed class NavigationSampler
                     {
                         var subject = chase.target?.Value;
                         if (!subject) continue;
-                        var loader = subject.GetComponent<CharacterLoader>();
-                        if (!loader || !ProgressSource.Ready(loader.behaviour) || loader.behaviour.purgatoryState?.Active == true)
+                        // AnnaPursue tracks the character, which can be a child
+                        // of the player root. Outfit loading is independent.
+                        var player = subject.GetComponentInParent<NolanBehaviour>();
+                        if (!player || !ProgressSource.Ready(player) || player.purgatoryState?.Active == true)
                             continue;
-                        target = Id(loader.entity);
+                        target = Id(player.entity);
                         if (target == 0) continue;
                         kind = Intent.Chase;
                     }
@@ -87,13 +90,29 @@ internal sealed class NavigationSampler
                 }
             }
         }
+        foreach (ulong id in destinations.Keys)
+            if (frame.Find(id) == null) destinations.Remove(id);
     }
 
     private void ReadPath(SurvivalAzazelBehaviour boss, BossPlan plan)
     {
         var agent = boss.GetComponent<RichAI>();
-        if (!agent || !agent.isActiveAndEnabled || !agent.hasPath || agent.pathPending ||
+        if (!agent || !agent.isActiveAndEnabled || !agent.hasPath ||
             agent.isStopped || agent.reachedEndOfPath || agent.traversingOffMeshLink) return;
+
+        // AnnaPursue requests the next path while RichAI is walking the
+        // current one. Only the completed path identifies the corners below.
+        // Never label the last patrol or a previous victim's path as a chase.
+        bool pending = agent.pathPending;
+        if (pending && plan.Kind != Intent.Chase) return;
+        var completed = agent.seeker?.prevPath;
+        if (completed != null)
+        {
+            var destination = (completed.pathID, plan.Kind, plan.Target);
+            if (pending && destinations.TryGetValue(plan.Boss, out var old) &&
+                old.Path == destination.pathID && old != destination) return;
+            destinations[plan.Boss] = destination;
+        }
         corners ??= new CornerList();
         corners.Clear();
         agent.GetRemainingPath(corners, out bool stale);

@@ -66,6 +66,16 @@ internal static class WorldRouteTests
         check(numbers["_Pulse"] == 0 && numbers["_Pitch"] == 1 && numbers["_ZTest"] == (int)CompareFunction.Always,
             "pulse and through-wall switches are independent of arrow density");
         Set(Key.ScenePulse, 1);
+        agent.pathPending = true;
+        for (int i = 1; i <= 40; i++)
+        {
+            agent.seeker.prevPath.pathID++;
+            agent.Corners[2] = new(4 + i * .06f, 0, 3);
+            check(Render() == commands && numbers["_Style"] == 0 && numbers["_Pitch"] == 1 &&
+                Math.Abs(numbers["_Length"] - (6.8f + i * .06f)) < .001f,
+                "continuously repathing chase draws fresh ground geometry");
+        }
+        agent.pathPending = false;
         chase(teammate);
         Render();
         check(numbers["_Pitch"] == 2 && numbers["_Pulse"] == 0, "teammate chase has half as many arrows");

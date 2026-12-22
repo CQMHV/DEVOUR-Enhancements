@@ -146,6 +146,12 @@ namespace UnityEngine
         public static List<GameObject> Created = [];
         public Transform transform = new();
         public int layer;
+        public T GetComponentInParent<T>() where T : class
+        {
+            for (var t = transform; t; t = t.Parent)
+                if (t.Owner?.GetComponent<T>() is { } found) return found;
+            return null;
+        }
         public bool activeInHierarchy => isActiveAndEnabled && Alive;
         public string name { get; }
         public GameObject(string name)

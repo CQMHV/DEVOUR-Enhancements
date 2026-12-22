@@ -12,6 +12,7 @@ Run the Release builds and tests in the [build guide](README.md#build-and-test).
 - [x] Check the 5 m and 20 m radial positions in a 20 m radar, compass warning effects, north-up rotation and cleanup.
 - [x] Compare the complete compass and center warning groups at the 5 m and 10 m boundaries. Switch targets, enter cover, down or detach the teammate, disable individual cues, and keep normal proximity alerts.
 - [x] Exercise active boss tasks, minion exclusion, special map actions, incomplete paths, circle clipping and route orientation at 360 headings. Suppress stale data during path recalculation.
+- [x] Simulate 40 consecutive chase replans with changing corners. Check target children, previous destinations, stale paths and live ground mesh lengths.
 - [x] Simulate simultaneous progress, compass-only and full radar subscriptions. Verify targeted delivery, permission changes, invalid packets, host loss, expiry and an unmodded peer.
 - [x] Receive a scene-only chase as a guest with all other indicators off. Retain elevation, follow local movement between snapshots, and clear an expired path. Check range and visibility limits and independent local width and opacity.
 - [x] Check split and sloping surfaces, eight risers in both directions, overlapping floor colliders, a missing floor, a full ray buffer, sharp turns, sample limits, camera selection and cleanup after an interrupted render.

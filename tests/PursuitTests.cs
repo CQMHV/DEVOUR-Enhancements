@@ -60,7 +60,18 @@ internal static class PursuitTests
         check(Sample().Count == 0, "do not interpolate off-mesh links");
         agent.traversingOffMeshLink = false;
         agent.pathPending = true;
-        check(Sample().Count == 0, "do not join obsolete path to new focus");
+        var child = new GameObject("Character target");
+        child.transform.SetParent(me.gameObject.transform, false);
+        chase.target.Value = child;
+        check(Sample() is { Count: 3, Target: 2 }, "target child resolves while the chase is repathing");
+        chase.target.Value = ally.gameObject;
+        check(Sample() is { Count: 0, Target: 3 } && Sample().Count == 0, "no previous victim's route on retarget");
+        agent.seeker.prevPath.pathID++;
+        check(Sample() is { Count: 3, Target: 3 }, "new completed route even during the next path request");
+        agent.Stale = true;
+        check(Sample() is { Count: 0, Target: 3 }, "repath cannot revive stale corners");
+        agent.Stale = false;
+        chase.target.Value = me.gameObject;
         agent.pathPending = false;
         agent.isStopped = true;
         check(Sample().Count == 0, "stopped agent");
@@ -148,8 +159,10 @@ internal static class PursuitTests
                 check(copies.Length == count && originals.Zip(copies).All(pair =>
                     pair.First.sprite == pair.Second.sprite && pair.First.color == pair.Second.color &&
                     pair.First.rectTransform.sizeDelta == pair.Second.rectTransform.sizeDelta &&
-                    pair.First.rectTransform.anchoredPosition.y - pair.Second.rectTransform.anchoredPosition.y == 301),
-                    "screen center uses the compass skull, claws and complete alert at the same size and phase");
+                    Math.Abs(pair.First.rectTransform.anchoredPosition.y - pair.Second.rectTransform.anchoredPosition.y - 301) < .0001f),
+                    "screen center uses the compass skull, claws and complete alert at the same size and phase, " +
+                    $"copies={copies.Length}, offsets=" + string.Join(",", originals.Zip(copies)
+                        .Select(pair => pair.First.rectTransform.anchoredPosition.y - pair.Second.rectTransform.anchoredPosition.y)));
                 check(Math.Abs(copies[0].rectTransform.anchoredPosition.x +
                     copies[^1].rectTransform.anchoredPosition.x) < .001f, "warning group centered around the reticle");
             }
@@ -352,6 +365,7 @@ internal static class PursuitTests
         var value = owner.entity = Entity(id);
         var loader = new CharacterLoader { behaviour = owner, entity = value, Component = value };
         value.Component = loader.gameObject.Component = loader;
+        loader.gameObject.Children = [owner];
         return loader;
     }
 

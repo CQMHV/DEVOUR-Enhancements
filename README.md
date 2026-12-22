@@ -99,7 +99,7 @@ Open **Entity indicators → World routes** and choose a display mode. The defau
 | Wandering | Faint dashed line | 3 m |
 | Searching | Hollow circle at the destination | None |
 
-Lines use your boss color. Arrows advance with the boss's observed movement along the path. The line follows changes to the AI path and disappears when navigation stops, the boss traverses a special link or the path becomes stale. Sections without reliable ground support are left blank.
+Lines use your boss color. Arrows advance with the boss's observed movement along the path. During a chase, the current valid path stays visible while the game calculates the next one. Changing targets discards the old destination. The line disappears when navigation stops, the boss traverses a special link or the path becomes stale. Sections without reliable ground support are left blank.
 
 The default range is 20 m (5–100 m). Switch chase routes, wandering routes, search destinations, moving arrows and the pulse independently. Hosts can manage these switches, display mode and range in **Multiplayer rules → World routes**. Line width (0.03–0.20 m, default 0.08 m) and opacity (10–100%, default 70%) stay local.
 

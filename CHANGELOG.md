@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep valid boss chase routes visible during continuous replanning. Resolve child targets to their player and discard paths belonging to the previous target.
 - Add a tactical compass and optional terrain-free radar. Both have independent per-category visibility, range and height controls.
 - Show boss pursuit with claw marks, teammate names and reticles. Mirror the compass alert at screen center when the boss chases you within warning range.
 - Show current boss chase paths, wandering routes and confirmed search destinations on radar. Use separate host rules and send only requested pursuit details to subscribed guests.
