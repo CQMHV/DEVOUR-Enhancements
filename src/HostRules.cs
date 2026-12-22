@@ -16,6 +16,7 @@ internal enum RoomPolicy { Individual, Free, Disabled, Follow }
 internal sealed partial class Settings
 {
     private const string Property = "devour.enhancements.rules";
+    private static readonly Option[] RuleOptions = Option.All.Where(o => o.HasRule).ToArray();
     private readonly ConfigEntry<Policy>[] policies = new ConfigEntry<Policy>[Option.All.Length];
     private readonly ConfigEntry<float>[] fixedValues = new ConfigEntry<float>[Option.All.Length];
     private ConfigEntry<RoomPolicy> overall;
@@ -48,6 +49,7 @@ internal sealed partial class Settings
     {
         int i = (int)key;
         var option = Option.All[i];
+        if (!option.HasRule) return option.Normalize(requested);
         return Resolve(overall.Value, policies[i].Value) switch
         {
             Policy.Disabled => option.DisabledValue,
@@ -74,7 +76,7 @@ internal sealed partial class Settings
     {
         overall = config.Bind("HostRules", "All", RoomPolicy.Individual, string.Empty);
         entries.Add((overall, Text["rule.all"]));
-        foreach (var o in Option.All)
+        foreach (var o in RuleOptions)
         {
             int i = (int)o.Key;
             var name = o.Key.ToString();
@@ -101,17 +103,7 @@ internal sealed partial class Settings
         page.AddChoice(Text["rule.all"], new[] { Text["rule.individual"], free, follow, Text["rule.offAll"] }, 0,
             () => Array.IndexOf(order, All()), i => { if (Editable()) overall.Value = order[i]; });
         page.ConfigureLast(null, Editable, locked);
-        string[] categories = ["page.flashlight", "page.movement", "page.effects", "page.highlights",
-            "page.progress", "page.survival", "page.compass", "page.radar", "page.routes"];
-        for (int index = 0; index < categories.Length; index++)
-        {
-            int category = index;
-            page.AddSubpage(Text[categories[index]], child =>
-            {
-                foreach (var option in Option.All.Where(o => o.Page == category))
-                    AddRule(child, option);
-            }, Individual);
-        }
+        AddCategories((title, build) => page.AddSubpage(title, build, Individual), AddRule);
 
         void AddRule(PageBuilder child, Option o)
         {
@@ -149,19 +141,21 @@ internal sealed partial class Settings
     // Encode slider ticks rather than floats. Free/disabled never disclose a personal value.
     private string Snapshot()
     {
-        byte[] data = new byte[5 + 2 * Option.All.Length];
+        byte[] data = new byte[5 + 2 * RuleOptions.Length];
         data[0] = (byte)overall.Value;
         BitConverter.TryWriteBytes(data.AsSpan(data.Length - 4), SupplyChannel);
-        foreach (var o in Option.All)
+        int offset = 1;
+        foreach (var o in RuleOptions)
         {
             int i = (int)o.Key;
             var mode = Resolve(overall.Value, policies[i].Value);
-            data[1 + i * 2] = (byte)mode;
+            data[offset] = (byte)mode;
             if (mode is Policy.Follow or Policy.Fixed or Policy.Cap)
             {
                 float v = mode == Policy.Follow ? Personal(o.Key) : o.Normalize(fixedValues[i].Value);
-                data[2 + i * 2] = checked((byte)MathF.Round((v - o.Min) / o.Step));
+                data[offset + 1] = checked((byte)MathF.Round((v - o.Min) / o.Step));
             }
+            offset += 2;
         }
         return scope + Convert.ToBase64String(data);
     }
@@ -172,18 +166,19 @@ internal sealed partial class Settings
         remote = null;
         last = null;
         HostChannel = -1;
-        Span<byte> bytes = stackalloc byte[5 + 2 * Option.All.Length];
+        Span<byte> bytes = stackalloc byte[5 + 2 * RuleOptions.Length];
         if (value == null || value.Length != scope.Length + (bytes.Length + 2) / 3 * 4 ||
             !value.StartsWith(scope, StringComparison.Ordinal) ||
             !Convert.TryFromBase64Chars(value.AsSpan(scope.Length), bytes, out int size) || size != bytes.Length ||
             bytes[0] > (byte)RoomPolicy.Follow) return;
         var all = (RoomPolicy)bytes[0];
         var rules = new Rule[Option.All.Length];
-        foreach (var o in Option.All)
+        int offset = 1;
+        foreach (var o in RuleOptions)
         {
             int i = (int)o.Key;
-            var mode = (Policy)bytes[1 + 2 * i];
-            int tick = bytes[2 + 2 * i];
+            var mode = (Policy)bytes[offset++];
+            int tick = bytes[offset++];
             if (mode > Policy.Cap || mode == Policy.Cap && !o.Cappable || Resolve(all, mode) != mode ||
                 tick > MathF.Round((o.Max - o.Min) / o.Step) ||
                 (mode is Policy.Disabled or Policy.Free && tick != 0)) return;
@@ -227,7 +222,7 @@ internal sealed partial class Settings
                 Leave();
                 roomName = room.Name;
                 master = id;
-                scope = "8-" + id + "-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(roomName)).AsSpan(0, 8)) + "-";
+                scope = "9-" + id + "-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(roomName)).AsSpan(0, 8)) + "-";
             }
             if (now < nextPoll) return;
             nextPoll = now + .25f;

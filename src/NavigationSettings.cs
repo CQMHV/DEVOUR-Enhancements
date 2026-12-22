@@ -100,11 +100,22 @@ internal sealed partial class Settings
         entries.Add((opacity, Text["view.opacity"]));
     }
 
-    private void AddRadar(PageBuilder page)
+    private void AddRadar(PageBuilder page, Action<PageBuilder, Option> row, bool personal)
     {
-        PersonalRow(page, Option.All[(int)Key.Radar]);
-        PersonalRow(page, Option.All[(int)Key.RadarDistance]);
-        page.AddSubpage(Text["page.basic"], child =>
+        row(page, Option.All[(int)Key.Radar]);
+        row(page, Option.All[(int)Key.RadarDistance]);
+        if (personal) page.AddSubpage(Text["page.basic"], AddRadarBasics);
+        page.AddSubpage(Text["page.entities"], child =>
+        {
+            foreach (var o in Option.All.Where(o => o.RadarMode)) row(child, o);
+        });
+        if (personal) page.AddSubpage(Text["page.danger"], DangerPage);
+        page.AddSubpage(Text["page.pursuit"], child =>
+        {
+            foreach (var option in Option.All.Where(o => o.Pursuit)) row(child, option);
+        });
+
+        void AddRadarBasics(PageBuilder child)
         {
             child.AddChoice(Text["radar.orientation"], new[] { Text["radar.rotate"], Text["radar.north"] }, 0,
                 () => NorthUp ? 1 : 0, value => north.Value = value == 1);
@@ -114,14 +125,9 @@ internal sealed partial class Settings
             child.AddFormattedSlider(Text["view.opacity"], 30, 100, 5, 85, () => Opacity * 100,
                 v => opacity.Value = v, v => $"{v:0}%");
             RadarStyle.Basic(child);
-        });
-        page.AddSubpage(Text["page.entities"], child =>
-        {
-            foreach (var o in Option.All.Where(o => o.RadarMode)) PersonalRow(child, o);
-        });
-        page.AddSubpage(Text["page.danger"], DangerPage);
-        AddPursuit(page, 7);
+        }
     }
+
     internal ViewLimits CompassView => Flag(Key.Compass)
         ? new ViewLimits(ReadModes(Key.CompassBosses), this[Key.CompassDistance], CompassStyle.Height, WarningRange, BloodRange)
         : default;
@@ -134,23 +140,17 @@ internal sealed partial class Settings
         return modes;
     }
 
-    private void AddCompass(PageBuilder page)
+    private void AddCompass(PageBuilder page, Action<PageBuilder, Option> row, bool personal)
     {
-        PersonalRow(page, Option.All[(int)Key.Compass]);
-        PersonalRow(page, Option.All[(int)Key.CompassDistance]);
-        page.AddSubpage(Text["page.basic"], CompassStyle.Basic);
+        row(page, Option.All[(int)Key.Compass]);
+        row(page, Option.All[(int)Key.CompassDistance]);
+        if (personal) page.AddSubpage(Text["page.basic"], CompassStyle.Basic);
         page.AddSubpage(Text["page.entities"], child =>
         {
-            foreach (var o in Option.All.Where(o => o.CompassMode)) PersonalRow(child, o);
+            foreach (var o in Option.All.Where(o => o.CompassMode)) row(child, o);
         });
-        page.AddSubpage(Text["page.danger"], DangerPage);
+        if (personal) page.AddSubpage(Text["page.danger"], DangerPage);
     }
-
-    private void AddPursuit(PageBuilder page, int section) =>
-        page.AddSubpage(Text["page.pursuit"], child =>
-        {
-            foreach (var option in Option.All.Where(o => o.Pursuit && o.Page == section)) PersonalRow(child, option);
-        });
 
     private readonly ConfigEntry<RouteMode> routeMode;
     private ConfigEntry<float> routeWidth, routeOpacity;
@@ -170,15 +170,18 @@ internal sealed partial class Settings
         entries.Add((routeOpacity, Text["view.opacity"]));
     }
 
-    private void AddRoutes(PageBuilder page)
+    private void AddRoutes(PageBuilder page, Action<PageBuilder, Option> row, bool personal)
     {
-        PersonalRow(page, Option.All[(int)Key.SceneMode]);
-        PersonalRow(page, Option.All[(int)Key.SceneDistance]);
-        page.AddFormattedSlider(Text["route.width"], .03f, .2f, .01f, .08f, () => RouteWidth,
-            v => routeWidth.Value = MathF.Round(v * 100) / 100, v => FormattableString.Invariant($"{v:0.00}{Metres}"));
-        page.AddFormattedSlider(Text["view.opacity"], 10, 100, 5, 70, () => RouteOpacity * 100,
-            v => routeOpacity.Value = v, v => $"{v:0}%");
-        foreach (var option in Option.All.Where(o => o.Page == 8 && o.Toggle)) PersonalRow(page, option);
+        row(page, Option.All[(int)Key.SceneMode]);
+        row(page, Option.All[(int)Key.SceneDistance]);
+        if (personal)
+        {
+            page.AddFormattedSlider(Text["route.width"], .03f, .2f, .01f, .08f, () => RouteWidth,
+                v => routeWidth.Value = MathF.Round(v * 100) / 100, v => FormattableString.Invariant($"{v:0.00}{Metres}"));
+            page.AddFormattedSlider(Text["view.opacity"], 10, 100, 5, 70, () => RouteOpacity * 100,
+                v => routeOpacity.Value = v, v => $"{v:0}%");
+        }
+        foreach (var option in Option.All.Where(o => o.Page == 8 && o.Toggle)) row(page, option);
     }
 
     internal static string Direction(int index) => Text.Get("direction." + index);

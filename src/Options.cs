@@ -43,6 +43,7 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
     };
     public string ViewPage => Page == 8 ? "page.routes" : Page == 7 ? "page.radar" : "page.compass";
     public bool Highlight => Key is >= Key.Items and <= Key.Minions;
+    public bool HasRule => !OutlineWidth;
     public bool OutlineWidth => Key is Key.BossOutlineWidth or Key.MinionOutlineWidth or Key.TeammateOutlineWidth;
     public int Page => Key >= Key.SceneMode ? 8 : Key >= Key.Radar ? 7 : Indicator ? 6 : Key == Key.Drain ? 0 : Key >= Key.Immunity ? 5 :
         Progress || Key == Key.CalmHint ? 4 : Key >= Key.Items ? 3 : Key >= Key.Grain ? 2 : Key >= Key.Walk ? 1 : 0;

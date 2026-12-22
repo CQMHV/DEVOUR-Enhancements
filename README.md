@@ -105,7 +105,7 @@ Open **Entity indicators → World routes** and choose a display mode. The defau
 
 Lines use your boss color. Arrows advance with the boss's observed movement along the path. During a chase, the current valid path stays visible while the game calculates the next one. Changing targets discards the old destination. The line disappears when navigation stops, the boss traverses a special link or the path becomes stale. Sections without reliable ground support are left blank.
 
-The default range is 20 m (5–100 m). Switch chase routes, wandering routes, search destinations, moving arrows and the pulse independently. Hosts can manage these switches, display mode and range in **Multiplayer rules → World routes**. Line width (0.03–0.20 m, default 0.08 m) and opacity (10–100%, default 70%) stay local.
+The default range is 20 m (5–100 m). Switch chase routes, wandering routes, search destinations, moving arrows and the pulse independently. Hosts can manage these switches, display mode and range in **Multiplayer rules → Entity indicators → World routes**. Line width (0.03–0.20 m, default 0.08 m) and opacity (10–100%, default 70%) stay local.
 
 ### Read action progress
 
@@ -145,19 +145,19 @@ Set boss and minion movement speeds separately from 0× to 3× in 0.1× steps. B
 
 ### Multiplayer rules
 
-Configure **Multiplayer rules → All settings** before hosting. Choose **Per setting** (default), **Guest choice**, **Match host** or **Disable all**. Global overrides preserve your individual rules. In **Per setting**, open one of the nine categories and select a policy.
+Configure **Multiplayer rules → All settings** before hosting. Choose **Per setting** (default), **Guest choice**, **Match host** or **Disable all**. Global overrides preserve your individual rules. In **Per setting**, the six categories follow the same order and hierarchy as the main menu. Only **Multiplayer rules** and **Environment settings** are omitted from the top level. Open a category to set policies. Back takes you up one level.
 
 | Policy | Guest experience |
 | --- | --- |
 | Guest choice | Use personal settings. This is the default for every individual rule. The host can leave a feature off and still allow guests to use it. Existing saved rules are preserved. |
-| Disable | Restore ordinary game behavior or disable the extra indicator. Disabling width alone locks the default width. |
+| Disable | Restore ordinary game behavior or disable the extra indicator. |
 | Match host | Follow changes to the host's personal value. |
 | Fixed value | Set a separate locked value for participating guests. |
 | Limit maximum | Cap carry slots or set a ceiling on a highlight, compass, radar or world route visibility mode or range. Guests can choose less. |
 
-For example, a 50 m Through walls preference limited to 20 m and Clear line of sight becomes 20 m and Clear line of sight. A 10 m Visible on screen preference stays unchanged. The guest sees their personal selection, room limit and effective value. Colors, radar orientation and size, route width, opacity and height thresholds stay local.
+For example, a 50 m Through walls preference limited to 20 m and Clear line of sight becomes 20 m and Clear line of sight. A 10 m Visible on screen preference stays unchanged. The guest sees their personal selection, room limit and effective value. Colors, outline widths, radar orientation and size, route width, opacity and height thresholds stay local.
 
-Use the same Enhancements build on both ends for room rules. This build changes the rule and route formats. The host advertises rules through Photon player properties. Individual pursuit settings are in the compass, radar and world route rule groups. Ordinary marker positions come from the local scene. The optional boss path data is described under [Boss pursuit](#boss-pursuit). Locked settings show **Host**. Joining a room leaves personal configuration intact. Leaving the room or lifting a restriction restores the guest's values. Movement still travels through the game's normal synchronization. Test solo first and agree on settings with your group.
+Use the same Enhancements build on both ends for room rules. This build changes the rule and route formats. The host advertises rules through Photon player properties. Under **Entity indicators**, open the compass, radar or world route group to set pursuit rules. Ordinary marker positions come from the local scene. The optional boss path data is described under [Boss pursuit](#boss-pursuit). Locked settings show **Host**. Joining a room leaves personal configuration intact. Leaving the room or lifting a restriction restores the guest's values. Movement still travels through the game's normal synchronization. Test solo first and agree on settings with your group.
 
 ## Build and test
 

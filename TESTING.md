@@ -33,6 +33,7 @@ Run the Release builds and tests in the [build guide](README.md#build-and-test).
 - [x] Test same-build host and guest rules, invalid values, master changes, caps, solo play and reconnects. Keep personal choices intact.
 - [x] Verify menu color drafts, cancellation, language changes and read-only limit rows in the menu test project.
 
+- [x] Check the six rule categories against the main menu, including nested indicator groups. Verify that Match host and Disable all preserve guest outline widths.
 ## In DEVOUR
 
 Leave these unchecked until they have been observed in the game.

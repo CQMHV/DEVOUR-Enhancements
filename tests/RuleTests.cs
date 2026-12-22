@@ -41,11 +41,30 @@ internal static class RuleTests
         LocalizationApi.Publish("chinese");
         check(environment.Title.Value == "环境设置" && rules.Title.Value == "联机规则" && all.Display() == "逐项设置", "rules page default");
         var groups = rows.Skip(1).Cast<SubpageSetting>().ToArray();
-        check(groups.Length == 9 && groups.All(g => g.Visible), "nine rule links");
-        foreach (var o in Option.All)
+        check(groups.Length == 6 && groups.All(g => g.Visible) &&
+            groups.Select(g => g.Label.Key).SequenceEqual(mod.Pages.SkipLast(2).Select(p => p.Title.Key)),
+            "rule links mirror the first six home pages in order");
+        var governed = Option.All.Where(o => o.HasRule).ToArray();
+        static Page Sub(Page page, string name) =>
+            page.Items.OfType<SubpageSetting>().Single(it => it.Label.Key == name).Child;
+        var indicators = groups[3].Child;
+        check(indicators.Items.Select(s => s.Label.Key).SequenceEqual(
+            mod.Pages[3].Items.Where(s => s.Label.Key != "page.colors").Select(s => s.Label.Key)),
+            "indicator subpages preserve home order without colors");
+        var compass = Sub(indicators, "page.compass");
+        var radar = Sub(indicators, "page.radar");
+        check(compass.Items.OfType<SubpageSetting>().Select(it => it.Label.Key).SequenceEqual(["page.entities"]) &&
+            radar.Items.OfType<SubpageSetting>().Select(it => it.Label.Key).SequenceEqual(["page.entities", "page.pursuit"]),
+            "only governed compass and radar branches are shown");
+        Page RulePage(Option o)
         {
-            var child = groups[o.Page].Child;
-            check(child.Title.Key == (o.Indicator ? o.ViewPage : o.Page == 3 ? "page.highlights" : mod.Pages[o.Page].Title.Key), "category title " + o.Key);
+            if (!o.Indicator) return o.Page == 3 ? Sub(indicators, "page.highlights") : groups[o.Page].Child;
+            var view = Sub(indicators, o.ViewPage);
+            return o.HudMode ? Sub(view, "page.entities") : o.Pursuit ? Sub(view, "page.pursuit") : view;
+        }
+        foreach (var o in governed)
+        {
+            var child = RulePage(o);
             var mode = child.Items.OfType<ChoiceSetting>().Single(it => it.Label.Key == o.Label);
             var fixedRow = child.Items.SkipWhile(it => it != mode).Skip(1).First();
             check(host.Allowed(o.Key, o.Max) == o.Normalize(o.Max), "free host accepts guest max " + o.Key);
@@ -107,7 +126,7 @@ internal static class RuleTests
             void SetRule(Key ruleKey, Policy desired)
             {
                 var option = Option.All[(int)ruleKey];
-                var choice = groups[option.Page].Child.Items.OfType<ChoiceSetting>().Single(c => c.Label.Key == option.Label);
+                var choice = RulePage(option).Items.OfType<ChoiceSetting>().Single(c => c.Label.Key == option.Label);
                 for (int step = 0; step < (int)desired; step++) choice.Advance();
             }
             distance.Change(9);
@@ -146,7 +165,7 @@ internal static class RuleTests
                 guest.RadarStyle.Height == 2.4f && client.Sent.Count == 0 && host.RouteWidth == .2f &&
                 host.RouteOpacity == .1f && guest.RouteWidth == .08f && guest.RouteOpacity == .7f,
                 "appearance is local and no extra events");
-            var capRange = groups[6].Child.Items.OfType<SliderSetting>().Single(s => s.Label.Key == "rule.limit");
+            var capRange = compass.Items.OfType<SliderSetting>().Single(s => s.Label.Key == "rule.limit");
             capRange.Change(0);
             Sync();
             check(guest.CompassView.Range == 5 && distanceSetting.Value == 50, "live reduction applied");
@@ -167,7 +186,7 @@ internal static class RuleTests
             string valid = policies[property];
             string prefix = valid[..(valid.LastIndexOf('-') + 1)];
             byte[] payload = Convert.FromBase64String(valid[prefix.Length..]);
-            check(payload.Length == 5 + 2 * Option.All.Length && prefix.StartsWith("8-"), "current rule schema");
+            check(payload.Length == 5 + 2 * governed.Length && prefix.StartsWith("9-"), "current rule schema");
             foreach (var invalid in new[] { "5-" + valid[2..], valid + "!", valid[..^4], prefix + "%%%" })
             {
                 policies[property] = invalid;
@@ -176,9 +195,10 @@ internal static class RuleTests
                 policies[property] = valid;
                 Poll(false);
             }
-            foreach (var (slot, value) in new[] { (1 + 2 * (int)Key.Walk, (byte)Policy.Cap),
-                (1 + 2 * (int)Key.CompassBosses, (byte)99), (2 + 2 * (int)Key.CompassBosses, (byte)4),
-                (2 + 2 * (int)Key.CompassDistance, (byte)20) })
+            int Index(Key key) => Array.FindIndex(governed, o => o.Key == key);
+            foreach (var (slot, value) in new[] { (1 + 2 * Index(Key.Walk), (byte)Policy.Cap),
+                (1 + 2 * Index(Key.CompassBosses), (byte)99), (2 + 2 * Index(Key.CompassBosses), (byte)4),
+                (2 + 2 * Index(Key.CompassDistance), (byte)20) })
             {
                 var corrupt = payload.ToArray();
                 corrupt[slot] = value;
@@ -195,7 +215,7 @@ internal static class RuleTests
             BoltNetwork.IsSinglePlayer = false;
             capRange.Change(3);
             foreach (var keyToRelease in new[] { Key.CompassDistance, Key.CompassBosses })
-                groups[6].Child.Items.OfType<ChoiceSetting>().Single(s => s.Label.Key == Option.All[(int)keyToRelease].Label).Reset();
+                RulePage(Option.All[(int)keyToRelease]).Items.OfType<ChoiceSetting>().Single(s => s.Label.Key == Option.All[(int)keyToRelease].Label).Reset();
             Sync();
             check(!distanceLimit.Visible && !bossLimit.Visible && guest.CompassView.Range == 50, "released live");
             distance.Change(distance.Count);
@@ -205,7 +225,15 @@ internal static class RuleTests
         all.Advance();
         check(all.Display() == "跟随房主", "follow label");
         Sync();
-        check(Option.All.All(o => host[o.Key] == guest[o.Key]), "all follow");
+        check(governed.All(o => host[o.Key] == guest[o.Key]), "all follow");
+        foreach (var width in Option.All.Where(o => o.OutlineWidth))
+        {
+            host.Set(width, width.Min);
+            guest.Set(width, width.Max);
+            Sync();
+            check(guest[width.Key] == width.Max && host.Allowed(width.Key, width.Max) == width.Max,
+                "follow host cannot override local outline width");
+        }
         all.Advance();
         check(all.Display() == "全部禁用", "disable all label");
         Sync();
@@ -213,6 +241,7 @@ internal static class RuleTests
         check(rows.Count(r => r.Visible) == 1 && !guest.AnyProgress && !guest.AnyItems && !guest.AnyActors &&
             !guest.CompassView.Enabled && !guest.RadarView.Enabled && !guest.SceneEnabled &&
             !guest.AnyEffects && !guest.AnyLight && guest[Key.Sprint] == 1, "all disabled");
+        check(Option.All.Where(o => o.OutlineWidth).All(o => guest[o.Key] == o.Max), "disable all preserves local widths");
         var props = room.Players[1].CustomProperties;
         string key = props.Keys.Single();
         string raw = props[key];
@@ -231,9 +260,9 @@ internal static class RuleTests
         check(Option.All.All(o => guest[o.Key] == o.Max), "leave restores");
         PhotonPoller._instance = null;
         mod.Reset();
-        foreach (var o in Option.All)
+        foreach (var o in governed)
         {
-            var row = groups[o.Page].Child.Items.OfType<ChoiceSetting>().Single(it => it.Label.Key == o.Label);
+            var row = RulePage(o).Items.OfType<ChoiceSetting>().Single(it => it.Label.Key == o.Label);
             check(row.Display() == "房客自定", "reset policy " + o.Key);
         }
     }

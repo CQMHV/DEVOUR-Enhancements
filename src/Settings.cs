@@ -156,29 +156,42 @@ internal sealed partial class Settings : IDisposable
     public IDisposable Register(string id) =>
         SettingsMenu.Register(id, Text["mod.name"], mod =>
         {
-            PageBuilder[] pages =
-            [
-                mod.AddPage(Text["page.flashlight"]),
-                mod.AddPage(Text["page.movement"]),
-                mod.AddPage(Text["page.effects"]),
-                mod.AddPage(Text["page.indicators"]),
-                mod.AddPage(Text["page.progress"]),
-                mod.AddPage(Text["page.survival"])
-            ];
-            pages[3].AddSubpage(Text["page.highlights"], page =>
-            {
-                foreach (var option in Option.All.Where(o => o.Page == 3)) PersonalRow(page, option);
-            });
-            pages[3].AddSubpage(Text["page.compass"], AddCompass);
-            pages[3].AddSubpage(Text["page.radar"], AddRadar);
-            pages[3].AddSubpage(Text["page.routes"], AddRoutes);
-            pages[3].AddSubpage(Text["page.colors"], AddColors);
-            foreach (var o in Option.All.Where(o => o.Page != 3 && !o.Indicator))
-                PersonalRow(pages[o.Page], o);
-            pages[5].AddToggle(Text["match.doors"], false, () => UnlockDoors, value => unlockDoors.Value = value);
+            AddCategories((title, build) => build(mod.AddPage(title)));
             AddRules(mod.AddPage(Text["rule.title"]));
             AddEnvironment(mod.AddPage(Text["page.environment"]));
         });
+
+    // Both menus walk the same tree. A rule page replaces each personal
+    // control with its policy and leaves out presentation-only branches.
+    private void AddCategories(Action<LocalizedText, Action<PageBuilder>> add,
+        Action<PageBuilder, Option> rule = null)
+    {
+        bool personal = rule == null;
+        Action<PageBuilder, Option> row = rule ?? PersonalRow;
+        void Rows(PageBuilder page, int section)
+        {
+            foreach (var option in Option.All)
+                if (option.Page == section && (personal || option.HasRule)) row(page, option);
+        }
+
+        add(Text["page.flashlight"], page => Rows(page, 0));
+        add(Text["page.movement"], page => Rows(page, 1));
+        add(Text["page.effects"], page => Rows(page, 2));
+        add(Text["page.indicators"], page =>
+        {
+            page.AddSubpage(Text["page.highlights"], child => Rows(child, 3));
+            page.AddSubpage(Text["page.compass"], child => AddCompass(child, row, personal));
+            page.AddSubpage(Text["page.radar"], child => AddRadar(child, row, personal));
+            page.AddSubpage(Text["page.routes"], child => AddRoutes(child, row, personal));
+            if (personal) page.AddSubpage(Text["page.colors"], AddColors);
+        });
+        add(Text["page.progress"], page => Rows(page, 4));
+        add(Text["page.survival"], page =>
+        {
+            Rows(page, 5);
+            if (personal) page.AddToggle(Text["match.doors"], false, () => UnlockDoors, value => unlockDoors.Value = value);
+        });
+    }
 
     private void PersonalRow(PageBuilder page, Option o)
     {

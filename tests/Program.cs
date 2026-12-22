@@ -19,6 +19,12 @@ using var settings = new Settings(config);
 LocalizationApi.Report = error => throw error;
 foreach (var o in Option.All)
 {
+    if (!o.HasRule)
+    {
+        Check(o.OutlineWidth && !config.Entries.ContainsKey(("HostRules", o.Key.ToString())) &&
+            !config.Entries.ContainsKey(("HostValues", o.Key.ToString())), "appearance has no room policy");
+        continue;
+    }
     var policy = (ConfigEntry<Policy>)config.Entries[("HostRules", o.Key.ToString())];
     var domain = (AcceptableValueBase)policy.Description.AcceptableValues;
     Check(domain.IsValid(Policy.Cap) == o.Cappable && domain.IsValid(Policy.Fixed) && !domain.IsValid((Policy)19) &&
@@ -49,7 +55,7 @@ LocalizationApi.Publish("chinese");
 Check(config.Saves == 2 && mod.Title.Value == "辅助功能" && settings[Key.Sprint] == 2.5f &&
     sprint.Description.Description.Contains("奔跑速度") && sprint.Description.AcceptableValues == rangeBefore,
     "change language without touching settings or limits");
-Check(config.Entries.Count == 252 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
+Check(config.Entries.Count == 246 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
     "all configurations described");
 Check(config.Entries[("Highlights", "HighlightDistance")].Description.Description == "高亮显示的最大距离，单位为米。",
     "distance description applies to both highlight modes");
@@ -59,7 +65,7 @@ config.SaveOnConfigSet = false;
 LocalizationApi.Publish("english");
 Check(config.Saves == 2 && sprint.Description.Description.Contains("Sprint speed"), "manual save honored");
 mod.Reset();
-Check(mod.Pages.Select(p => p.Items.Count).SequenceEqual(new[] { 8, 5, 10, 5, 6, 7, 10, 2 }), "menu sections");
+Check(mod.Pages.Select(p => p.Items.Count).SequenceEqual(new[] { 8, 5, 10, 5, 6, 7, 7, 2 }), "menu sections");
 var environment = mod.Pages.Single(page => page.Title.Key == "page.environment");
 Check(environment.Title.Value == "Environment settings" &&
     environment.Items.Select(row => row.Label.Key).SequenceEqual(new[] { "match.boss", "match.minion" }) &&
