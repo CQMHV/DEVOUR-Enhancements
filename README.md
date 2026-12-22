@@ -63,7 +63,7 @@ Open **Entity indicators**. Highlights, Tactical compass and Radar minimap each 
 
 **Indicator colors** changes one category across all three displays. Choose a preset, use the RGB sliders or paste `#RRGGBB`. Confirm with **Apply**. Back discards the draft. Flashlight RGB multipliers remain separate.
 
-**Highlights** cycle through Game default, Visible only and Through walls. Visible only uses the game's depth test. Transparent objects can still show outlines. Teammate, boss and minion widths default to 3, 6 and 5 and adjust from 1 to 10. The last metre fades actor outlines. The local character is excluded. Crawling, knockout and purgatory use normal game behavior.
+**Highlights** cycle through Game default, Visible only and Through walls. Visible only uses the game's depth test. Transparent objects can still show outlines. Teammate, boss and minion widths default to 3, 6 and 5 and adjust from 1 to 10. The last metre fades actor outlines. The local character is excluded. Highlights, compass, radar and target progress remain available while downed. They hide in purgatory and during carries and jumpscares.
 
 An **inverted pentagram inside a circle** marks all offerings on the compass and radar. These include goats, rats, spider eggs, ritual books, pigs, wandering and cleaned heads, Carnival dolls with or without heads, and loose doll heads. Bait and ordinary supplies stay under Regular items. Collectables such as Inn petals use a four-pointed star. A newly dropped object can take about 0.75 seconds to appear. Picking up, consuming or losing a tracked object removes its marker when the local game reports the change.
 

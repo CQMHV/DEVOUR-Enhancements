@@ -389,6 +389,17 @@ internal static class ProgressTests
         Tick();
         check(Active().Length == 2 && GameObject.Widgets.Count == allocated &&
             Label(bars[0], "Action").font == nativeText.font, "pool and native font restored");
+        owner.Crawling = true;
+        Tick();
+        check(Active().Length == 1 && Label(Active()[0], "Amount").text == "25%",
+            "downed player still sees the web but no personal injury ring");
+        owner.purgatoryState.Active = true;
+        Tick();
+        check(Active().Length == 0, "hide target rings in purgatory");
+        owner.purgatoryState.Active = false;
+        Tick();
+        check(Active().Length == 1, "resume target rings when returning downed");
+        owner.Crawling = false;
         web.entity.IsAttached = false;
         owner.poisonAttribute.Value = 0;
         Tick();

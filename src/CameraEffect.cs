@@ -10,8 +10,7 @@ namespace Devour.Enhancements;
 internal abstract class CameraEffect : IDisposable
 {
     protected readonly Player Player;
-    protected bool CanHighlight => !Player.Owner.IsCrawling() && !Player.Owner.IsBeingKnockedOut() &&
-        Player.Owner.purgatoryState?.Active != true;
+    protected bool CanHighlight => Player.CanDisplayIndicators;
     private readonly Callback start, finish;
     private Camera active;
     private bool failed;

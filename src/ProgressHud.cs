@@ -63,7 +63,7 @@ internal sealed class ProgressHud : IDisposable
         if (failed || !settings.AnyProgress) { Hide(); return; }
         if (!ui) { Hidden("no-ui"); return; }
         if (!player.Camera || !player.Camera.isActiveAndEnabled) { Hidden("camera-inactive"); return; }
-        if (!ProgressSource.Ready(Owner)) { Hidden("player-unavailable"); return; }
+        if (!player.CanDisplayIndicators) { Hidden("player-unavailable"); return; }
         if (ui.UIOpen()) { Hidden("menu-open"); return; }
         if (!ui.messageMonitorCanvasGroup || string.IsNullOrEmpty(LocalizationApi.CurrentLanguage))
         {
@@ -93,7 +93,7 @@ internal sealed class ProgressHud : IDisposable
         try
         {
             var ui = Owner.gameUI;
-            if (!ui || !ProgressSource.Ready(Owner) || ui.UIOpen() || !monitor.m_LongInteractIcon ||
+            if (!ui || !player.CanDisplayIndicators || ui.UIOpen() || !monitor.m_LongInteractIcon ||
                 !monitor.m_LongInteractIconBG || !monitor.m_Text || !monitor.m_Text.font ||
                 !monitor.transform.parent || string.IsNullOrEmpty(LocalizationApi.CurrentLanguage))
             {

@@ -120,7 +120,8 @@ internal static class HighlightTests
                 owner.Knockout = condition == "knockout";
                 owner.purgatoryState.Active = condition == "purgatory";
                 Draw();
-                check(!Highlighted(near) && !Highlighted(far), "yield to " + condition);
+                bool visible = condition != "purgatory";
+                check(Highlighted(near) == visible && Highlighted(far) == visible, "item outlines during " + condition);
                 End();
             }
             owner.purgatoryState.Active = false;

@@ -43,7 +43,7 @@ internal sealed partial class NavigationHud : IDisposable
     private bool Ready()
     {
         var owner = player.Owner;
-        if (!ProgressSource.Ready(owner) || owner.purgatoryState?.Active == true || !player.Camera ||
+        if (!player.CanDisplayIndicators || !player.Camera ||
             !player.Camera.isActiveAndEnabled || string.IsNullOrEmpty(LocalizationApi.CurrentLanguage)) return false;
         var match = owner.m_Survival;
         if (match && (match.m_endingPlaying || match.m_startingToPlayFailEnding)) return false;

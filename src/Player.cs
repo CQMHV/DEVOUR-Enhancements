@@ -16,6 +16,10 @@ internal sealed class Player(Settings settings)
     private Override<float> force;
     public NolanBehaviour Owner { get; private set; }
     public Camera Camera { get; private set; }
+    // A downed player still has a viewpoint, even when they cannot act.
+    internal bool CanDisplayIndicators => Owner && Owner.isActiveAndEnabled &&
+        Owner.purgatoryState?.Active != true && !Owner.IsBeingCarried() && !Owner.jumpScareActive;
+
     internal EntityIndex Entities { get; } = new();
 
     public void Tick()

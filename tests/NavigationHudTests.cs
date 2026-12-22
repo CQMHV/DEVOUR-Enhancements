@@ -310,6 +310,18 @@ internal static class NavigationHudTests
             MapIcons().First().rectTransform.anchoredPosition.x > 0 && MapIcons().First().rectTransform.anchoredPosition.y > 0 &&
             MapIcons().ElementAt(1).rectTransform.anchoredPosition.y - MapIcons().First().rectTransform.anchoredPosition.y == 25,
             "radar includes proximity alerts");
+        foreach (var state in new[] { "knockout", "crawl", "purgatory", "returned", "revived" })
+        {
+            owner.Knockout = state == "knockout";
+            owner.Crawling = state is "crawl" or "purgatory" or "returned";
+            owner.purgatoryState.Active = state == "purgatory";
+            Tick();
+            if (state == "purgatory")
+                check(!top.activeInHierarchy && !map.activeInHierarchy, "purgatory overrides crawling");
+            else
+                check(top.activeInHierarchy && map.activeInHierarchy && Icons().Any() && MapIcons().Any(),
+                    "compass and radar retain markers during " + state);
+        }
         var pingPage = mod.Pages[3].Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.pings").Child;
         ToggleSetting PingToggle(string key) => pingPage.Items.OfType<ToggleSetting>().Single(t => t.Label.Key == "ping." + key);
         var pingDuration = pingPage.Items.OfType<SliderSetting>().Single(x => x.Label.Key == "ping.duration");

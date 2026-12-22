@@ -329,7 +329,22 @@ internal static class ActorTests
             minions[1].allowOcclusionWhenDynamic, "missing post-render preserves original state");
         player.Owner.Crawling = true;
         Draw();
-        check(camera.Buffer == null && activeMeshes.All(mesh => !mesh), "respect native crawl rendering and free meshes");
+        check(camera.Buffer != null && calls.Any(c => c.Mesh.Source == lod) &&
+            calls.Any(c => c.Mesh.Source == minions[0]) && calls.Any(c => c.Mesh.Source == replacement),
+            "retain boss, minion and teammate outlines while crawling");
+        End();
+        player.Owner.purgatoryState.Active = true;
+        Draw();
+        check(camera.Buffer == null && activeMeshes.All(mesh => !mesh), "release actor outlines in purgatory");
+        End();
+        player.Owner.purgatoryState.Active = false;
+        Draw();
+        check(camera.Buffer != null, "resume actor outlines when returning downed");
+        End();
+        player.Owner.Carried = true;
+        Draw();
+        check(camera.Buffer == null && activeMeshes.All(mesh => !mesh), "release outlines during carry");
+        player.Owner.Carried = false;
         End();
         player.Owner.Crawling = false;
         var respawned = Skin(remote.transform);
