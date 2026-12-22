@@ -64,6 +64,7 @@ internal sealed partial class Settings
         ? new ViewLimits(ReadModes(Key.RadarBosses), this[Key.RadarDistance], RadarStyle.Height) : default;
 
     internal enum Corner { TopLeft, TopRight, BottomLeft, BottomRight }
+    private const Corner DefaultCorner = Corner.TopRight;
     private ConfigEntry<Corner> corner;
     private ConfigEntry<bool> north;
     private ConfigEntry<float> diameter, opacity;
@@ -75,7 +76,7 @@ internal sealed partial class Settings
 
     private void BindRadar(ConfigFile config, List<(ConfigEntryBase, LocalizedText)> entries)
     {
-        corner = config.Bind("Radar", "Position", Corner.TopLeft, string.Empty);
+        corner = config.Bind("Radar", "Position", DefaultCorner, string.Empty);
         north = config.Bind("Radar", "NorthUp", false, string.Empty);
         diameter = config.Bind("Radar", "Size", 200f, new ConfigDescription(string.Empty, new AcceptableValueRange<float>(140, 340)));
         opacity = config.Bind("Radar", "Opacity", 85f, new ConfigDescription(string.Empty, new AcceptableValueRange<float>(30, 100)));
@@ -94,7 +95,7 @@ internal sealed partial class Settings
             child.AddChoice(Text["radar.orientation"], new[] { Text["radar.rotate"], Text["radar.north"] }, 0,
                 () => NorthUp ? 1 : 0, value => north.Value = value == 1);
             child.AddChoice(Text["radar.position"], Enum.GetValues<Corner>().Select(c => Text["radar." + c]).ToArray(),
-                (int)Corner.TopLeft, () => (int)Position, i => corner.Value = (Corner)i);
+                (int)DefaultCorner, () => (int)Position, i => corner.Value = (Corner)i);
             child.AddSlider(Text["radar.size"], 140, 340, 10, 200, () => Diameter, v => diameter.Value = v);
             child.AddFormattedSlider(Text["view.opacity"], 30, 100, 5, 85, () => Opacity * 100,
                 v => opacity.Value = v, v => $"{v:0}%");

@@ -17,8 +17,9 @@ internal sealed partial class NavigationHud
         bool upper = settings.Position is Corner.TopLeft or Corner.TopRight;
         float inset = (radius + 32) * unit;
         float drop = top && upper && (diameter + 65) * unit > width * .215f ? 126 * unit : 0;
+        if (left && upper) drop = Math.Max(drop, SupplyBar.Bottom);
         float x = (left ? -1 : 1) * (width / 2 - inset);
-        float y = upper ? Math.Max(0, height / 2 - inset - drop) : -height / 2 + inset;
+        float y = upper ? Math.Max(-height / 2 + inset, height / 2 - inset - drop) : -height / 2 + inset;
         radar.Begin(face, monitor.m_Text.fontStyle, x, y, unit);
         var white = new Color(Ivory.r, Ivory.g, Ivory.b, alpha);
         float canvas = diameter / NavigationBrush.Radius;

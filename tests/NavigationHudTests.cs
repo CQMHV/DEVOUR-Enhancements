@@ -291,7 +291,7 @@ internal static class NavigationHudTests
         Tick();
         check(Active("Label").Any(o => o.GetComponent<Text>().text == "N"), "live HUD translation");
         var top = Root();
-        check(!settings.RadarView.Enabled && settings.Position == Settings.Corner.TopLeft && !settings.NorthUp &&
+        check(!settings.RadarView.Enabled && settings.Position == Settings.Corner.TopRight && !settings.NorthUp &&
             !GameObject.Widgets.Any(g => g.Name == "Radar"), "no radar cost until enabled");
         mod.Reset();
         Set(Key.Radar, 1);
@@ -316,8 +316,36 @@ internal static class NavigationHudTests
         IEnumerable<Image> MapIcons() => GameObject.Widgets.Where(o => o.Name == "Symbol" && o.activeInHierarchy &&
             o.transform.IsChildOf(map.transform) && o.transform.Parent.gameObject.Name == "Markers").Select(o => o.GetComponent<Image>());
         check(top.activeInHierarchy && map.activeInHierarchy && MapIcons().Count() == 2 &&
+            MapIcons().First().rectTransform.anchoredPosition.x > 0 && MapIcons().First().rectTransform.anchoredPosition.y > 0 &&
             MapIcons().Last().rectTransform.anchoredPosition.y - MapIcons().First().rectTransform.anchoredPosition.y == 25,
             "radar has only center and target, no extra threat effects");
+        var originalRadar = MapIcons().First().rectTransform.anchoredPosition;
+        var supplyUI = SupplyTests.Interface();
+        supplyUI.heldItemCanvasGroup.transform.SetParent(bounds, false);
+        var pack = new SupplyInventory();
+        pack.Load(0, new SupplyItem("SurvivalPig", 1));
+        pack.Load(1, new SupplyItem("SurvivalGasoline", 5));
+        pack.Load(9, new SupplyItem("SurvivalBone", 5));
+        pack.Finish(9, 1);
+        var supplies = new SupplyBar();
+        var priorFont = LocalizationApi.LanguageFont;
+        LocalizationApi.LanguageFont = monitor.m_Text.font;
+        supplies.Show(supplyUI, pack, 10);
+        Tick();
+        check(SupplyBar.Bottom == 195 && MapIcons().First().rectTransform.anchoredPosition == originalRadar,
+            "full-height inventory leaves the default upper-right radar in place");
+        for (int i = 0; i < 3; i++) corner.Advance();
+        Tick();
+        var leftRadar = MapIcons().First().rectTransform.anchoredPosition;
+        check(settings.Position == Settings.Corner.TopLeft && leftRadar.x < 0 &&
+            bounds.rect.height / 2 - leftRadar.y - settings.Diameter / 2 - 24 >= SupplyBar.Bottom,
+            "a manually placed left radar keeps its heading outside the inventory quantities");
+        corner.Reset();
+        Tick();
+        check(MapIcons().First().rectTransform.anchoredPosition == originalRadar,
+            "the radar immediately returns to the fixed upper right on reset");
+        supplies.Clear();
+        LocalizationApi.LanguageFont = priorFont;
         IEnumerable<Image> Backdrop() => GameObject.Widgets.Where(g => g.Name == "Symbol" &&
             g.activeInHierarchy && g.transform.IsChildOf(map.transform) && g.transform.Parent.gameObject.Name == "Background")
             .Select(o => o.GetComponent<Image>());
@@ -363,6 +391,9 @@ internal static class NavigationHudTests
         diameter.Reset();
         player.Camera.transform.forward = new(1, 0, 0);
         corner.Advance();
+        check(settings.Position == Settings.Corner.BottomLeft, "manual radar position remains independent");
+        corner.Reset();
+        check(settings.Position == Settings.Corner.TopRight, "reset returns the radar to the upper right");
         north.Advance();
         Tick();
         check(!top.activeInHierarchy && map.activeInHierarchy && MapIcons().Count() == 2 &&
