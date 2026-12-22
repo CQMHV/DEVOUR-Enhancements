@@ -57,6 +57,7 @@ namespace Devour.Enhancements
 {
     internal class Plugin
     {
+        public static Settings Options { get; set; }
         public static readonly List<string> Messages = new();
         public static void LogError(Exception e) => throw new Exception("Unexpected error", e);
         public static void LogInfo(string message) => Messages.Add(message);
@@ -120,7 +121,7 @@ namespace UnityEngine
                     part.transform.IsChildOf(root.transform) && (inactive || part.gameObject.activeInHierarchy)));
             return objects.Distinct().OfType<T>().ToArray();
         }
-        public T GetComponent<T>() where T : class => Component as T ?? Children.OfType<T>().FirstOrDefault();
+        public T GetComponent<T>() where T : class => this as T ?? Component as T ?? Children.OfType<T>().FirstOrDefault();
     }
     internal static partial class Time { public static float unscaledTime { get; set; } }
     internal class Transform : Object
@@ -221,6 +222,8 @@ namespace UnityEngine
     }
     internal record struct Vector3(float x, float y, float z)
     {
+        public static Vector3 up => new(0, 1, 0);
+        public static Vector3 operator +(Vector3 a, Vector3 b) => new(a.x+b.x, a.y+b.y, a.z+b.z);
         public static Vector3 one => new(1, 1, 1);
         public static Vector3 operator *(Vector3 v, float f) => new(v.x*f, v.y*f, v.z*f);
         public static Vector3 operator -(Vector3 a, Vector3 b) => new(a.x-b.x, a.y-b.y, a.z-b.z);
@@ -441,7 +444,7 @@ namespace Opsive.UltimateCharacterController.Character
 }
 namespace Photon.Bolt
 {
-    internal class BoltEntity : MonoBehaviour
+    internal partial class BoltEntity : MonoBehaviour
     {
         public bool IsAttached, HasControl, IsOwner, IsControlled;
         public NetworkId NetworkId;
@@ -489,10 +492,11 @@ internal class Outline : MonoBehaviour
     public bool IsSetup() => Ready && outlineFillMaterial && renderers != null;
     public void Update() => Rendered = OutlineMode;
 }
-internal class SurvivalInteractable : MonoBehaviour
+internal class SurvivalInteractable : ObjectInteractable
 {
+    public string prefabName { get; set; }
     public bool startingCarry, Available = true;
-    public class InteractState { public bool DisableInteract { get; set; } }
+    public class InteractState { public bool DisableInteract { get; set; } public string Metadata { get; set; } }
     public InteractState interactObjectState { get; set; }
     public bool IsInteractable() => Available;
 }

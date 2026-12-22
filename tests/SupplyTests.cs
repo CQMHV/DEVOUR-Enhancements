@@ -8,6 +8,7 @@ internal static partial class SupplyTests
 
     internal static void Run(Action<bool, string> check)
     {
+        Gameplay(check);
         var pack = new SupplyInventory();
         pack.Observe(Pig);
         check(!pack.CanStack(Pig, Three) && !pack.CanAdd(SupplyKind.Egg, Three), "one offering includes the hand");
@@ -78,7 +79,23 @@ internal static partial class SupplyTests
             for (int i = 0; i < 500; i++) inventory.AddCopy(Kit);
             check(inventory.CanStack(Kit, new(21, 2)), "unlimited stack");
             inventory.Select(0);
+            var state = SupplySnapshot.Encode(12, inventory);
+            check(SupplySnapshot.TryRead(state, 12, inventory.Revision, out var copy) &&
+                copy.Hand == name && copy[1] == new SupplyItem(Kit, 501), "owner snapshot includes metadata " + name);
+            check(!SupplySnapshot.TryRead(state, 13, 0, out _) && !SupplySnapshot.TryRead(state, 12, inventory.Revision + 1, out _) &&
+                !SupplySnapshot.TryRead(state.AsSpan(0, state.Length - 1), 12, 0, out _), "wrong player, old or truncated snapshot");
+            state[17] = 10;
+            check(!SupplySnapshot.TryRead(state, 12, 0, out _), "invalid slot");
         }
         check(SupplyItem.Identify("Key-Farm") == SupplyKind.None && SupplyItem.Identify("Door") == SupplyKind.None, "keys and interactions excluded");
+        var pickup = new SupplyRequest(SupplyRequest.Pickup, 22, 33, Three, false, 123);
+        var bytes = pickup.Encode();
+        check(SupplyRequest.TryRead(bytes, out var received) && received == pickup, "stack request roundtrip");
+        check(!SupplyRequest.TryRead(bytes.AsSpan(1), out _) &&
+            !SupplyRequest.TryRead((pickup with { Player = 0 }).Encode(), out _) &&
+            !SupplyRequest.TryRead((pickup with { Limits = new(22, 10) }).Encode(), out _) &&
+            !SupplyRequest.TryRead((pickup with { Limits = new(5, 11) }).Encode(), out _) &&
+            !SupplyRequest.TryRead((pickup with { Action = SupplyRequest.Select, Item = 3 }).Encode(), out _) &&
+            !SupplyRequest.TryRead((pickup with { Action = 5 }).Encode(), out _), "invalid supply requests");
     }
 }

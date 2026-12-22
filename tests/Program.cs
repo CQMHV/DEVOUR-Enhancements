@@ -30,23 +30,6 @@ foreach (var o in Option.All)
 Check(settings[Key.HighlightDistance] == 20, "fresh highlight range");
 Check(Supplies.Battery(40, 36, 0, true) == 40 && Supplies.Battery(40, 36, .5f, true) == 38 &&
     Supplies.Battery(40, 45, 0, true) == 45 && Supplies.Battery(40, 36, 0, false) == 36, "drain only");
-Check(Supplies.CanStack("SurvivalHay", "SurvivalHay", 0, 2) &&
-    !Supplies.CanStack("SurvivalHay", "SurvivalHay", 1, 2) &&
-    Supplies.CanStack("SurvivalFirstAid", "SurvivalFirstAid", 500, Supplies.Unlimited) &&
-    !Supplies.CanStack("SurvivalGoat", "SurvivalGoat", 0, Supplies.Unlimited) &&
-    !Supplies.CanStack("SurvivalHay", "SurvivalBone", 0, 2), "stack limits and identity");
-Check(Supplies.ReturnExtra(1, 1, "hay", "hay", true) &&
-    Supplies.ReturnExtra(2, 5, "kit", "hay", true) &&
-    Supplies.ReturnExtra(100, Supplies.Unlimited, "", "hay", false) &&
-    !Supplies.ReturnExtra(4, 5, "", "hay", true) &&
-    !Supplies.ReturnExtra(0, 1, "", "hay", false), "return excess on cap, swap, down or disconnect");
-var pickup = new SupplyFrame(SupplyFrame.Pickup, 22, 33, Supplies.Unlimited, false);
-var bytes = pickup.Encode();
-Check(SupplyFrame.TryRead(bytes, out var received) && received == pickup, "stack request roundtrip");
-Check(!SupplyFrame.TryRead(bytes.AsSpan(1), out _) &&
-    !SupplyFrame.TryRead((pickup with { Player = 0 }).Encode(), out _) &&
-    !SupplyFrame.TryRead((pickup with { Limit = 22 }).Encode(), out _) &&
-    !SupplyFrame.TryRead((pickup with { Action = 4 }).Encode(), out _), "invalid frame");
 SupplyTests.Run(Check);
 var hold = new Supplies.Hold();
 for (int i = 0; i < 16; i++) Check(!hold.Advance(10, i / 4f), "hold duration");
@@ -66,7 +49,7 @@ LocalizationApi.Publish("chinese");
 Check(config.Saves == 2 && mod.Title.Value == "辅助功能" && settings[Key.Sprint] == 2.5f &&
     sprint.Description.Description.Contains("奔跑速度") && sprint.Description.AcceptableValues == rangeBefore,
     "change language without touching settings or limits");
-Check(config.Entries.Count == 265 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
+Check(config.Entries.Count == 268 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
     "all configurations described");
 Check(config.Entries[("Highlights", "HighlightDistance")].Description.Description == "高亮显示的最大距离，单位为米。",
     "distance description applies to both highlight modes");
@@ -76,7 +59,7 @@ config.SaveOnConfigSet = false;
 LocalizationApi.Publish("english");
 Check(config.Saves == 2 && sprint.Description.Description.Contains("Sprint speed"), "manual save honored");
 mod.Reset();
-Check(mod.Pages.Select(p => p.Items.Count).SequenceEqual(new[] { 8, 5, 10, 5, 6, 3, 10 }), "menu sections");
+Check(mod.Pages.Select(p => p.Items.Count).SequenceEqual(new[] { 8, 5, 10, 5, 6, 5, 10 }), "menu sections");
 var outlines = ((SubpageSetting)mod.Pages[3].Items[0]).Child;
 var compassPage = ((SubpageSetting)mod.Pages[3].Items[1]).Child;
 Page IndicatorPage(Option option)
@@ -218,13 +201,14 @@ foreach (var option in Option.All)
         {
             Key.ShadowLift or Key.HighlightCompression => "0%",
             Key.HighlightDistance or Key.CompassDistance or Key.RadarDistance or Key.SceneDistance => "20 米",
-            Key.Stack => "1", Key.Drain => "1×",
+            Key.Stack or Key.Slots => "1", Key.Drain => "1×",
             Key.BossOutlineWidth => "6",
             Key.MinionOutlineWidth => "5",
             Key.TeammateOutlineWidth => "3",
             _ => "1x"
         };
         if (option.Key == Key.Stack) Check(slider.Display(slider.Count) == "∞", "stack endpoint");
+        if (option.Key == Key.Slots) Check(slider.Display(slider.Count) == "10", "all ten number keys");
         if (option.Key == Key.Drain) Check(slider.Display(0) == "不消耗", "drain endpoint");
         Check(slider.Display(slider.Tick) == initial, "default " + option.Key);
         for (int tick = 0; tick <= slider.Count; tick++)

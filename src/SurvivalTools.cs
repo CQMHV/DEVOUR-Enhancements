@@ -10,9 +10,9 @@ using Attribute = Opsive.UltimateCharacterController.Traits.Attribute;
 
 namespace Devour.Enhancements;
 
-internal static class SurvivalTools
+internal static partial class SurvivalTools
 {
-    private const string ChannelName = "Devour.Enhancements.Supplies.1";
+    private const string ChannelName = "Devour.Enhancements.Supplies.2";
     private static UdpChannelName channel;
     private static NolanBehaviour local;
     private static Survival match;
@@ -22,7 +22,11 @@ internal static class SurvivalTools
     private static float nextHold, nextSearch, nextScan;
     private static SurvivalInteractable kit;
     private static ulong holding;
-    private static int count;
+    private static SupplyInventory view;
+    private static SupplyLimits requested;
+    private static ulong viewer;
+    private static float nextSync;
+    private static readonly SupplyBar bar = new();
     private static readonly Supplies.Hold preview = new();
     private static readonly SupplyLabel label = new();
     private static readonly Dictionary<ulong, Bag> bags = new();
@@ -42,6 +46,12 @@ internal static class SurvivalTools
         Prefix(typeof(NolanBehaviour), "OnPoisonDamage", nameof(AllowDamage));
         Prefix(typeof(SurvivalInteractable), "Interact", nameof(Interact));
         After(typeof(SurvivalInteractable), "CanInteract", nameof(CanInteract));
+        After(typeof(SurvivalMetadataInteractable), "CanInteract", nameof(CanInteract));
+        After(typeof(ManorCleanHeadInteractable), "CanInteract", nameof(CanInteract));
+        After(typeof(GoatInteractable), "CanInteract", nameof(CanInteract));
+        After(typeof(GoatMetadataInteractable), "CanInteract", nameof(CanInteract));
+        Prefix(typeof(InGameHelpers), "CreateDroppedObject", nameof(BeforeDrop));
+        Prefix(typeof(Emote), "CanStartAbility", nameof(AllowEmote));
         After(typeof(GlobalEventListenerBase), "BoltStartBeginInvoke", nameof(Start));
         After(typeof(GlobalEventListenerBase), "BoltShutdownBeginInvoke", nameof(Reset));
         After(typeof(GlobalEventListenerBase), "StreamDataReceivedInvoke", nameof(Receive));
@@ -78,7 +88,11 @@ internal static class SurvivalTools
         bags.Clear();
         local = null;
         match = null;
-        count = 0;
+        viewer = 0;
+        requested = default;
+        nextSync = 0;
+        view = null;
+        bar.Clear();
         holding = 0;
         kit = null;
         preview.Advance(0, 0);
@@ -134,15 +148,29 @@ internal static class SurvivalTools
         item.m_BoltEntity && item.m_BoltEntity.IsAttached && !item.startingCarry &&
         item.interactObjectState != null && !item.interactObjectState.DisableInteract && item.IsInteractable();
 
-    private static bool StackTarget(SurvivalInteractable item, GameObject actor) =>
-        local && Available && (Authority || Settings.HasHostRules) &&
-        Settings[Key.Stack] > 1 && actor == local.gameObject && local.entity && local.entity.IsAttached &&
-        ProgressSource.Ready(local) && Ground(item) &&
-        Supplies.CanStack(item.prefabName, local.state.CarryObjectName, count, (int)Settings[Key.Stack]);
+    private static bool Carries => Available && local && local.entity && local.entity.IsAttached &&
+        (Authority || Settings.HasHostRules) && view != null && viewer == local.entity.NetworkId.PackedValue;
 
-    private static void CanInteract(SurvivalInteractable __instance, GameObject __0, ref bool __result)
+    private static bool StackTarget(SurvivalInteractable item, GameObject actor) =>
+        Carries && actor == local.gameObject && view.CanStack(item.prefabName, Personal) &&
+        view.Hand == local.state.CarryObjectName && SwitchingAllowed(local) && Ground(item);
+
+    private static void CanInteract(ObjectInteractable __instance, GameObject __0, ref bool __result)
     {
-        try { if (!__result && StackTarget(__instance, __0)) __result = true; }
+        try
+        {
+            if (!Carries || __0 != local.gameObject) return;
+            var pickup = __instance.TryCast<SurvivalInteractable>();
+            if (pickup && StackTarget(pickup, __0)) { __result = true; return; }
+            if (!__result || Personal.Slots < 2) return;
+            string name;
+            if (__instance.TryCast<GoatMetadataInteractable>() is { } head) name = head.goatState?.Metadata;
+            else if (__instance.TryCast<GoatInteractable>() is { } animal) name = animal.prefabName;
+            else if (__instance.TryCast<SurvivalMetadataInteractable>() != null) name = pickup.interactObjectState?.Metadata;
+            else name = pickup?.prefabName;
+            var kind = SupplyItem.Identify(name);
+            if (kind != SupplyKind.None && !view.CanAdd(kind, Personal)) __result = false;
+        }
         catch (Exception e) { Report(e); }
     }
 
@@ -151,49 +179,57 @@ internal static class SurvivalTools
         try
         {
             if (!StackTarget(__instance, __0)) return true;
-            Request(SupplyFrame.Pickup, __instance.m_BoltEntity.NetworkId.PackedValue);
+            Request(SupplyRequest.Pickup, __instance.m_BoltEntity.NetworkId.PackedValue);
             return false;
         }
         catch (Exception e) { Report(e); return false; }
     }
 
+    private static bool BeforeDrop(string __2, BoltEntity __3, bool __4, BoltEntity __5)
+    {
+        try
+        {
+            if (!Available || !Authority || __4 || __5 || !__3 || !__3.IsAttached ||
+                !bags.TryGetValue(__3.NetworkId.PackedValue, out var bag)) return true;
+            // ObjectInteractable.OnEvent has set pendingCarryObjectNameHost
+            // only after accepting this exchange. Manual drops have no replacement.
+            return !bag.TryStow(__2);
+        }
+        catch (Exception e) { Report(e); return true; }
+    }
+
     private static void Request(byte action, ulong item)
     {
-        var frame = new SupplyFrame(action, local.entity.NetworkId.PackedValue, item,
-            (int)Settings[Key.Stack], Settings.Flag(Key.Rescue));
-        if (Authority) Handle(local, null, frame);
+        var request = new SupplyRequest(action, local.entity.NetworkId.PackedValue, item, Personal,
+            Settings.Flag(Key.Rescue), view?.Revision ?? 0);
+        if (Authority) Handle(local, null, request);
         else if (Settings.HasHostRules && channel != null && BoltNetwork.Server is { } server)
-            server.StreamBytes(channel, new Il2CppStructArray<byte>(frame.Encode()));
+            server.StreamBytes(channel, new Il2CppStructArray<byte>(request.Encode()));
     }
 
     private static void Receive(BoltConnection __0, UdpStreamData __1)
     {
         try
         {
-            if (!Available || !local || channel == null || __0 == null || __1?.Channel == null ||
+            if (!Available || channel == null || __0 == null || __1?.Channel == null ||
                 __1.Channel.Id != channel.Id || __1.Channel.Name != ChannelName) return;
             var data = __1.Data;
-            if (data == null || data.Length != SupplyFrame.Size) return;
+            if (data == null || data.Length > SupplySnapshot.MaxSize || Authority && data.Length != SupplyRequest.Size) return;
             var bytes = new byte[data.Length];
-            for (int i = 0; i < data.Length; i++) bytes[i] = data[i];
-            if (!SupplyFrame.TryRead(bytes, out var frame)) return;
+            for (int i = 0; i < bytes.Length; i++) bytes[i] = data[i];
             if (!Authority)
             {
-                if (__0.Pointer == BoltNetwork.Server?.Pointer && Settings.HasHostRules &&
-                    frame.Action == SupplyFrame.Count && local.entity && local.entity.IsAttached &&
-                    local.entity.NetworkId.PackedValue == frame.Player) count = (int)frame.Item;
+                if (__0.Pointer == BoltNetwork.Server?.Pointer && Settings.HasHostRules && local && local.entity &&
+                    local.entity.IsAttached && viewer == local.entity.NetworkId.PackedValue &&
+                    SupplySnapshot.TryRead(bytes, viewer, view?.Revision ?? 0, out var updated))
+                    view = updated;
                 return;
             }
-            if (frame.Action == SupplyFrame.Count) return;
-            foreach (var loader in Object.FindObjectsOfType<CharacterLoader>())
-            {
-                if (!loader || !loader.behaviour || loader.behaviour == local) continue;
-                var entity = loader.entity;
-                if (!entity || !entity.IsAttached || entity.NetworkId.PackedValue != frame.Player) continue;
-                if (!entity.IsOwner || !entity.IsController(__0)) return;
-                Handle(loader.behaviour, __0, frame);
-                return;
-            }
+            if (!SupplyRequest.TryRead(bytes, out var request)) return;
+            var entity = BoltNetwork.FindEntity(new NetworkId(request.Player));
+            if (!entity || !entity.IsAttached || !entity.IsOwner || !entity.IsController(__0)) return;
+            var player = entity.GetComponent<NolanBehaviour>();
+            if (player && player != local) Handle(player, __0, request);
         }
         catch (Exception e) { Report(e); }
     }
@@ -221,13 +257,25 @@ internal static class SurvivalTools
         !p.IsBeingKnockedOut() && !p.jumpScareActive && !p.m_beingRevivedBy &&
         string.IsNullOrEmpty(p.state.CarryObjectName);
 
-    private static void Handle(NolanBehaviour p, BoltConnection peer, SupplyFrame frame)
+    private static void Handle(NolanBehaviour p, BoltConnection peer, SupplyRequest frame)
     {
         if (!Available || !p || !p.entity || !p.entity.IsAttached || !p.entity.IsOwner) return;
         if (!bags.TryGetValue(frame.Player, out var bag))
             bags.Add(frame.Player, bag = new Bag(p, peer, frame.Player));
         if (bag.Owner != p || peer?.Pointer != bag.Peer?.Pointer) return;
-        if (frame.Action == SupplyFrame.Hold && frame.Item == 0)
+        bag.Requested = frame.Limits;
+        if (frame.Action == SupplyRequest.Sync)
+        {
+            bag.Update(true);
+            return;
+        }
+        if (frame.Action == SupplyRequest.Select)
+        {
+            bag.Switch((int)frame.Item, frame.Revision);
+            bag.Notify(true);
+            return;
+        }
+        if (frame.Action == SupplyRequest.Hold && frame.Item == 0)
         {
             bag.Hold.Advance(0, Time.time);
             return;
@@ -235,7 +283,7 @@ internal static class SurvivalTools
         if (Time.time >= nextScan) Scan();
         var item = world.GetValueOrDefault(frame.Item);
         if (!item || !item.m_BoltEntity || !item.m_BoltEntity.IsOwner || claimed.Contains(frame.Item)) return;
-        bool rescue = frame.Action == SupplyFrame.Hold;
+        bool rescue = frame.Action == SupplyRequest.Hold;
         if (rescue)
         {
             bool valid = CanRescue(p) && frame.Rescue && item.prefabName == "SurvivalFirstAid" &&
@@ -248,18 +296,30 @@ internal static class SurvivalTools
         }
         else
         {
-            int limit = peer == null ? (int)Settings[Key.Stack] : (int)Settings.Allowed(Key.Stack, frame.Limit);
-            if (!ProgressSource.Ready(p) || !Close(p, item, 3f) ||
-                !Supplies.CanStack(item.prefabName, p.state.CarryObjectName, bag.Extra, limit) ||
-                bag.Extra > 0 && bag.Name != item.prefabName) return;
+            if (!bag.Accepts(item.prefabName, frame.Revision) || !Close(p, item, 3f))
+            {
+                bag.Notify(true);
+                return;
+            }
         }
         var prefab = item.m_BoltEntity.PrefabId;
         string name = item.prefabName;
         var position = item.transform.position;
         var obj = item.m_BoltEntity.gameObject;
+        bool bait = !rescue && item.CompareTag("Hay");
         claimed.Add(frame.Item);
-        try { BoltNetwork.Destroy(obj); }
-        catch { claimed.Remove(frame.Item); throw; }
+        try
+        {
+            if (bait) match.onHayCarried(item.gameObject);
+            BoltNetwork.Destroy(obj);
+        }
+        catch
+        {
+            claimed.Remove(frame.Item);
+            if (bait && item && item.m_BoltEntity && item.m_BoltEntity.IsAttached)
+                match.onHayDropped(item.gameObject);
+            throw;
+        }
         if (rescue)
         {
             try
@@ -277,62 +337,8 @@ internal static class SurvivalTools
         }
         else
         {
-            bag.Name = name;
-            bag.Prefab = prefab;
-            bag.Limit = frame.Limit;
-            bag.Extra++;
+            bag.Pack.AddCopy(name);
             bag.Notify();
-        }
-    }
-
-    private sealed class Bag(NolanBehaviour owner, BoltConnection peer, ulong id)
-    {
-        internal readonly NolanBehaviour Owner = owner;
-        internal readonly BoltConnection Peer = peer;
-        internal readonly Supplies.Hold Hold = new();
-        internal int Extra, Limit;
-        internal PrefabId Prefab;
-        internal string Name;
-        private Vector3 position = owner.transform.position;
-        private float emptySince = -1;
-
-        internal void Notify()
-        {
-            if (Peer == null) count = Extra;
-            else if (Owner && Owner.entity && Owner.entity.IsAttached && Owner.entity.IsController(Peer))
-                Peer.StreamBytes(channel, new Il2CppStructArray<byte>(
-                    new SupplyFrame(SupplyFrame.Count, id, (ulong)Extra, 1, false).Encode()));
-        }
-
-        internal bool Update()
-        {
-            bool attached = Owner && Owner.entity && Owner.entity.IsAttached && Owner.entity.NetworkId.PackedValue == id;
-            if (attached) position = Owner.transform.position;
-            if (Extra == 0) return attached;
-            string held = attached ? Owner.state.CarryObjectName : null;
-            int max = Peer == null ? (int)Settings[Key.Stack] : (int)Settings.Allowed(Key.Stack, Limit);
-            bool release = Supplies.ReturnExtra(Extra, max, held, Name, attached && Owner.entity.IsOwner &&
-                ProgressSource.Ready(Owner) && (Peer == null || Owner.entity.IsController(Peer)));
-            if (release)
-            {
-                emptySince = -1;
-                if (BoltNetwork.Instantiate(Prefab, position + Vector3.up * .35f, Quaternion.identity))
-                {
-                    Extra--;
-                    Notify();
-                }
-                return true;
-            }
-            if (!string.IsNullOrEmpty(held)) { emptySince = -1; return true; }
-            // Allow a normal swap to finish before refilling the native slot.
-            if (emptySince < 0) emptySince = Time.time;
-            if (Time.time - emptySince < .35f) return true;
-            Owner.state.CarryObjectName = Name;
-            if (Owner.state.CarryObjectName != Name) return true;
-            Extra--;
-            emptySince = -1;
-            Notify();
-            return true;
         }
     }
 
@@ -346,17 +352,16 @@ internal static class SurvivalTools
         if (player && player.m_Survival != match) Clear();
         if (player) match = player.m_Survival;
         local = player;
-        if (!Available) { label.Clear(); return; }
-        if (Authority)
-            foreach (var (id, bag) in bags)
-                if (!bag.Update()) bags.Remove(id);
+        if (!Available) { label.Clear(); bar.Clear(); return; }
+        TickInventory(player);
         if (!player || !player.entity || !player.entity.IsAttached || !player.gameUI || player.gameUI.UIOpen())
         {
             if (holding != 0 && player && player.entity && player.entity.IsAttached)
-                Request(SupplyFrame.Hold, 0);
+                Request(SupplyRequest.Hold, 0);
             holding = 0;
             preview.Advance(0, Time.time);
             label.Clear();
+            bar.Clear();
             return;
         }
         bool rescue = Settings.Flag(Key.Rescue) && (Authority || Settings.HasHostRules) && CanRescue(player);
@@ -374,10 +379,9 @@ internal static class SurvivalTools
         {
             holding = next;
             nextHold = Time.time + .15f;
-            Request(SupplyFrame.Hold, next);
+            Request(SupplyRequest.Hold, next);
         }
         preview.Advance(next, Time.time);
-        label.Show(player, near ? Settings.CaptionForRescue + "  " + (int)(100 * preview.Progress) + "%" :
-            count > 0 && !string.IsNullOrEmpty(player.state.CarryObjectName) ? "×" + (count + 1) : null);
+        label.Show(player, near ? Settings.CaptionForRescue + "  " + (int)(100 * preview.Progress) + "%" : null);
     }
 }

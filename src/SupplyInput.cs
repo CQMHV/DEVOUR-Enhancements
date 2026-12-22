@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+using Opsive.UltimateCharacterController.UI;
+using UnityEngine;
+
+namespace Devour.Enhancements;
+
+internal static partial class SurvivalTools
+{
+    private static KeyCode Digit(int slot) => slot == 9 ? KeyCode.Alpha0 : KeyCode.Alpha1 + slot;
+
+    private static bool InventoryInput => Carries && Personal.Slots > 1 && local.gameUI &&
+        !local.gameUI.UIOpen() && !local.gameUI.EmotesIsOpen() && !local.gameUI.isVoteActive;
+
+    // A selection made in the V wheel uses a forced emote. Only suppress
+    // shortcuts from the local number row, never other players or the wheel.
+    private static bool AllowEmote(Emote __instance)
+    {
+        try
+        {
+            if (__instance.m_ForcedEmote != null || __instance.m_NolanBehaviour != local || !InventoryInput) return true;
+            for (int i = 0; i < Supplies.MaxSlots; i++)
+                if (Input.GetKey(Digit(i))) return false;
+        }
+        catch (Exception e) { Report(e); }
+        return true;
+    }
+
+    private static void TickInventory(NolanBehaviour player)
+    {
+        ulong id = player && player.entity && player.entity.IsAttached ? player.entity.NetworkId.PackedValue : 0;
+        bool authority = Authority;
+        var limits = Personal;
+        if (id != viewer || !authority && !Settings.HasHostRules)
+        {
+            viewer = id;
+            view = null;
+            requested = default;
+            nextSync = 0;
+            bar.Clear();
+        }
+
+        if (authority)
+        {
+            if (id != 0 && limits.Enabled && !bags.ContainsKey(id)) bags.Add(id, new Bag(player, null, id));
+            foreach (var (key, bag) in bags)
+                if (!bag.Update()) bags.Remove(key);
+            view = bags.GetValueOrDefault(id)?.Pack;
+        }
+        else if (id != 0 && Settings.HasHostRules && (limits.Enabled || requested.Enabled) &&
+            (limits != requested || view == null && Time.unscaledTime >= nextSync))
+        {
+            Request(SupplyRequest.Sync, 0);
+            nextSync = Time.unscaledTime + 1f;
+            requested = limits;
+        }
+
+        if (!limits.Enabled || !Carries || !ProgressSource.Ready(player) || !player.gameUI || player.gameUI.UIOpen() ||
+            !authority && (view.Hand ?? "") != (player.state.CarryObjectName ?? ""))
+        {
+            bar.Clear();
+            return;
+        }
+
+        if (view.Used > 1 && view.Active >= 0 && InventoryInput)
+        {
+            int slot = -1;
+            if (Input.anyKeyDown)
+                for (int i = 0; i < limits.Slots; i++)
+                    if (Input.GetKeyDown(Digit(i))) { slot = i; break; }
+            float wheel = Input.mouseScrollDelta.y;
+            if (slot < 0 && wheel != 0) slot = view.Next(wheel > 0 ? -1 : 1);
+            if (slot >= 0 && slot < limits.Slots && view.Active != slot && view[slot].Count > 0 &&
+                view.Hand == player.state.CarryObjectName && SwitchingAllowed(player))
+            {
+                var group = player.gameUI.messageMonitorCanvasGroup;
+                var monitor = group ? group.GetComponent<SurvivalMessageMonitor>() : null;
+                var progress = monitor?.m_LongInteractIcon;
+                if (!progress || !progress.isActiveAndEnabled || progress.fillAmount <= 0)
+                    Request(SupplyRequest.Select, (ulong)slot);
+            }
+        }
+        bar.Show(player.gameUI, view, limits.Slots);
+    }
+}

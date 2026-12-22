@@ -72,6 +72,8 @@ namespace UnityEngine
             return count;
         }
         public static Func<Vector3, Collider> Obstacle;
+        public static bool Linecast(Vector3 origin, Vector3 end, int layers, QueryTriggerInteraction mode) =>
+            Linecast(origin, end, out _, layers, mode);
         public static bool Linecast(Vector3 origin, Vector3 end, out RaycastHit hit, int layers, QueryTriggerInteraction mode)
         {
             hit = new RaycastHit { collider = Obstacle?.Invoke(end) };
@@ -111,7 +113,7 @@ namespace UnityEngine
     internal class RectTransform : Transform
     {
         public Vector3 localEulerAngles;
-        public Vector2 anchorMin, anchorMax, sizeDelta, anchoredPosition;
+        public Vector2 anchorMin, anchorMax, sizeDelta, anchoredPosition, pivot;
         public Vector3 localScale;
         public (float width, float height) rect => parent is RectTransform r && anchorMax == Vector2.one
             ? r.rect : (sizeDelta.x, sizeDelta.y);
@@ -177,7 +179,7 @@ namespace Opsive.UltimateCharacterController.UI
         public UnityEngine.UI.Text m_Text;
     }
 }
-internal class GameUI : MonoBehaviour
+internal partial class GameUI : MonoBehaviour
 {
     public CanvasGroup messageMonitorCanvasGroup;
     public CanvasGroup introModalCanvasGroup { get; set; }
@@ -190,18 +192,27 @@ internal class GameUI : MonoBehaviour
 namespace Photon.Bolt
 {
     internal record struct NetworkId(ulong PackedValue);
-    internal static class BoltNetwork
+    internal static partial class BoltNetwork
     {
         public static bool IsSinglePlayer, IsServer, IsRunning;
         public static BoltEntity FindEntity(NetworkId id) =>
             UnityEngine.Object.Scene.OfType<BoltEntity>().FirstOrDefault(b => b.NetworkId == id);
     }
-    internal class PlayerState { public float Poison; public string PlayerName { get; set; } }
+    internal class PlayerState
+    {
+        public float Poison;
+        public string PlayerName { get; set; }
+        public string CarryObjectName { get; set; }
+        public BoltEntity Reviving { get; set; }
+    }
     internal class ObjectState { public bool On = true; public BoltEntity HoldingPlayer; }
 }
 internal partial class CharacterLoader { public PlayerState state = new(); }
 internal class Survival : MonoBehaviour
 {
+    public readonly List<GameObject> Carried = [];
+    public void onHayCarried(GameObject item) => Carried.Add(item);
+    public void onHayDropped(GameObject item) => Carried.Remove(item);
     public bool m_endingPlaying { get; set; }
     public bool m_startingToPlayFailEnding { get; set; }
 }
@@ -210,7 +221,7 @@ internal partial class NolanBehaviour
     public Survival m_Survival { get; set; }
     public BoltEntity entity;
     public GameUI gameUI;
-    public AttributeValue<float> poisonAttribute = new();
+    public Opsive.UltimateCharacterController.Traits.Attribute poisonAttribute = new();
     public bool annaEnraged { get; set; }
     public bool Carried, jumpScareActive;
     public Transform transform = new GameObject("player").transform;

@@ -42,7 +42,7 @@ Missing a dependency prevents the plugin from loading. The settings follow the g
 | Visual effects | Adjust shadow lift and highlight compression independently (0–100%, both off by default). Disable grain, chromatic aberration, depth of field, distortion, vignette, bloom, motion blur or radial blur individually |
 | Entity indicators | Highlights, tactical compass, radar minimap, world routes and seven shared colors |
 | Action progress | Personal and teammate injuries and restraints, boss calming, UV damage to minions, obstacle destruction and calm status |
-| Survival | Gradual damage protection, stack limit and co-op self-revive |
+| Survival | Gradual damage protection, stack limit, carry slots and co-op self-revive |
 
 A multiplier of 1 preserves the game value. Ground movement uses crouch, sprint or walk in that order. The plugin scales acceleration during each motor calculation. Collisions, inertia and network corrections still affect speed. Light adjustments apply during local camera rendering. UV brightness leaves range and battery use unchanged. **UV drain** separately ranges from no drain to 2× and never replenishes spent energy.
 
@@ -122,10 +122,14 @@ In solo play and on the host, monster timers come from active AI tasks. With com
 ### Survival
 
 - **Ignore gradual damage** blocks accumulated damage. Instant knockouts, executions and team defeat still apply.
-- **Stack limit** starts at 1. Choose up to 20 or move one step farther for ∞. Pick up matching medkits, batteries, gasoline, bleach, fuses, hay, rotten food, bones or cake. After use or a drop, the next item moves into your hand. Switching types or going down drops extras. Keys and offerings stay separate.
+- **Stack limit** starts at 1. Choose up to 20 or move one step farther for ∞. Stack medkits, batteries, gasoline, bleach, fuses, hay, rotten food, bones or cake. After using or dropping one, you take the next copy first.
+- **Carry slots** starts at 1 and goes up to 10. Each type occupies one slot. The count includes the item in your hand. You can store one offering in its own slot. Switching preserves its state, including egg symbols and ritual book activation. Keys use the game's separate key list.
+- With three slots and a stack limit of five, a pig, five gasoline cans and five bones fill your inventory. Empty a slot before picking up another type. Going down, leaving the match or lowering a limit returns excess items to the ground.
+- The game keeps the held item and its use prompt in the upper left. The inventory below shows every carried item, including the one in hand, with a quantity under each icon. Each slot is half the width and height of the original icon. A gold underline marks the selected slot when using multiple slots.
+- Scroll to cycle through occupied slots or press **1–9, 0** to select slots 1–10. Press **V** for the emote wheel. Slot selection pauses during votes and hold actions. Returning to one slot restores number-key emotes.
 - **Self-revive (co-op)** starts off. Crawl to a medkit on the ground and hold Interact for four seconds to consume it. Releasing, moving away or switching kits resets the timer. A teammate reviving you, a team wipe or the ending sequence prevents self-revival.
 
-Co-op stacks and self-revival require matching installations on the host and participating client. The host checks the available supplies. These features still need live co-op verification.
+Co-op stacks, carry slots and self-revival require matching installations on the host and participating client. The host checks supplies and sends each inventory only to its owner. These features still need live co-op verification.
 
 ### Multiplayer rules
 
@@ -137,7 +141,7 @@ Configure **Multiplayer rules → All settings** before hosting. Choose **Per se
 | Disable | Restore ordinary game behavior or disable the extra indicator. Disabling width alone locks the default width. |
 | Match host | Follow changes to the host's personal value. |
 | Fixed value | Set a separate locked value for participating guests. |
-| Limit maximum | Set a ceiling on a highlight, compass, radar or world route visibility mode or range. Guests can choose less. |
+| Limit maximum | Cap carry slots or set a ceiling on a highlight, compass, radar or world route visibility mode or range. Guests can choose less. |
 
 For example, a 50 m Through walls preference limited to 20 m and Clear line of sight becomes 20 m and Clear line of sight. A 10 m Visible on screen preference stays unchanged. The guest sees their personal selection, room limit and effective value. Colors, radar orientation and size, route width, opacity and height thresholds stay local.
 

@@ -76,7 +76,7 @@ internal sealed partial class Settings : IDisposable
                 entries.Add((values[i], option switch
                 {
                     { Key: Key.HighlightDistance } => Text["config.distance"],
-                    { Key: Key.Stack or Key.ShadowLift or Key.HighlightCompression } => label,
+                    { Key: Key.Stack or Key.Slots or Key.ShadowLift or Key.HighlightCompression } => label,
                     { OutlineWidth: true } => Text.Bind("config.outlineWidth", label),
                     _ => Text.Bind("config.multiplier", label)
                 }));
@@ -189,6 +189,7 @@ internal sealed partial class Settings : IDisposable
         if (!Capped(o.Key)) return string.Empty;
         string Format(float value)
         {
+            if (o.Key == Key.Slots) return value.ToString("0");
             if (o.Distance) return FormattableString.Invariant($"{value:0}{Metres}");
             if (o.Key == Key.SceneMode) return Text.Get((RouteMode)(int)value switch
             {
@@ -237,7 +238,7 @@ internal sealed partial class Settings : IDisposable
             page.AddSlider(label, o.Min, o.Max, o.Step, o.Default, read, write, o switch
             {
                 { Distance: true } => Text["unit.metres"],
-                { OutlineWidth: true } => null,
+                { OutlineWidth: true } or { Key: Key.Slots } => null,
                 _ => Text["unit.multiplier"]
             });
     }

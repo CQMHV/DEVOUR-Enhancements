@@ -15,7 +15,7 @@
         <Compile Include="../../DEVOUR-ModSettingsMenu/src/SettingsMenu.cs"/>
         <Compile Include="../../DEVOUR-ModSettingsMenu/src/ColorValue.cs"/>
         <Compile Include="../src/Entity*.cs"/>
-        <Compile Include="../src/SupplyInventory.cs"/>
+        <Compile Include="../src/Supply*.cs;../src/SurvivalTools.cs"/>
         <Compile Include="../src/Navigation*.cs"/>
         <Compile Include="../src/SnapshotChannel.cs"/>
         <Compile Include="../src/CameraEffect.cs;../src/ItemHighlights.cs;../src/PetalOutlines.cs"/>

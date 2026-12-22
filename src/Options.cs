@@ -13,7 +13,7 @@ internal enum Key
     Grain, Aberration, Depth, Distortion, Vignette, Bloom, MotionBlur, RadialBlur, ShadowLift, HighlightCompression,
     Items, Keys, Collectables, Offerings, Teammates, Bosses, Minions, HighlightDistance,
     BossOutlineWidth, MinionOutlineWidth, TeammateOutlineWidth,
-    SelfProgress, TeammateProgress, BossProgress, MinionProgress, ObstacleProgress, CalmHint, Drain, Immunity, Stack, Rescue,
+    SelfProgress, TeammateProgress, BossProgress, MinionProgress, ObstacleProgress, CalmHint, Drain, Immunity, Stack, Slots, Rescue,
     Compass, CompassDistance, CompassWarnings, CompassBosses, CompassMinions, CompassTeammates,
     CompassOfferings, CompassKeys, CompassItems, CompassCollectables, CompassPursuit, CompassReticle, CompassCenterWarning,
     Radar, RadarDistance, RadarBosses, RadarMinions, RadarTeammates, RadarOfferings, RadarKeys, RadarItems, RadarCollectables,
@@ -34,7 +34,7 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
     public bool RadarMode => Key is >= Key.RadarBosses and <= Key.RadarCollectables;
     public bool HudMode => CompassMode || RadarMode;
     public bool Distance => Key is Key.HighlightDistance or Key.CompassDistance or Key.RadarDistance or Key.SceneDistance;
-    public bool Cappable => Highlight || HudMode || Distance || Key == Key.SceneMode;
+    public bool Cappable => Highlight || HudMode || Distance || Key is Key.SceneMode or Key.Slots;
     public string Label => Key switch
     {
         Key.CompassReticle or Key.RadarReticle => "option.ChasedTeammate",
@@ -116,6 +116,7 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
         new(Key.Drain, 0, 2, .05f),
         new(Key.Immunity),
         new(Key.Stack, 1, Supplies.Unlimited),
+        new(Key.Slots, 1, Supplies.MaxSlots),
         new(Key.Rescue),
         new(Key.Compass),
         new(Key.CompassDistance, 5, 100, 5),

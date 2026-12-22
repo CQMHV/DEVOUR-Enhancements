@@ -3,6 +3,9 @@
 ## Unreleased
 
 - Keep valid boss chase routes visible during continuous replanning. Resolve child targets to their player and discard paths belonging to the previous target.
+- Add up to ten carry slots with independent stack limits. Switch with the mouse wheel or number row and store one offering with its original state. Show all items and counts below the original held item, including a quarter-size icon for the selected item.
+- Let hosts cap guest slots. Match builds for multiplayer rules and inventory updates.
+
 - Add a tactical compass and optional terrain-free radar. Both have independent per-category visibility, range and height controls.
 - Show boss pursuit with claw marks, teammate names and reticles. Mirror the compass alert at screen center when the boss chases you within warning range.
 - Show current boss chase paths, wandering routes and confirmed search destinations on radar. Use separate host rules and send only requested pursuit details to subscribed guests.

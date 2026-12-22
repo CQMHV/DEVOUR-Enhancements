@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+using BepInEx.Configuration;
+using Devour.Enhancements;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using Photon.Bolt;
+using Photon.Realtime;
+using UdpKit;
+using UdpKit.Platform.Photon;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+internal static partial class SupplyTests
+{
+    private static void Network(Action<bool, string> check, Action start, Drop drop,
+        Action<BoltConnection, UdpStreamData> receive)
+    {
+        var old = (PhotonPoller._instance, BoltNetwork.Server, Plugin.Options, Physics.Obstacle);
+        var config = new ConfigFile();
+        using var host = Plugin.Options = new Settings(config);
+        using var guest = new Settings(new ConfigFile());
+        var room = new Room(64) { Players = { [1] = new(1), [2] = new(2) } };
+        var client = new LoadBalancingClient { CurrentRoom = room, LocalPlayer = room.Players[1] };
+        PhotonPoller._instance = new PhotonPoller { LoadBalancerClient = client };
+        BoltNetwork.IsSinglePlayer = false;
+        BoltNetwork.IsServer = true;
+        var peer = new BoltConnection();
+        var stranger = new BoltConnection();
+        var server = BoltNetwork.Server = new BoltConnection();
+        var owner = Character(201, new Survival());
+        var other = Character(202, owner.m_Survival);
+        other.entity.Controller = peer;
+        const ulong id = 202;
+        var gas = Ground(411, Oil);
+        var kit = Ground(412, Kit);
+        var fellow = new CharacterLoader { entity = owner.entity, behaviour = owner };
+        Object.Scene = [owner.entity, other.entity, fellow, gas, kit];
+        void Tick(NolanBehaviour player, float dt = .25f)
+        {
+            Time.time += dt;
+            Time.unscaledTime = Time.time;
+            SurvivalTools.Tick(player);
+        }
+        start();
+        host.PollRules(1);
+        Tick(owner);
+        other.state.CarryObjectName = Pig;
+        var request = new SupplyRequest(SupplyRequest.Sync, id, 0, Three, false, 0);
+        void Send(SupplyRequest frame, BoltConnection from = null)
+            => receive(from ?? peer, new(BoltNetwork.Channel, new Il2CppStructArray<byte>(frame.Encode())));
+        SupplyInventory Last()
+        {
+            if (!SupplySnapshot.TryRead(peer.Sent.Last().Data.Data, id, 0, out var pack)) throw new Exception("host snapshot invalid");
+            return pack;
+        }
+        Send(request, stranger);
+        Send(request with { Player = 201 });
+        Send(request with { Limits = new(3, 50) });
+        check(peer.Sent.Count == 0 && stranger.Sent.Count == 0, "foreign controllers and invalid limits rejected");
+        Send(request);
+        check(peer.Sent.Count == 1 && Last().Hand == Pig, "one reply to authorized owner, independent of host's one slot");
+        other.pendingCarryObjectNameHost = Oil;
+        check(!drop(Pig, other.entity, false, null), "modded guest can stow a pig");
+        Tick(owner);
+        other.state.CarryObjectName = Oil;
+        other.pendingCarryObjectNameHost = null;
+        Tick(owner);
+        var snapshot = Last();
+        check(snapshot.Used == 2 && snapshot.Hand == Oil && snapshot[0].Name == Pig, "remote pickup committed after native acceptance");
+        var pickup = request with { Action = SupplyRequest.Pickup, Item = 411, Revision = snapshot.Revision };
+        Physics.Obstacle = _ => new BoxCollider();
+        Send(pickup);
+        Physics.Obstacle = null;
+        check(BoltNetwork.Destroyed.Count == 0, "host rechecks line of sight");
+        other.state.Reviving = owner.entity;
+        Send(pickup);
+        other.state.Reviving = null;
+        other.pendingPlopObject = true;
+        Send(pickup);
+        other.pendingPlopObject = false;
+        check(BoltNetwork.Destroyed.Count == 0 && Last()[1].Count == 1,
+            "a delayed request cannot take an item during a revival or placement");
+        Send(pickup);
+        Send(pickup);
+        check(Last()[1].Count == 2 && BoltNetwork.Destroyed.Count == 1, "duplicate request consumes one physical pickup");
+        var select = request with { Action = SupplyRequest.Select, Item = 0, Revision = snapshot.Revision };
+        Send(select);
+        check(other.state.CarryObjectName == Oil, "stale slot request cannot select changed stock");
+        select = select with { Revision = Last().Revision };
+        Send(select, stranger);
+        check(other.state.CarryObjectName == Oil, "another connection cannot select our slot");
+        foreach (var action in new[] { other.survivalPlopLongInteractable, other.manorFountainInteractable, other.manorShrineSoilInteractable })
+        {
+            action.IsLongInteracting = true;
+            Send(select);
+            check(other.state.CarryObjectName == Oil, "long interaction keeps the previous hand");
+            action.IsLongInteracting = false;
+        }
+        other.state.Reviving = owner.entity;
+        Send(select);
+        check(other.state.CarryObjectName == Oil, "cannot switch midway through a revival");
+        other.state.Reviving = null;
+        Send(select);
+        check(Last().Hand == Pig && Last()[1].Count == 2 && other.state.CarryObjectName == Pig,
+            "server changes the hand without spending a copy");
+        var selected = peer.Sent.Last();
+        var cap = (ConfigEntry<Policy>)config.Entries[("HostRules", "Slots")];
+        cap.Value = Policy.Cap;
+        ((ConfigEntry<float>)config.Entries[("HostValues", "Slots")]).Value = 1;
+        Tick(owner);
+        Tick(owner);
+        check(InGameHelpers.Drops.SequenceEqual([Oil, Oil]) && Last().Used == 1 && other.state.CarryObjectName == Pig,
+            "host live cap returns all extra copies");
+        InGameHelpers.Drops.Clear();
+        cap.Value = Policy.Free;
+        other.pendingCarryObjectNameHost = Kit;
+        check(!drop(Pig, other.entity, false, null), "release cap resumes inventory");
+        other.state.CarryObjectName = Kit;
+        other.pendingCarryObjectNameHost = null;
+        Tick(owner);
+        other.entity.IsAttached = false;
+        Tick(owner);
+        Tick(owner);
+        check(InGameHelpers.Drops.SequenceEqual([Pig]), "disconnect returns reserve once, native hand remains the game's responsibility");
+        InGameHelpers.Drops.Clear();
+        other.entity.IsAttached = true;
+        other.state.CarryObjectName = Pig;
+        Send(request);
+        other.pendingCarryObjectNameHost = Oil;
+        check(!drop(Pig, other.entity, false, null), "swap in progress before disconnect");
+        Tick(owner);
+        other.entity.IsAttached = false;
+        Tick(owner);
+        Tick(owner);
+        check(InGameHelpers.Drops.SequenceEqual([Pig]), "disconnect during the exchange releases the outgoing item exactly once");
+        InGameHelpers.Drops.Clear();
+        other.pendingCarryObjectNameHost = null;
+        other.entity.IsAttached = true;
+        other.state.CarryObjectName = "";
+        other.Crawling = true;
+        host.Set(Option.All[(int)Key.Rescue], 1);
+        for (int i = 0; i < 20; i++)
+        {
+            Tick(owner);
+            Send(request with { Item = 412, Action = SupplyRequest.Hold, Rescue = true });
+        }
+        check(ReviveEvent.Sent.Count == 1 && ReviveEvent.Sent[0].Player == other.entity &&
+            BoltNetwork.Destroyed.Count == 2, "one medkit and one multiplayer self-revive via the revised channel");
+        ReviveEvent.Sent.Clear();
+        BoltNetwork.Destroyed.Clear();
+        other.Crawling = false;
+        SurvivalTools.Reset();
+
+        // Replay the actual server snapshot in the other role. The guest cannot
+        // display, equip, or change stock without the correct server session.
+        Plugin.Options = guest;
+        BoltNetwork.IsServer = false;
+        other.entity.IsOwner = false;
+        client.LocalPlayer = room.Players[2];
+        guest.Set(Option.All[(int)Key.Slots], 3);
+        guest.Set(Option.All[(int)Key.Stack], 5);
+        start();
+        Tick(other);
+        check(server.Sent.Count == 0 && SupplyBar.Bottom == 0, "silent until host handshake");
+        guest.PollRules(2);
+        Tick(other);
+        check(guest.HasHostRules && server.Sent.Count == 1 &&
+            SupplyRequest.TryRead(server.Sent[0].Data.Data, out var sync) &&
+            sync.Action == SupplyRequest.Sync && sync.Limits == Three, "guest reports both limits on handshake");
+        receive(stranger, selected);
+        other.state.CarryObjectName = Pig;
+        Tick(other);
+        check(SupplyBar.Bottom == 0, "client ignores non-server inventory");
+        other.state.CarryObjectName = Oil;
+        receive(server, selected);
+        Tick(other);
+        check(SupplyBar.Bottom == 0, "defer mismatched Bolt hand and layout");
+        other.state.CarryObjectName = Pig;
+        Tick(other);
+        check(SupplyBar.Bottom > 0 && Widget(2, "Quantity").GetComponent<UnityEngine.UI.Text>().text == "×2" &&
+            Widget(1, "Item").GetComponent<UnityEngine.UI.Image>().enabled &&
+            Widget(1, "Item").GetComponent<UnityEngine.UI.Image>().sprite == other.gameUI.heldItemPigIcon.GetComponent<UnityEngine.UI.Image>().sprite &&
+            ((RectTransform)other.gameUI.heldItemCanvasGroup.transform).anchoredPosition == new Vector2(15, -15),
+            "guest sees the selected pig as well as the two reserve items, without moving the hand");
+        Input.Digit = KeyCode.Alpha2;
+        Tick(other);
+        Input.Digit = KeyCode.None;
+        check(other.state.CarryObjectName == Pig && SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var next) &&
+            next.Action == SupplyRequest.Select && next.Item == 1 && next.Revision > 0,
+            "client sends selection without directly changing state");
+        guest.Set(Option.All[(int)Key.Slots], 1);
+        Tick(other);
+        check(SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var saved) && saved.Limits.Slots == 1 &&
+            saved.Action == SupplyRequest.Sync, "guest limit reduction reaches host without additional pickup");
+        client.CurrentRoom = null;
+        guest.PollRules(3);
+        Tick(other);
+        check(!guest.HasHostRules && SupplyBar.Bottom == 0, "clear inventory upon losing room");
+        SurvivalTools.Reset();
+        (PhotonPoller._instance, BoltNetwork.Server, Plugin.Options, Physics.Obstacle) = old;
+    }
+}
