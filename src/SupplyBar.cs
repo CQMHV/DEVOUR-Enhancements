@@ -59,6 +59,7 @@ internal sealed class SupplyBar
         {
             Clear();
             root = Rect(hand.parent, "Carry slots", size.x, size.y);
+            HudOrder.Navigation.Attach(root);
             root.anchorMin = hand.anchorMin;
             root.anchorMax = hand.anchorMax;
             root.pivot = hand.pivot;

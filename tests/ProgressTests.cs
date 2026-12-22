@@ -66,7 +66,7 @@ internal static class ProgressTests
         var layout = new ProgressLayout();
         foreach (int width in new[] { 800, 1280, 1920, 3440 })
         {
-            layout.Begin(width, 720, true);
+            layout.Begin(width, 720);
             var self = layout.Self(0, 2);
             var other = layout.Self(1, 2);
             check(self.x + other.x == width && self.y < 110 && self.y == other.y &&
@@ -74,8 +74,8 @@ internal static class ProgressTests
             var placed = new List<Vector2>();
             for (int i = 0; i < 4; i++)
             {
-                check(layout.Place(new(.5f, .5f, 1), out var p) && Math.Abs(p.y - 360) >= 80 &&
-                    placed.All(q => Math.Abs(q.y - p.y) >= ProgressLayout.Height), "overlapping targets clear the prompt");
+                check(layout.Place(new(.5f, .5f, 1), out var p) && (i != 0 || p.y == 412) &&
+                    placed.All(q => Math.Abs(q.y - p.y) >= ProgressLayout.Height), "targets only clear each other");
                 placed.Add(p);
             }
             foreach (float x in new[] { .01f, .99f })
@@ -113,7 +113,7 @@ internal static class ProgressTests
         var shape = new Collider { bounds = new(new(.5f, 0, 2), Vector3.one) };
         var target = new ProgressTarget(root, root, shape, new(ProgressKind.Burn, .3f));
         var layout = new ProgressLayout();
-        layout.Begin(1280, 720, true);
+        layout.Begin(1280, 720);
         bool At(Vector3 point) => target.Project(camera, 1, bodies, out var v, out _) && v == point &&
             layout.Place(v, out var position, target.Monster) && position == new Vector2(point.x * 1280, point.y * 720);
         check(At(skin.bounds.center), "flying enemy tracks mesh instead of ground collider");
@@ -150,9 +150,8 @@ internal static class ProgressTests
         skin.forceRenderingOff = false;
         check(At(bone.position), "native restored");
         foreach (int width in new[] { 800, 1280, 1920, 3440 })
-        foreach (bool action in new[] { false, true })
         {
-            layout.Begin(width, 720, action);
+            layout.Begin(width, 720);
             var self = layout.Self(0, 1);
             for (int i = 0; i < 12; i++)
                 check(layout.Place(new(.5f, .5f, i + 1), out var p, true) && p == new Vector2(width / 2, 360),
@@ -312,6 +311,9 @@ internal static class ProgressTests
         GameObject Rect(string name) => new(name, typeof(RectTransform));
         var canvas = Rect("canvas");
         ((RectTransform)canvas.transform).sizeDelta = new(1280, 720);
+        var nativeCanvas = canvas.AddComponent<Canvas>();
+        nativeCanvas.sortingOrder = 12;
+        nativeCanvas.sortingLayerID = 9;
         var prompt = Rect("prompt");
         prompt.transform.SetParent(canvas.transform, false);
         var monitor = prompt.AddComponent<SurvivalMessageMonitor>();
@@ -355,6 +357,12 @@ internal static class ProgressTests
         var self = (RectTransform)bars[1].transform;
         var world = (RectTransform)bars[0].transform;
         var p = world.anchoredPosition;
+        var selfBefore = self.anchoredPosition;
+        fill.fillAmount = 0;
+        Camera.onPreRender.Invoke(player.Camera);
+        check(world.anchoredPosition == p && self.anchoredPosition == selfBefore,
+            "native interaction progress cannot relocate the world or self rings");
+        fill.fillAmount = .38f;
         player.Camera.transform.position = new(.1f, 0, 0);
         Tick();
         check(world.anchoredPosition.x < p.x && self.anchoredPosition.x == 640, "third person projects after motion");
@@ -415,14 +423,16 @@ internal static class ProgressTests
         check(RingAt("75%") == new Vector2(.51f * 1280, 360) && RingAt("25%") == new Vector2(.49f * 1280, 360),
             "crossing minions retain their own percentages after a change in draw order");
         var layer = Active()[0].transform.parent;
-        check(layer.GetSiblingIndex() == 0, "progress behind other HUD siblings");
+        var overlay = layer.gameObject.GetComponent<Canvas>();
+        check(overlay.overrideSorting && overlay.sortingOrder == 13 && overlay.sortingLayerID == 9 &&
+            !nativeCanvas.overrideSorting, "progress above native HUD, below navigation");
         layer.SetSiblingIndex(5);
         left.bounds = new(new(.5f, .5f, 3), Vector3.one);
         right.bounds = new(new(.5f, .5f, .5f), Vector3.one);
         owner.poisonAttribute.Value = 36;
         Tick();
         string[] Order() => Active().Select(o => Label(o, "Amount").text).ToArray();
-        check(layer.GetSiblingIndex() == 0 && Order().SequenceEqual(new[] { "75%", "无需镇静", "25%", "36%" }),
+        check(layer.GetSiblingIndex() == 5 && overlay.sortingOrder == 13 && Order().SequenceEqual(new[] { "75%", "无需镇静", "25%", "36%" }),
             "far to near then self, even after another HUD moves the layer");
         BehaviorManager.instance.BehaviorTrees.Reverse();
         Tick();

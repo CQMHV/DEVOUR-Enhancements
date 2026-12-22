@@ -114,6 +114,7 @@ internal sealed class NavigationLayer : IDisposable
     {
         this.art = art;
         Root = MakeRect(parent, name);
+        HudOrder.Navigation.Attach(Root);
         backdrop = new(MakeRect(Root, "Background"), false, false);
         symbols = new(MakeRect(Root, "Markers"), false, true);
         labels = new(MakeRect(Root, "Labels"), true, true);

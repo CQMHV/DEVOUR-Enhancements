@@ -204,15 +204,28 @@ internal static class PursuitTests
             var bannerObject = new GameObject("Goat Count", typeof(RectTransform));
             var banner = owner.gameUI.goatCountCanvasGroup = bannerObject.AddComponent<CanvasGroup>();
             var rect = (RectTransform)bannerObject.transform;
+            Vector2[] Positions(string root) => Icons(root).Select(i => i.rectTransform.anchoredPosition).ToArray();
+            var before = Positions(top);
+            var radarBefore = Positions(map);
+            rect.SetParent(owner.gameUI.messageMonitorCanvasGroup.transform.parent, false);
+            rect.SetSiblingIndex(20);
             rect.sizeDelta = new(256, 128);
             rect.localScale = Vector3.one * .7f;
-            banner.alpha = .3f;
-            tick();
-            check(Math.Abs(Icons(top)[1].rectTransform.anchoredPosition.y - 175) < .001f &&
-                Math.Abs(Center()[0].rectTransform.anchoredPosition.y) < .001f, "banner clears compass but not central warning");
-            banner.alpha = 0;
-            tick();
-            Mirrored(6);
+            foreach (var alpha in new[] { .3f, 1, 0 })
+            {
+                banner.alpha = alpha;
+                // Freeze the animation clock while comparing the moving blood drops.
+                Camera.onPreRender.Invoke(player.Camera);
+                Mirrored(6);
+                check(Positions(top).SequenceEqual(before) && Positions(map).SequenceEqual(radarBefore),
+                    "fading banner cannot move compass, center or radar");
+                foreach (string name in new[] { top, map })
+                {
+                    var canvas = Icons(name)[0].transform.parent.parent.gameObject.GetComponent<Canvas>();
+                    check(canvas.overrideSorting && canvas.sortingOrder == 14 && canvas.sortingLayerID == 9 &&
+                        banner.alpha == alpha && rect.GetSiblingIndex() == 20, "overlay above untouched native banner");
+                }
+            }
             owner.gameUI.goatCountCanvasGroup = null;
             var first = Lines();
             check(first.Length == 6 && Icons(map).Length == 3, "pulse and solid chase strokes, no radar alert or claws");

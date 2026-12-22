@@ -114,6 +114,9 @@ internal static class NavigationHudTests
         GameObject Rect(string name) => new(name, typeof(RectTransform));
         var canvas = Rect("test canvas");
         ((RectTransform)canvas.transform).sizeDelta = new(1280, 720);
+        var nativeCanvas = canvas.AddComponent<Canvas>();
+        nativeCanvas.sortingOrder = 12;
+        nativeCanvas.sortingLayerID = 9;
         var prompt = Rect("message monitor");
         prompt.transform.SetParent(canvas.transform, false);
         var monitor = prompt.AddComponent<SurvivalMessageMonitor>();

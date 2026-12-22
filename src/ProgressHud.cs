@@ -105,18 +105,15 @@ internal sealed class ProgressHud : IDisposable
                 rings.Clear();
                 used = 0;
                 root = Rect(monitor.transform.parent, "Action progress");
+                HudOrder.Progress.Attach(root);
                 root.anchorMin = Vector2.zero;
                 root.anchorMax = Vector2.one;
                 root.sizeDelta = root.anchoredPosition = Vector2.zero;
             }
-            // Keep all rings behind the native HUD and navigation, even after UI rebuilds.
-            if (root.GetSiblingIndex() != 0) root.SetSiblingIndex(0);
             lastRender = Time.frameCount;
             var rect = root.rect;
             if (rect.width < 2 * ProgressLayout.Width || rect.height < 3 * ProgressLayout.Height) { Hidden("canvas-too-small"); return; }
-            bool action = monitor.m_LongInteractIcon.fillAmount > 0 ||
-                (ui.m_beingRevivedIcon && ui.m_beingRevivedIcon.fillAmount > 0);
-            layout.Begin(rect.width, rect.height, action);
+            layout.Begin(rect.width, rect.height);
             pending.Clear();
             for (int i = 0; i < source.Self.Count; i++)
                 pending.Add(new(layout.Self(i, source.Self.Count), source.Self[i], Layer.Self, 0, i));

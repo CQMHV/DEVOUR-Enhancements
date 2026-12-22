@@ -26,6 +26,7 @@ internal sealed class SupplyLabel
             Clear();
             var rect = new GameObject("Supplies", Il2CppType.Of<RectTransform>()).GetComponent<RectTransform>();
             rect.SetParent(canvas, false);
+            HudOrder.Navigation.Attach(rect);
             rect.gameObject.layer = canvas.gameObject.layer;
             rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
             rect.sizeDelta = new Vector2(500, 42);

@@ -23,7 +23,7 @@ Run the Release builds and tests in the [build guide](README.md#build-and-test).
 - [x] Exercise owner-only inventory delivery, invalid controllers, duplicate pickups, stale selections, interrupted actions, limits, disconnect, self-revival and the order of native hand and inventory updates.
 - [x] Simulate simultaneous progress, compass-only and full radar subscriptions. Verify targeted delivery, permission changes, invalid packets, host loss, expiry and an unmodded peer.
 - [x] Reverse monster depth and discovery order and restore the progress layer below HUD siblings.
-- [x] Verify that the compass clears the offering banner without moving the central warning.
+- [x] Verify that native prompts and the fading offering banner leave compass, radar, central warning and ring positions unchanged. Check sorting above native UI and below navigation for rings.
 - [x] Keep boss hints, calming progress and minion burn rings on their projected bodies across overlapping targets, draw order changes, camera movement, screen edges and an active native prompt.
 - [x] Receive a scene-only chase as a guest with all other indicators off. Retain elevation, follow local movement between snapshots, and clear an expired path. Check range and visibility limits and independent local width and opacity.
 - [x] Check split and sloping surfaces, eight risers in both directions, overlapping floor colliders, a missing floor, a full ray buffer, sharp turns, sample limits, camera selection and cleanup after an interrupted render.

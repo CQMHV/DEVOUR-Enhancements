@@ -116,6 +116,11 @@ namespace UnityEngine
         internal static Sprite Create(Texture2D texture, Rect rect, Vector2 pivot, float units,
             uint extrude, SpriteMeshType type) => new() { texture = texture };
     }
+    internal class Canvas : MonoBehaviour
+    {
+        public bool overrideSorting;
+        public int sortingLayerID, sortingOrder;
+    }
     internal class CanvasGroup : MonoBehaviour { public float alpha { get; set; } }
     internal enum TextAnchor { MiddleCenter }
     internal class RectTransform : Transform

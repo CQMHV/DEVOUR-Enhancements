@@ -62,13 +62,11 @@ internal sealed class ProgressLayout
     internal const float Width = 144, Height = 76;
     private readonly List<Vector2> placed = new();
     private float width, height;
-    private bool interacting;
 
-    internal void Begin(float canvasWidth, float canvasHeight, bool action)
+    internal void Begin(float canvasWidth, float canvasHeight)
     {
         width = canvasWidth;
         height = canvasHeight;
-        interacting = action;
         placed.Clear();
     }
 
@@ -108,9 +106,6 @@ internal sealed class ProgressLayout
     {
         position = default;
         if (y < 48 || y > height - 28) return false;
-        float dx = Math.Abs(x - width * .5f), dy = y - height * .5f;
-        if (interacting ? dx < 224 && dy is > -100 and < 80 : dx < 82 && dy is > -38 and < 52)
-            return false;
         foreach (var other in placed)
             if (Math.Abs(other.x - x) < Width && Math.Abs(other.y - y) < Height) return false;
         position = new Vector2(x, y);

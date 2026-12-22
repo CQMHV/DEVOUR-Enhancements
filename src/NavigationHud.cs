@@ -8,7 +8,7 @@ using Detail = Devour.Enhancements.Settings.Detail;
 
 namespace Devour.Enhancements;
 
-// The normal HUD owns the coordinate space, not an extra camera or canvas.
+// Keep the native HUD coordinate space independently of prompt visibility.
 internal sealed partial class NavigationHud : IDisposable
 {
     private readonly Player player;
@@ -98,15 +98,9 @@ internal sealed partial class NavigationHud : IDisposable
             if (compass != null && (!compass.Root || compass.Root.parent != parent) ||
                 radar != null && (!radar.Root || radar.Root.parent != parent)) ReleaseLayers();
             if (top.Enabled && compass == null)
-            {
                 compass = new NavigationLayer(parent, art, "Tactical compass");
-                compass.Root.SetSiblingIndex(monitor.transform.GetSiblingIndex());
-            }
             if (map.Enabled && radar == null)
-            {
                 radar = new NavigationLayer(parent, art, "Radar");
-                radar.Root.SetSiblingIndex(monitor.transform.GetSiblingIndex());
-            }
             lastRender = Time.frameCount;
             var rect = (top.Enabled ? compass : radar).Root.rect;
             if (rect.width < 320 || rect.height < 200) { Hide(); return; }
@@ -144,14 +138,6 @@ internal sealed partial class NavigationHud : IDisposable
         var style = settings.CompassStyle;
         float span = Math.Min(720, width * .57f / unit);
         float origin = height * .5f - 33 * unit;
-        var banner = player.Owner.gameUI.goatCountCanvasGroup;
-        if (Visible(banner))
-        {
-            var rect = banner.transform.TryCast<RectTransform>();
-            // The top-anchored 128-unit banner includes a 180-unit glow.
-            if (rect)
-                origin -= Math.Max(0, rect.rect.height * rect.localScale.y * (180f / 128) - rect.anchoredPosition.y);
-        }
         compass.Begin(face, monitor.m_Text.fontStyle, 0, origin, unit);
         bool ticks = style[Detail.Ticks], names = style[Detail.Directions], degrees = style[Detail.Degrees];
         if (ticks || names || degrees)
