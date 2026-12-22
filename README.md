@@ -96,7 +96,7 @@ Choose each category under **Entity visibility** in either display. **Off** hide
 The compass and radar keep their own visibility filters. **Boss pursuit** under Radar controls routes and search destinations. Both sides must update for the new multiplayer rules and sight data.
 
 - An eye beside the boss means the game's AI confirmed it saw you. Sight and chase are independent. The eye clears on a failed check or after 0.3 seconds without confirmation.
-- While a boss chases you, its skull stays at screen center even outside the compass or radar range. Height and distance affect the extra warning symbols. The center follows the compass style. Mod indicators stay in place and draw over native prompts and banners.
+- While a boss chases you, four targeting brackets frame its skull on the compass, radar and screen center. A red circular reticle appears beside it and surrounds the golden eye when the boss also sees you. All three views show sight and pursuit at the upper right of the skull and danger warnings at the lower right. The skull stays at screen center even outside the compass or radar range. Height and distance affect the extra warning symbols. The center follows the compass style. Mod indicators stay in place and draw over native prompts and banners.
 - When the boss chases a teammate, the compass shows their name. A red reticle appears beside that teammate when both markers qualify for the display.
 - On the radar, a solid line in the boss color shows the remaining chase path. It pulses red when you are the target. A faint dashed path indicates wandering. A hollow circle marks a confirmed search destination. The route can change as the game replans. There is no line while the path is stale or unavailable.
 

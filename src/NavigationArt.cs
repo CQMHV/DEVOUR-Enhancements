@@ -8,9 +8,9 @@ namespace Devour.Enhancements;
 
 internal enum Glyph
 {
-    Skull, Horns, Person, Cross, InvertedPentagram, Key, Satchel, Star,
+    Skull, LockedSkull, Horns, Person, Cross, InvertedPentagram, Key, Satchel, Star,
     Chevron, Warning, Bloodstain, Drop, Player, Tick, Pointer,
-    Smudge, Streak, Shade, Rim, RangeArc, Eye, Reticle, RouteStroke, SearchGoal, Ping
+    Smudge, Streak, Shade, Rim, RangeArc, Eye, PursuitReticle, Reticle, RouteStroke, SearchGoal, Ping
 }
 
 // Small alpha masks. Symbols remain distinguishable in monochrome and use
@@ -26,7 +26,7 @@ internal sealed class NavigationArt : IDisposable
 
     internal static Glyph For(Marker marker) => marker.Kind switch
     {
-        Key.Bosses => Glyph.Skull, Key.Minions => Glyph.Horns,
+        Key.Bosses => marker.ChasingMe ? Glyph.LockedSkull : Glyph.Skull, Key.Minions => Glyph.Horns,
         Key.Teammates => marker.Down ? Glyph.Cross : Glyph.Person,
         Key.Offerings => Glyph.InvertedPentagram, Key.Keys => Glyph.Key,
         Key.Items => Glyph.Satchel, _ => Glyph.Star
@@ -118,6 +118,11 @@ internal sealed class NavigationArt : IDisposable
                 float bulb = Disk(x, y - .29f, .61f);
                 float taper = Max(y - .06f, a - .55f * (y + .94f));
                 return Max(Min(bulb, taper), -Disk(x, y - .29f, .26f));
+            case Glyph.LockedSkull:
+                // Keep all four sight brackets inside the existing boss slot.
+                float vertical = Box(a - .89f, Abs(y) - .72f, .095f, .265f);
+                float horizontal = Box(a - .72f, Abs(y) - .89f, .265f, .095f);
+                return Min(Min(vertical, horizontal), .80f * Shape(Glyph.Skull, x / .80f, y / .80f));
             case Glyph.Skull:
                 float head = Disk(x + .04f * y, (y - .20f) * 1.15f, .78f);
                 float cheek = Max(a - .65f + .08f * x, Abs(y + .29f) - .18f);
@@ -171,6 +176,9 @@ internal sealed class NavigationArt : IDisposable
             case Glyph.Eye:
                 float lid = Abs(Abs(y) + .64f * a * a - .6f) - .093f;
                 return Min(Max(lid, a - .98f), Disk(x, y, .29f));
+            case Glyph.PursuitReticle:
+                float marks = Min(Box(a - .86f, y, .14f, .058f), Box(x, Abs(y) - .86f, .058f, .14f));
+                return Min(marks, Abs(Disk(x, y, .78f)) - .054f);
             case Glyph.Reticle:
                 float ticks = Min(Box(a - .73f, y, .25f, .068f), Box(x, Abs(y) - .73f, .068f, .25f));
                 return Min(ticks, Abs(Disk(x, y, .703f)) - .066f);

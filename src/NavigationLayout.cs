@@ -77,8 +77,8 @@ internal sealed class NavigationLayout
                 static float Span(Marker m, int edge)
                 {
                     if (m.Kind == Key.Bosses)
-                        return edge != 0 ? 73 : m.Warning != Danger.None || m.ChasedName != null ? 56 :
-                            m.Arrow != 0 ? 52 : m.Watching ? 38 : 14;
+                        return edge != 0 ? 49 : m.ChasedName != null ? 56 :
+                            m.Warning != Danger.None || m.ChasingMe || m.Watching ? 30 : 14;
                     return edge != 0 ? 41 : m.Targeted ? 34 : 25;
                 }
                 float gap = Math.Max(separation, Span(marker, edge) + Span(other.Marker, other.Edge));
@@ -89,12 +89,17 @@ internal sealed class NavigationLayout
                     grouped = true;
                     break;
                 }
-                if (otherDripping && other.Y == 0) secondRow = Math.Max(secondRow, 64);
-                if (other.Marker.ChasedName != null && other.Y == 0)
-                    secondRow = Math.Max(secondRow, otherDripping ? 80 : distances ? 62 : 48);
+                if (other.Y == 0)
+                {
+                    float gapY = other.Marker.ChasedName != null ? (distances ? 62 : 48) : (distances ? 46 : 32);
+                    if (otherDripping) gapY = other.Marker.ChasedName != null ? 80 : 64;
+                    else if (other.Marker.Arrow < 0) gapY += 15;
+                    secondRow = Math.Max(secondRow, gapY);
+                }
                 occupied |= other.Y == 0 ? 1 : 2;
             }
             if (grouped || occupied == 3) continue;
+            if (marker.Arrow > 0) secondRow += 14;
             Markers.Add(new(marker, x, occupied == 1 ? -secondRow : 0, edge));
         }
     }

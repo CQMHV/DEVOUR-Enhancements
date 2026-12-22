@@ -198,28 +198,24 @@ internal sealed partial class NavigationHud : IDisposable
         foreach (var item in layout.Markers)
         {
             var marker = item.Marker;
-            float x = item.X, y = item.Y - 26;
+            float x = item.X, y = item.Y - 44;
             var tint = MarkerColor(marker, style, now);
             float size = NavigationArt.MarkerSize(marker, 19, unit, style[Detail.Scale]);
-            float side = item.Edge > 0 ? -1 : 1;
+            float side = marker.Kind == Key.Bosses || item.Edge > 0 ? -1 : 1;
             bool dripping = marker.Warning == Danger.Immediate;
-            Symbol(compass, marker, x, y, size, tint, side, 1, now);
-            float margin = marker.Kind == Key.Bosses ? 65 : 36;
+            Symbol(compass, marker, x, y, size, tint, side, now);
+            float margin = marker.Kind == Key.Bosses ? 41 : 36;
             if (item.Edge != 0)
                 compass.Image(Glyph.Chevron, x + margin * item.Edge, y, 14, 15, tint, -90 * item.Edge);
-            if (marker.Arrow != 0)
-            {
-                float arrowX = marker.Kind == Key.Bosses ? -side * 46 : -side * 20;
-                compass.Image(Glyph.Chevron, x + arrowX, y + 2 * marker.Arrow,
-                    12, 10, tint, marker.Arrow > 0 ? 0 : 180);
-            }
+            HeightArrow(compass, marker, x, y, size, tint);
+            float below = marker.Arrow < 0 ? 15 : 0;
             if (distances)
                 compass.Label(metres[Math.Clamp(marker.DisplayMetres, 0, metres.Length - 1)],
-                    x, y - 21, 46, 12, new Color(.97f, .95f, .89f, tint.a));
+                    x, y - 21 - below, 46, 12, new Color(.97f, .95f, .89f, tint.a));
             if (item.Count > 1)
                 compass.Label(Numbers[Math.Min(item.Count, 359)], x + 25 * side, y + 2, 20, 12, Ivory);
             if (marker.ChasedName != null)
-                compass.Label(marker.ChasedName, x, y - (dripping ? 54 : distances ? 35 : 21),
+                compass.Label(marker.ChasedName, x, y - (dripping ? 54 : (distances ? 35 : 21) + below),
                     106, 13, new Color(1, .82f, .75f, tint.a));
 
         }
@@ -227,10 +223,8 @@ internal sealed partial class NavigationHud : IDisposable
         {
             float size = NavigationArt.MarkerSize(center, 19, unit, style[Detail.Scale]);
             var color = MarkerColor(center, style, now);
-            Symbol(compass, center, 0, -origin / unit, size, color, 1, 1, now);
-            if (center.Arrow != 0)
-                compass.Image(Glyph.Chevron, -46, -origin / unit + 2 * center.Arrow,
-                    12, 10, color, center.Arrow > 0 ? 0 : 180);
+            Symbol(compass, center, 0, -origin / unit, size, color, 1, now);
+            HeightArrow(compass, center, 0, -origin / unit, size, color);
         }
         if (settings.PingCompass && settings.Flag(Key.Compass))
             foreach (var ping in pings.Visible)
@@ -245,21 +239,33 @@ internal sealed partial class NavigationHud : IDisposable
         compass.End();
     }
 
+    private static void HeightArrow(NavigationLayer layer, Marker marker, float x, float y,
+        float size, Color tint, float width = 12)
+    {
+        if (marker.Arrow == 0) return;
+        layer.Image(Glyph.Chevron, x, y + (size * .5f + 7) * marker.Arrow, width, 10, tint,
+            marker.Arrow > 0 ? 0 : 180);
+    }
+
     private static void Symbol(NavigationLayer layer, Marker marker, float x, float y, float size,
-        Color tint, float side, float scale, float now)
+        Color tint, float side, float now, float teammateScale = 1)
     {
         layer.Image(NavigationArt.For(marker), x, y, size, size, tint);
         if (marker.Targeted)
-            layer.Image(Glyph.Reticle, x + side * 25 * scale, y, 17 * scale, 17 * scale, new Color(1, .08f, .1f, tint.a));
+            layer.Image(Glyph.Reticle, x + side * 25 * teammateScale, y, 17 * teammateScale, 17 * teammateScale, new Color(1, .08f, .1f, tint.a));
         if (marker.Kind != Key.Bosses) return;
-        if (marker.Watching)
+        const float scale = .5f, rise = 8;
+        float badgeX = x + size * .5f + 9;
+        if (marker.Watching || marker.ChasingMe)
         {
-            float eyeX = x - side * 26 * scale;
-            bool overPlayer = scale < 1 && Math.Abs(eyeX) < 21 && Math.Abs(y) < 20;
-            layer.Image(Glyph.Eye, eyeX, overPlayer ? (y < 0 ? -24 : 24) : y, 21 * scale, 19 * scale, new Color(1, .79f, .35f, tint.a));
+            float eyeY = y + rise;
+            if (marker.ChasingMe)
+                layer.Image(Glyph.PursuitReticle, badgeX, eyeY, 30 * scale, 30 * scale, new Color(1, .08f, .1f, tint.a));
+            if (marker.Watching)
+                layer.Image(Glyph.Eye, badgeX, eyeY, 18 * scale, 16 * scale, new Color(1, .79f, .35f, tint.a));
         }
         if (marker.Warning != Danger.None)
-            Alert(layer, marker.Warning == Danger.Immediate, x + side * 40 * scale, y, scale, now);
+            Alert(layer, marker.Warning == Danger.Immediate, badgeX, y - rise, scale, now);
     }
 
     private Color MarkerColor(Marker marker, Settings.ViewStyle style, float now)

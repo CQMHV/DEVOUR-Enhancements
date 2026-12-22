@@ -193,11 +193,11 @@ internal static class NavigationHudTests
             first = Math.Max(first, pos.y);
             last = Math.Min(last, pos.y);
             widest = Math.Max(widest, primary.rectTransform.sizeDelta.x);
-            check(stain.color.a == 1 && stain.color.r > .85f && stain.rectTransform.sizeDelta.x >= 28 &&
+            check(stain.color.a == 1 && stain.color.r > .85f && stain.rectTransform.sizeDelta.x == 15 &&
                 warning.color == Color.white && Math.Max(primary.color.a, secondary.color.a) == 1 &&
                 GameObject.Widgets.Count == widgets, "persistent alert across the full drip cycle " + frame);
         }
-        check(first - last > 21 && widest >= 14 && primary.sprite == secondary.sprite,
+        check(first - last > 10.5f && widest >= 7 && primary.sprite == secondary.sprite,
             "distinct, elongated drops with a shared texture and sufficient travel");
         dripRange.Change(2);
         Tick();
@@ -227,8 +227,8 @@ internal static class NavigationHudTests
             boss.transform.position = new(direction, 2.5f, -3);
             Tick();
             var skull = Icons().ElementAt(1).rectTransform.anchoredPosition;
-            var mark = Icons().Single(i => i.rectTransform.sizeDelta.x == 30).rectTransform.anchoredPosition;
-            check((skull.x - mark.x) * direction == 40, "rear stain faces inward " + direction);
+            var mark = Icons().ElementAt(4).rectTransform.anchoredPosition;
+            check(mark.x > skull.x && mark.y < skull.y, "rear stain stays right " + direction);
         }
         boss.transform.position = new(0, 0, 5);
         Set(Key.CompassBosses, 0);
