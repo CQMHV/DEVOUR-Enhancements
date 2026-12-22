@@ -22,6 +22,7 @@ internal sealed class NavigationWorldRoutes(Player player, Settings settings, Na
     private sealed class Trail
     {
         private readonly RouteStrip strip = new();
+        internal RouteStrip Strip => strip;
         private readonly Mesh mesh = new() { name = "DEVOUR boss route" };
         private readonly Material material;
         private readonly Il2CppStructArray<Vector3> vertices;
@@ -140,29 +141,43 @@ internal sealed class NavigationWorldRoutes(Player player, Settings settings, Na
         var entities = Player.Entities;
         entities.Update(owner, settings.Discovery);
         commands?.Clear();
+        pursuit.Diagnostics.BeginDraw();
         int drawn = 0;
         foreach (var actor in entities.Actors)
         {
-            if (actor.Kind != Key.Bosses || !actor.Available(owner) || !actor.Anchor || !actor.Root.isActiveAndEnabled) continue;
+            if (actor.Kind != Key.Bosses) continue;
+            var trace = pursuit.Diagnostics.For(actor.Root as SurvivalAzazelBehaviour);
+            if (!actor.Available(owner) || !actor.Anchor || !actor.Root.isActiveAndEnabled)
+            {
+                trace?.Draw("unavailable");
+                continue;
+            }
             var origin = actor.Anchor.position;
-            if ((origin - viewer).sqrMagnitude > range * range) continue;
+            if ((origin - viewer).sqrMagnitude > range * range) { trace?.Draw("out-of-range"); continue; }
             var plan = pursuit.Active(actor.ActorId, me, out bool self, out _);
-            if (plan == null || plan.Count == 0) continue;
+            if (plan == null) { trace?.Draw("no-plan"); continue; }
+            if (plan.Count == 0) { trace?.Draw("empty-path"); continue; }
             var key = plan.Kind switch
             {
                 Intent.Chase => Key.ScenePursuitRoute,
                 Intent.Wander => Key.SceneWanderRoute,
                 _ => Key.SceneSearchPoint
             };
-            if (!settings.Flag(key)) continue;
+            if (!settings.Flag(key)) { trace?.Draw("mode-off"); continue; }
             if (commands == null) Initialize();
             var trail = trails[drawn] ??= new Trail(shader);
-            if (!trail.Queue(commands, plan, self, origin, viewer, ground, settings, Time.unscaledTime)) continue;
+            float now = Time.unscaledTime;
+            bool queued = trail.Queue(commands, plan, self, origin, viewer, ground, settings, now);
+            trace?.Draw(queued ? "queued" : "no-ground-strip", trail.Strip);
+            if (!queued) continue;
             if (++drawn == trails.Length) break;
         }
-        if (drawn == 0) return;
-        camera.AddCommandBuffer(Stage, commands);
-        attached = camera;
+        if (drawn > 0)
+        {
+            camera.AddCommandBuffer(Stage, commands);
+            attached = camera;
+        }
+        pursuit.Diagnostics.Report(camera: camera);
     }
 
     protected override void Revert()

@@ -9,6 +9,7 @@ internal sealed class NavigationPursuit(Settings settings) : IDisposable
 {
     private readonly NavigationChannel channel = new();
     private readonly NavigationSampler sampler = new();
+    internal NavigationDiagnostics Diagnostics => sampler.Diagnostics;
     private readonly BossFrame local = new();
     private BossFrame current;
     private PursuitInfo previous;
@@ -167,6 +168,7 @@ internal sealed class NavigationPursuit(Settings settings) : IDisposable
 
     public void Dispose()
     {
+        Diagnostics.Dispose();
         channel.Dispose();
         current = null;
         local.Clear();

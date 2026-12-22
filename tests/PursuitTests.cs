@@ -31,7 +31,7 @@ internal static class PursuitTests
         Object.Scene = [boss, ally, ally.entity, owner.entity, boss.entity];
         UnityEngine.SceneManagement.SceneManager.Current++;
 
-        var chase = new AnnaPursue();
+        var chase = new AnnaPursue { azazelBehaviour = boss, richAI = agent };
         chase.target.Value = me.gameObject;
         var wander = new AnnaWander();
         var seek = new AdvancedSeek();
@@ -134,7 +134,7 @@ internal static class PursuitTests
         agent.Corners = savedPath;
         Set(Key.Radar, 1);
         TestHud();
-        WorldRouteTests.Run(player, settings, boss, agent, tick, Task, target => chase.target.Value = target,
+        WorldRouteTests.Run(player, settings, boss, agent, tick, Task, chase,
             me.gameObject, ally.gameObject, check);
 
         (owner.entity, BoltNetwork.IsRunning, BoltNetwork.IsServer, BoltNetwork.IsSinglePlayer,

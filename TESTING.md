@@ -13,6 +13,7 @@ Run the Release builds and tests in the [build guide](README.md#build-and-test).
 - [x] Compare the complete compass and center warning groups at the 5 m and 10 m boundaries. Switch targets, enter cover, down or detach the teammate, disable individual cues, and keep normal proximity alerts.
 - [x] Exercise active boss tasks, minion exclusion, special map actions, incomplete paths, circle clipping and route orientation at 360 headings. Suppress stale data during path recalculation.
 - [x] Simulate 40 consecutive chase replans with changing corners. Check target children, previous destinations, stale paths and live ground mesh lengths.
+- [x] Correlate simulated task callbacks with the stack sample, UV exposure, partial focus, lost target, reacquisition, stagger, calm, missing floor, missed camera and resumed drawing. Confirm that collecting diagnostics does not issue additional path queries.
 - [x] Simulate native pickup, switching, consumption, drop, failed drop, knockout and capacity reduction with one pig, five gasoline cans and five bones. Check that the held copy is counted once.
 - [x] Test the ten-slot HUD at 1280 and 1920 canvas widths, digit zero, wheel wraparound, emotes, voting, menu closure, transformed books and clean eggs. Keep the original hand fixed, show it in the inventory too, verify the 1:4 slot area and reset the radar to the upper right.
 - [x] Exercise owner-only inventory delivery, invalid controllers, duplicate pickups, stale selections, interrupted actions, limits, disconnect, self-revival and the order of native hand and inventory updates.
@@ -29,6 +30,7 @@ Run the Release builds and tests in the [build guide](README.md#build-and-test).
 
 Leave these unchecked until they have been observed in the game.
 
+- [ ] In the Slaughterhouse, let Nathan pursue you before and after brief UV exposure, then break line of sight and allow him to reacquire you. Compare `[Pursuit]` events in `BepInEx/LogOutput.log` with the UTC times in `Player.log`. Check each episode's native task, stack, UV, focus, ability data, path, camera submission and sampled points in view. A queued command does not establish that pixels were visible.
 - [ ] Carry a pig, gasoline and bones. Change slots in both directions, use one can, drop a bone and check the fixed native hand, use binding and all three small icons and quantities. Verify the selected item in both places. Check the upper-right radar, move it to the upper left and reset it. Repeat with V, during a vote and after being knocked down.
 - [ ] Store each map's offering, switch twice, and verify its symbol, identity, state, timing and ritual outcome against an uninterrupted pickup. Check that bait on the ground still attracts animals after a drop.
 - [ ] With two matching clients, check late join, quick switches during pickup, host limits, changing the guest limit, one dropped connection and a host without the mod. Verify that no supply disappears or duplicates.

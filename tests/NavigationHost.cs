@@ -71,12 +71,22 @@ namespace Pathfinding
     }
 }
 
+namespace BehaviorDesigner.Runtime.Tasks
+{
+    internal enum TaskStatus { Inactive, Failure, Success, Running }
+}
+
 namespace BehaviorDesigner.Runtime.Tasks.Movement.AstarPathfindingProject
 {
     internal class AnnaPursue : Task
     {
         public AttributeValue<GameObject> target = new();
         public SharedBool isSeekingUnreachablePlayer = new();
+        public SurvivalAzazelBehaviour azazelBehaviour { get; set; }
+        public Pathfinding.RichAI richAI { get; set; }
+        public void OnStart() { }
+        public TaskStatus OnUpdate() => TaskStatus.Running;
+        public void OnEnd() { }
     }
     internal class AnnaWander : Task
     {

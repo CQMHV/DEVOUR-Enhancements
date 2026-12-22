@@ -61,6 +61,7 @@ internal sealed partial class NavigationHud : IDisposable
         bool hud = !failed && (settings.Flag(Key.Compass) || settings.Flag(Key.Radar));
         bool scene = settings.SceneEnabled;
         bool visible = (hud || scene) && Ready();
+        pursuit.Diagnostics.Begin(player.Owner, scene && settings.Flag(Key.ScenePursuitRoute), visible);
         pursuit.Tick(visible, Time.unscaledTime);
         if (scene && visible)
             world ??= new NavigationWorldRoutes(player, settings, pursuit, Ready);

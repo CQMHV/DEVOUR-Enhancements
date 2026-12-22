@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using Devour.Enhancements;
+using BehaviorDesigner.Runtime.Tasks.Movement.AstarPathfindingProject;
 using Pathfinding;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -7,7 +8,7 @@ using UnityEngine.Rendering;
 internal static class WorldRouteTests
 {
     internal static void Run(Player player, Settings settings, SurvivalAzazelBehaviour boss, RichAI agent,
-        Action tick, Action<int> activate, Action<GameObject> chase, GameObject me, GameObject teammate,
+        Action tick, Action<int> activate, AnnaPursue chase, GameObject me, GameObject teammate,
         Action<bool, string> check)
     {
         Geometry(check);
@@ -38,13 +39,14 @@ internal static class WorldRouteTests
         Set(Key.Radar, 0);
         Set(Key.Bosses, 0);
         activate(0);
-        chase(me);
+        chase.target.Value = me;
         boss.transform.position = new(0, 0, 6);
         agent.Corners = [boss.transform.position, new(0, 0, 3), new(4, 0, 3)];
         check(Render() == null && probes == 0, "disabled routes never probe or draw");
         Set(Key.SceneMode, 1);
         check(settings.SceneEnabled && settings.Discovery.Has(Key.Bosses) &&
             settings.RouteWidth == .08f && settings.RouteOpacity == .7f, "default route style, no other display required");
+        int reports = Plugin.Messages.Count;
         var commands = Render();
         var (mesh, matrix, material, _) = commands.Calls.Single();
         var numbers = material.Numbers;
@@ -76,11 +78,22 @@ internal static class WorldRouteTests
                 "continuously repathing chase draws fresh ground geometry");
         }
         agent.pathPending = false;
-        chase(teammate);
+        check(Plugin.Messages.Skip(reports).Count(s => s.StartsWith("[Pursuit]") && s.Contains("world=queued")) is 2 or 3,
+            "steady two-second chase confirms drawing periodically without logging every replan");
+        var ground = Physics.GroundRays;
+        Physics.GroundRays = (_, _, _) => [];
+        Time.unscaledTime += 6;
+        check(Render() == null && Plugin.Messages.Skip(reports).Any(s =>
+            s.StartsWith("[Pursuit]") && s.Contains("world=no-ground-strip") && s.Contains("triangles=0")),
+            "missing ground is reported separately from missing path data");
+        Physics.GroundRays = ground;
+        Time.unscaledTime += 1;
+        chase.target.Value = teammate;
         Render();
         check(numbers["_Pitch"] == 2 && numbers["_Pulse"] == 0, "teammate chase has half as many arrows");
+        PursuitDiagnosticsTests.Run(player, boss, chase, me, activate, Render, tick, check);
         Set(Key.ScenePursuitRoute, 0);
-        check(Render() == null, "no chase drawing with pursuit route disabled");
+        check(Render() == null && !NavigationDiagnostics.Watching, "no drawing or tracing with pursuit route disabled");
         activate(1);
         Render();
         check(numbers["_Style"] == 1 && numbers["_Pitch"] == 3, "patrol spacing and style");
@@ -100,7 +113,7 @@ internal static class WorldRouteTests
         Set(Key.SceneArrows, 1);
         Set(Key.SceneDistance, 5);
         activate(0);
-        chase(me);
+        chase.target.Value = me;
         check(Render() == null, "out-of-range boss cannot transmit an in-range tip to the scene");
         Set(Key.SceneDistance, 20);
         check(Render() != null, "route returns at own distance");

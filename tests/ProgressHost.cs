@@ -252,6 +252,7 @@ internal partial class SurvivalAzazelBehaviour
 internal class AzazelZaraBehaviour : SurvivalAzazelBehaviour { }
 internal class EnemyState
 {
+    public int AbilityIndex { get; set; }
     public bool IsHidden { get; set; }
     public bool MultipleFocus { get; set; }
     public int AbilityIntData;

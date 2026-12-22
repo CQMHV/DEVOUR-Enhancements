@@ -70,9 +70,13 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
     // Parallel branches can finish between HUD samples. Observe the actual timer update.
     internal static void AfterFocusTick(PlayersFocusingMeWait __instance)
     {
-        if (active == null) return;
+        if (active == null && !NavigationDiagnostics.Watching) return;
         var behavior = __instance.Owner;
-        if (behavior && behavior.GetComponentInParent<SurvivalAzazelBehaviour>()) active.focusTicks[behavior.GetInstanceID()] = (behavior, __instance, Time.frameCount);
+        if (!behavior) return;
+        var boss = behavior.GetComponentInParent<SurvivalAzazelBehaviour>();
+        if (!boss) return;
+        NavigationDiagnostics.Focus(boss, __instance);
+        if (active != null) active.focusTicks[behavior.GetInstanceID()] = (behavior, __instance, Time.frameCount);
     }
 
     // The manor countdown is local to this coroutine. Observe its actual
