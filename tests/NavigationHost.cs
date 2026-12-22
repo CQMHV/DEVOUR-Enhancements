@@ -51,9 +51,13 @@ namespace Pathfinding
 {
     internal class CompletedPath { public ushort pathID = 1; }
     internal class Seeker { public CompletedPath prevPath = new(); }
-    internal class RichAI : MonoBehaviour
+    internal class AIBase : MonoBehaviour
     {
         public bool updatePosition = true;
+        public Vector3 simulatedPosition;
+    }
+    internal class RichAI : AIBase
+    {
         public float maxSpeed = 1;
         public Seeker seeker = new();
         public bool hasPath { get; set; } = true;

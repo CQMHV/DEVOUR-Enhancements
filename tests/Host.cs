@@ -179,7 +179,8 @@ namespace UnityEngine
             return value;
         }
     }
-    internal class MonoBehaviour : Object
+    internal class Component : Object { }
+    internal class MonoBehaviour : Component
     {
         public GameObject gameObject = new("test");
         public Transform transform => gameObject.transform;
@@ -434,9 +435,9 @@ namespace Opsive.UltimateCharacterController.Character.Abilities
 }
 namespace Opsive.UltimateCharacterController.Character
 {
-    internal class CharacterLocomotion : UnityEngine.Object
+    internal class CharacterLocomotion : UnityEngine.Component
     {
-        public Vector3 MotorAcceleration, MotorAirborneAcceleration;
+        public Vector3 MoveDirection, MotorAcceleration, MotorAirborneAcceleration;
     }
     internal class UltimateCharacterLocomotion : CharacterLocomotion
     {

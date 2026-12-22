@@ -14,7 +14,7 @@ internal sealed partial class Settings
     internal bool UnlockDoors => unlockDoors.Value;
     internal float BossSpeed => NormalizeSpeed(bossSpeed.Value);
     internal float MinionSpeed => NormalizeSpeed(minionSpeed.Value);
-    private const float Slowest = .1f, Fastest = 5;
+    private const float Slowest = 0, Fastest = 3;
     private static float NormalizeSpeed(float speed) =>
         float.IsFinite(speed) ? Math.Clamp(speed, Slowest, Fastest) : 1;
 

@@ -140,7 +140,7 @@ Co-op stacks, carry slots and self-revival require matching installations on the
 
 ### Match (solo or host)
 
-Set boss and minion movement speeds separately from 0.1× to 5× in 0.1× steps. Both default to 1×. The multiplier applies to native movement parameters. Pathfinding, stuns and attacks keep their own timing. Teleports, cutscenes and animation-driven movement can differ from the selected speed. In co-op the host adjusts the simulation. Guests receive normal game movement updates and keep their own settings for future solo or hosted games.
+Set boss and minion movement speeds separately from 0× to 3× in 0.1× steps. Both default to 1×. At 0× monsters stop walking. The multiplier scales movement before collision handling, including horizontal steps driven by animation. Gravity, turning, attacks, pathfinding and stun timers remain active. Teleports and scripted sequences can still move a monster. In co-op the host adjusts the simulation. Guests receive normal game movement updates and keep their own settings for future solo or hosted games.
 
 ### Multiplayer rules
 

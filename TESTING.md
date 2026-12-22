@@ -14,6 +14,7 @@ Run the Release builds and tests in the [build guide](README.md#build-and-test).
 - [x] Compare the complete compass and center warning groups at the 5 m and 10 m boundaries. Switch targets, enter cover, down or detach the teammate, disable individual cues, and keep normal proximity alerts.
 - [x] Exercise active boss tasks, minion exclusion, special map actions, incomplete paths, circle clipping and route orientation at 360 headings. Suppress stale data during path recalculation.
 - [x] Simulate 40 consecutive chase replans with changing corners. Check target children, previous destinations, stale paths and live ground mesh lengths.
+- [x] Simulate 0×, 0.1× and normal movement for animation-driven characters, path agents and ghosts. Check the host boundary and unchanged ground gravity. Check all 31 positions from 0× through 3×.
 - [x] Correlate simulated task callbacks with the stack sample, UV exposure, partial focus, lost target, reacquisition, stagger, calm, missing floor, missed camera and resumed drawing. Confirm that collecting diagnostics does not issue additional path queries.
 - [x] Simulate native pickup, switching, consumption, drop, failed drop, knockout and capacity reduction with one pig, five gasoline cans and five bones. Check that the held copy is counted once.
 - [x] Simulate stacked pickups at eye level, above a ledge and on the floor during refill. Check automatic selection locally and in the guest snapshot. Reject blocked, disabled, distant and duplicate pickups without changing the hand.
@@ -69,3 +70,4 @@ Leave these unchecked until they have been observed in the game.
 - [ ] Aim UV at several moving monsters at once. Check the center of each ring against its own body as targets cross, approach the reticle or reach a screen edge. Repeat in first person and F5 view.
 - [ ] In a private session with two matching installations, join late with 50 m Through walls, cap at 20 m Clear line of sight, then select 10 m Visible on screen. Check a tighter cap, removal, master change and rejoin. Confirm colors, position and the saved guest values stay local.
 - [ ] On one reproducible route, compare both displays off, compass only and both on. Record frame-time percentiles, allocations per frame and ray counts in dense item groups and multi-enemy encounters. Measure the first activation separately from steady state.
+- [ ] Compare walking distance at 1×, 0.1× and 0× during an uninterrupted chase. Check the corresponding [MatchSpeed] driver and multiplier in the host log.
