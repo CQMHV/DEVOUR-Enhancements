@@ -4,6 +4,7 @@
 
 - Keep valid boss chase routes visible during continuous replanning. Resolve child targets to their player and discard paths belonging to the previous target.
 - Add up to ten carry slots with independent stack limits. Switch with the mouse wheel or number row and store one offering with its original state. Show all items and counts below the original held item, including a quarter-size icon for the selected item.
+- Equip each newly picked up item, including additions to a stored stack.
 - Let hosts cap guest slots. Match builds for multiplayer rules and inventory updates.
 
 - Add a tactical compass and optional terrain-free radar. Both have independent per-category visibility, range and height controls. The radar defaults to the upper right to leave room for the inventory.

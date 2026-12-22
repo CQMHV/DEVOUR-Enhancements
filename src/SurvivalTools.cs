@@ -153,7 +153,7 @@ internal static partial class SurvivalTools
 
     private static bool StackTarget(SurvivalInteractable item, GameObject actor) =>
         Carries && actor == local.gameObject && view.CanStack(item.prefabName, Personal) &&
-        view.Hand == local.state.CarryObjectName && SwitchingAllowed(local) && Ground(item);
+        view.MatchesHand(local.state.CarryObjectName) && SwitchingAllowed(local) && Ground(item);
 
     private static void CanInteract(ObjectInteractable __instance, GameObject __0, ref bool __result)
     {
@@ -335,11 +335,7 @@ internal static partial class SurvivalTools
                 throw;
             }
         }
-        else
-        {
-            bag.Pack.AddCopy(name);
-            bag.Notify();
-        }
+        else bag.Collect(name);
     }
 
     internal static void Tick(NolanBehaviour player)

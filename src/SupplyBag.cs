@@ -60,7 +60,16 @@ internal static partial class SurvivalTools
         }
 
         internal bool Accepts(string name, uint revision) => outgoing == null && Pack.Revision == revision &&
-            Owner.state.CarryObjectName == Pack.Hand && Pack.CanStack(name, Limits) && SwitchingAllowed(Owner);
+            Pack.MatchesHand(Owner.state.CarryObjectName) && Pack.CanStack(name, Limits) && SwitchingAllowed(Owner);
+
+        // After the world pickup succeeds, commit the count and the new
+        // hand in one snapshot. A pickup is not a manual slot switch.
+        internal void Collect(string name)
+        {
+            int slot = Pack.AddCopy(name);
+            if (slot != Pack.Active) Equip(slot);
+            Notify();
+        }
 
         internal void Switch(int slot, uint revision)
         {

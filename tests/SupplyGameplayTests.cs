@@ -197,6 +197,8 @@ internal static partial class SupplyTests
         {
             check(Allowed(item, false) && !pickup(item, player.gameObject), "stack on selected and reserved slots");
             Tick();
+            check(player.state.CarryObjectName == item.prefabName && Selected(item.prefabName == Oil ? 2 : 3),
+                "each stack pickup selects its own item without spending the old hand");
         }
         check(Count(1) == "×1" && Count(2) == "×5" && Count(3) == "×5" && BoltNetwork.Destroyed.Count == 8 &&
             Icon(1) == ui.heldItemPigIcon.GetComponent<Image>().sprite && Icon(2) == ui.heldItemGasolineIcon.GetComponent<Image>().sprite &&
@@ -273,6 +275,7 @@ internal static partial class SupplyTests
         Press(KeyCode.Alpha4);
         check(player.state.CarryObjectName == "SurvivalHay" && Icon(10) == ui.heldItemRitualBookActiveIcon.GetComponent<Image>().sprite &&
             Widget(10, "Mark").GetComponent<Image>().sprite == ui.heldItemRitualBookSprites[1], "active ritual book keeps its mark in reserve");
+        Press(KeyCode.Alpha0);
         var hay = Ground(950, "SurvivalHay");
         hay.Tag = "Hay";
         Object.Scene = [player.entity, hay];
@@ -286,10 +289,15 @@ internal static partial class SupplyTests
         }
         finally { BoltNetwork.FailDestroy = false; }
         Tick();
-        check(failed && player.m_Survival.Carried.Count == 0 && Count(4) == "×1",
-            "a failed pickup leaves the lure active and the stack unchanged");
+        check(failed && player.m_Survival.Carried.Count == 0 && Count(4) == "×1" && Selected(10) &&
+            player.state.CarryObjectName == "RitualBook-Active-1",
+            "a failed pickup leaves the lure active, the stack unchanged and the book equipped");
         check(!pickup(hay, player.gameObject) && player.m_Survival.Carried.Single() == hay.gameObject,
             "stacked bait is removed from the native lure list");
+        Tick();
+        check(Selected(4) && Count(4) == "×2" && player.state.CarryObjectName == "SurvivalHay" &&
+            Count(10) == "×1" && Widget(10, "Mark").GetComponent<Image>().sprite == ui.heldItemRitualBookSprites[1],
+            "stacked bait replaces the hand while preserving the ritual book and its mark");
         Press(KeyCode.Alpha0);
         check(player.state.CarryObjectName == "RitualBook-Active-1" && Count(4) == "×2", "digit zero selects slot ten");
         ((RectTransform)hand.parent).sizeDelta = new Vector2(1920, 1080);
@@ -313,6 +321,15 @@ internal static partial class SupplyTests
         Press(KeyCode.Alpha1);
         check(Icon(10) == ui.heldItemRitualBookInactiveIcon.GetComponent<Image>().sprite &&
             Count(10) == "×1", "transformed book is a single item with the new state");
+        var floor = Ground(951, Oil);
+        Object.Scene = [player.entity, floor];
+        player.state.CarryObjectName = "";
+        Tick(.4f);
+        check(Allowed(floor) && !pickup(floor, player.gameObject) && player.state.CarryObjectName == Oil,
+            "a pickup fills the briefly empty hand before auto-refill");
+        Tick(.4f);
+        check(Selected(2) && Count(2) == "×2" && Count(4) == "×2" && Count(10) == "×1",
+            "the delayed refill never duplicates or replaces a new pickup");
         SurvivalTools.Reset();
         check(SupplyBar.Bottom == 0 && hand.anchoredPosition == home, "shutdown releases UI");
         BoltNetwork.Destroyed.Clear();

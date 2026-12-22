@@ -55,7 +55,7 @@ internal static partial class SurvivalTools
         }
 
         if (!limits.Enabled || !Carries || !ProgressSource.Ready(player) || !player.gameUI || player.gameUI.UIOpen() ||
-            !authority && (view.Hand ?? "") != (player.state.CarryObjectName ?? ""))
+            !authority && !view.MatchesHand(player.state.CarryObjectName))
         {
             bar.Clear();
             return;

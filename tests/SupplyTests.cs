@@ -40,7 +40,10 @@ internal static partial class SupplyTests
         pack.Select(1);
         check(pack.CanStack(Oil, Three) && pack.CanStack(Bone, new(Supplies.Unlimited, 3)) &&
             !pack.CanStack(Kit, Three), "independent counts and limits");
+        check(!pack.CanStack(Bone, new(Supplies.Unlimited, 2)) && !pack.CanStack(Oil, new(5, 1)),
+            "a pending capacity reduction cannot select an out-of-range stack");
         pack.Compact(2);
+        check(pack.CanStack(Bone, new(Supplies.Unlimited, 2)), "stack pickups resume after compaction");
         check(pack.Excess(new(5, 2), true) == -1 && pack.Active == 1 && pack[0].Name == Bone, "compact beyond lowered limit");
         check(pack.Excess(new(5, 1), true) == 0, "lower slot count protects selected hand");
         check(pack.Excess(new(3, 3), true) == 1, "lower stack count frees excess from selected hand");

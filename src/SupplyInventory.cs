@@ -60,6 +60,7 @@ internal sealed class SupplyInventory
     internal uint Revision { get; private set; } = 1;
     internal SupplyItem this[int index] => items[index];
     internal string Hand => Active < 0 ? null : items[Active].Name;
+    internal bool MatchesHand(string name) => Active < 0 ? string.IsNullOrEmpty(name) : Hand == name;
     internal int Used { get; private set; }
     internal int Spare(int i) => items[i].Count - (i == Active ? 1 : 0);
     private int refill = -1;
@@ -77,14 +78,15 @@ internal sealed class SupplyInventory
         var kind = SupplyItem.Identify(name);
         if (!SupplyItem.Stackable(kind)) return false;
         int slot = Find(kind);
-        return slot >= 0 && items[slot].Count < limits.Capacity(kind);
+        return Used <= limits.Slots && slot >= 0 && slot < limits.Slots && items[slot].Count < limits.Capacity(kind);
     }
 
-    internal void AddCopy(string name)
+    internal int AddCopy(string name)
     {
         int i = Find(SupplyItem.Identify(name));
         items[i] = new(name, checked(items[i].Count + 1));
         Revision++;
+        return i;
     }
 
     internal bool CanAdd(SupplyKind kind, SupplyLimits limits) =>

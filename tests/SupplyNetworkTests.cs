@@ -32,8 +32,9 @@ internal static partial class SupplyTests
         const ulong id = 202;
         var gas = Ground(411, Oil);
         var kit = Ground(412, Kit);
+        var raised = Ground(413, Oil);
         var fellow = new CharacterLoader { entity = owner.entity, behaviour = owner };
-        Object.Scene = [owner.entity, other.entity, fellow, gas, kit];
+        Object.Scene = [owner.entity, other.entity, fellow, gas, kit, raised];
         void Tick(NolanBehaviour player, float dt = .25f)
         {
             Time.time += dt;
@@ -103,12 +104,25 @@ internal static partial class SupplyTests
         check(Last().Hand == Pig && Last()[1].Count == 2 && other.state.CarryObjectName == Pig,
             "server changes the hand without spending a copy");
         var selected = peer.Sent.Last();
+        var nextCan = pickup with { Item = 413, Revision = Last().Revision };
+        int replies = peer.Sent.Count;
+        Send(nextCan);
+        Send(nextCan);
+        check(peer.Sent.Count == replies + 1 && Last().Hand == Oil && Last().Active == 1 &&
+            Last()[1].Count == 3 && Last()[0] == new SupplyItem(Pig, 1) && other.state.CarryObjectName == Oil &&
+            BoltNetwork.Destroyed.Count == 2 && BoltNetwork.Destroyed.Last() == raised.gameObject,
+            "one guest pickup commits count and auto-equip together even just after a manual switch");
+        var collected = peer.Sent.Last();
+        Tick(owner);
+        Send(select with { Revision = Last().Revision });
+        check(other.state.CarryObjectName == Pig && Last()[1].Count == 3, "stored offering can be reselected");
         var cap = (ConfigEntry<Policy>)config.Entries[("HostRules", "Slots")];
         cap.Value = Policy.Cap;
         ((ConfigEntry<float>)config.Entries[("HostValues", "Slots")]).Value = 1;
         Tick(owner);
         Tick(owner);
-        check(InGameHelpers.Drops.SequenceEqual([Oil, Oil]) && Last().Used == 1 && other.state.CarryObjectName == Pig,
+        Tick(owner);
+        check(InGameHelpers.Drops.SequenceEqual([Oil, Oil, Oil]) && Last().Used == 1 && other.state.CarryObjectName == Pig,
             "host live cap returns all extra copies");
         InGameHelpers.Drops.Clear();
         cap.Value = Policy.Free;
@@ -144,7 +158,7 @@ internal static partial class SupplyTests
             Send(request with { Item = 412, Action = SupplyRequest.Hold, Rescue = true });
         }
         check(ReviveEvent.Sent.Count == 1 && ReviveEvent.Sent[0].Player == other.entity &&
-            BoltNetwork.Destroyed.Count == 2, "one medkit and one multiplayer self-revive via the revised channel");
+            BoltNetwork.Destroyed.Count == 3, "one medkit and one multiplayer self-revive via the revised channel");
         ReviveEvent.Sent.Clear();
         BoltNetwork.Destroyed.Clear();
         other.Crawling = false;
@@ -187,6 +201,17 @@ internal static partial class SupplyTests
         check(other.state.CarryObjectName == Pig && SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var next) &&
             next.Action == SupplyRequest.Select && next.Item == 1 && next.Revision > 0,
             "client sends selection without directly changing state");
+        receive(server, collected);
+        Tick(other);
+        check(SupplyBar.Bottom == 0 && other.state.CarryObjectName == Pig,
+            "auto-equip snapshot waits for the matching native hand");
+        other.state.CarryObjectName = Oil;
+        receive(server, selected);
+        Tick(other);
+        check(SupplyBar.Bottom > 0 && Widget(2, "Selected").GetComponent<UnityEngine.UI.Image>().enabled &&
+            !Widget(1, "Selected").GetComponent<UnityEngine.UI.Image>().enabled &&
+            Widget(2, "Quantity").GetComponent<UnityEngine.UI.Text>().text == "×3",
+            "guest sees the newly collected stack selected, even after a late pre-pickup snapshot");
         guest.Set(Option.All[(int)Key.Slots], 1);
         Tick(other);
         check(SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var saved) && saved.Limits.Slots == 1 &&
