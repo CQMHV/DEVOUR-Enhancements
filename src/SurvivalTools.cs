@@ -12,7 +12,7 @@ namespace Devour.Enhancements;
 
 internal static partial class SurvivalTools
 {
-    private const string ChannelName = "Devour.Enhancements.Supplies.3";
+    private const string ChannelName = "Devour.Enhancements.Supplies.4";
     private static UdpChannelName channel;
     private static NolanBehaviour local;
     private static Survival match;
@@ -23,6 +23,13 @@ internal static partial class SurvivalTools
     private static SurvivalInteractable kit;
     private static ulong holding;
     private static SupplyInventory view;
+    private static SupplyRequest pendingRequest;
+    private static string pendingName;
+    private static float pendingUntil;
+
+    private static bool OwnsPlayer(BoltEntity entity, BoltConnection peer) =>
+        entity && entity.IsAttached && (peer == null ? entity.IsOwner :
+            !entity.IsOwner && entity.Source != null && entity.Source.Pointer == peer.Pointer);
     private static SupplyLimits requested;
     private static ulong viewer;
     private static float nextSync, fullUntil;
@@ -104,6 +111,8 @@ internal static partial class SurvivalTools
         mismatchSince = -1;
         lastGuestStatus = null;
         supplyEvents.Clear();
+        pendingRequest = default;
+        pendingName = null;
         view = null;
         bar.Clear();
         holding = 0;
@@ -215,7 +224,7 @@ internal static partial class SurvivalTools
         try
         {
             if (!StackTarget(__instance, __0)) return true;
-            Request(SupplyRequest.Pickup, __instance.m_BoltEntity.NetworkId.PackedValue);
+            Request(SupplyRequest.Pickup, __instance.m_BoltEntity.NetworkId.PackedValue, __instance.prefabName);
             return false;
         }
         catch (Exception e) { Report(e); return false; }
@@ -245,13 +254,20 @@ internal static partial class SurvivalTools
         catch (Exception e) { Report(e); return true; }
     }
 
-    private static void Request(byte action, ulong item)
+    private static void Request(byte action, ulong item, string pickup = null)
     {
         var request = new SupplyRequest(action, local.entity.NetworkId.PackedValue, item, Personal,
             Settings.Flag(Key.Rescue), view?.Revision ?? 0, Settings.Flag(Key.DropOnSwitch));
         if (Authority) Handle(local, null, request);
         else if (Settings.HasHostRules && channel != null && BoltNetwork.Server is { } server)
         {
+            if (action is SupplyRequest.Pickup or SupplyRequest.Select)
+            {
+                if (pendingRequest != default && Time.unscaledTime < pendingUntil) return;
+                pendingRequest = request;
+                pendingName = action == SupplyRequest.Select ? view[(int)item].Name : pickup;
+                pendingUntil = Time.unscaledTime + 3;
+            }
             server.StreamBytes(channel, new Il2CppStructArray<byte>(request.Encode()));
             TraceSupply($"guest sent action={action} stack={request.Limits.Stack} slots={request.Limits.Slots}");
         }
@@ -271,9 +287,24 @@ internal static partial class SurvivalTools
             if (!Authority)
             {
                 if (__0.Pointer == BoltNetwork.Server?.Pointer && Settings.HasHostRules && local && local.entity &&
-                    local.entity.IsAttached && viewer == local.entity.NetworkId.PackedValue &&
-                    SupplySnapshot.TryRead(bytes, viewer, view?.Revision ?? 0, out var updated))
+                    OwnsPlayer(local.entity, null) && viewer == local.entity.NetworkId.PackedValue)
                 {
+                    // Only the player owner can replicate a new hand. An approval
+                    // echoes the exact request, never an arbitrary item name.
+                    if (SupplyRequest.TryRead(bytes, out var approval))
+                    {
+                        if (approval == pendingRequest && approval.Player == viewer &&
+                            Time.unscaledTime < pendingUntil && view?.Revision == approval.Revision &&
+                            view.MatchesHand(local.state.CarryObjectName) && SwitchingAllowed(local))
+                        {
+                            pendingRequest = default;
+                            local.state.CarryObjectName = pendingName ?? "";
+                            TraceSupply("guest applied approved hand");
+                        }
+                        return;
+                    }
+                    if (!SupplySnapshot.TryRead(bytes, viewer, view?.Revision ?? 0, out var updated)) return;
+                    if (updated.Revision != view?.Revision) pendingRequest = default;
                     view = updated;
                     TraceSupply($"guest snapshot accepted used={view.Used}");
                 }
@@ -283,9 +314,9 @@ internal static partial class SurvivalTools
             if (!SupplyRequest.TryRead(bytes, out var request)) { TraceSupply("host invalid request"); return; }
             var entity = BoltNetwork.FindEntity(new NetworkId(request.Player));
             if (!entity || !entity.IsAttached) { TraceSupply("host missing attached entity"); return; }
-            if (!entity.IsOwner || !entity.IsController(__0))
+            if (!OwnsPlayer(entity, __0))
             {
-                TraceSupply($"host rejected owner={entity.IsOwner} controller={entity.IsController(__0)}");
+                TraceSupply($"host rejected owner={entity.IsOwner} sourceMatches={entity.Source?.Pointer == __0.Pointer}");
                 return;
             }
             var player = entity.GetComponent<NolanBehaviour>();
@@ -361,7 +392,7 @@ internal static partial class SurvivalTools
 
     private static void Handle(NolanBehaviour p, BoltConnection peer, SupplyRequest frame)
     {
-        if (!Available || !p || !p.entity || !p.entity.IsAttached || !p.entity.IsOwner) return;
+        if (!Available || !p || !OwnsPlayer(p.entity, peer) || p.entity.NetworkId.PackedValue != frame.Player) return;
         if (!bags.TryGetValue(frame.Player, out var bag))
             bags.Add(frame.Player, bag = new Bag(p, peer, frame.Player));
         if (bag.Owner != p || peer?.Pointer != bag.Peer?.Pointer) return;
@@ -373,7 +404,7 @@ internal static partial class SurvivalTools
         }
         if (frame.Action == SupplyRequest.Select)
         {
-            bag.Switch((int)frame.Item, frame.Revision, frame.DropOnSwitch);
+            bag.Switch(frame);
             bag.Notify(true);
             return;
         }
@@ -437,7 +468,7 @@ internal static partial class SurvivalTools
                 throw;
             }
         }
-        else bag.Collect(name);
+        else bag.Collect(name, frame);
     }
 
     internal static void Tick(NolanBehaviour player)

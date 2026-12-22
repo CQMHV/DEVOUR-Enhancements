@@ -14,6 +14,7 @@ internal sealed class SupplyBar
 {
     private readonly Cell[] cells = new Cell[Supplies.MaxSlots];
     private RectTransform root;
+    private static readonly SupplyInventory Waiting = new();
     private SupplyInventory shown;
     private uint revision;
     private int columns, limit, language;
@@ -45,6 +46,7 @@ internal sealed class SupplyBar
 
     internal void Show(GameUI ui, SupplyInventory pack, int slots)
     {
+        pack ??= Waiting;
         var native = ui.heldItemCanvasGroup;
         var hand = native && slots > 0 ? native.GetComponent<RectTransform>() : null;
         if (!hand || !hand.parent)
@@ -92,7 +94,7 @@ internal sealed class SupplyBar
             float x = i % across * spacing, y = i / across * (size.y + 25);
             height = Math.Max(height, y + size.y + 20 - origin.y);
             var cell = cells[i] ??= new Cell(root, i, size);
-            cell.Show(ui, item, new Vector2(x, -y), font);
+            cell.Show(ui, item, new Vector2(x, -y), font, pack == Waiting);
         }
         Bottom = height;
         columns = across;
@@ -144,7 +146,7 @@ internal sealed class SupplyBar
 
         internal void Hide() => root.gameObject.SetActive(false);
 
-        internal void Show(GameUI ui, SupplyItem item, Vector2 offset, Font font)
+        internal void Show(GameUI ui, SupplyItem item, Vector2 offset, Font font, bool waiting)
         {
             root.gameObject.SetActive(true);
             root.anchoredPosition = offset;
@@ -155,7 +157,7 @@ internal sealed class SupplyBar
             {
                 image.sprite = detail.sprite = null;
                 detail.enabled = false;
-                count.text = "";
+                count.text = waiting ? "…" : "";
                 return;
             }
             image.sprite = Icon(ui, item, out var overlay);

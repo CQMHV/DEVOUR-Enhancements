@@ -32,6 +32,7 @@ internal static partial class SurvivalTools
         var limits = Personal;
         if (id != viewer || !authority && !Settings.HasHostRules)
         {
+            pendingRequest = default;
             viewer = id;
             view = null;
             requested = default;
@@ -75,6 +76,12 @@ internal static partial class SurvivalTools
             requested = limits;
         }
 
+        if (limits.Enabled && !authority && id != 0 && Settings.HasHostRules && view == null &&
+            ProgressSource.Ready(player) && player.gameUI && !player.gameUI.UIOpen())
+        {
+            bar.Show(player.gameUI, null, limits.Slots);
+            return;
+        }
         if (!limits.Enabled || !Carries || !ProgressSource.Ready(player) || !player.gameUI || player.gameUI.UIOpen() ||
             !authority && !view.MatchesHand(player.state.CarryObjectName))
         {

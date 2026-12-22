@@ -28,7 +28,8 @@ internal static partial class SupplyTests
         var server = BoltNetwork.Server = new BoltConnection();
         var owner = Character(201, new Survival());
         var other = Character(202, owner.m_Survival);
-        other.entity.Controller = peer;
+        other.entity.IsOwner = false;
+        other.entity.Source = peer;
         const ulong id = 202;
         var gas = Ground(411, Oil);
         var kit = Ground(412, Kit);
@@ -56,6 +57,9 @@ internal static partial class SupplyTests
         check(host[Key.Stack] == 1 && host[Key.Slots] == 0 &&
             host.Allowed(Key.Stack, 21) == 21 && host.Allowed(Key.Slots, 10) == 10,
             "one-slot host allows ten guest slots and unlimited stacks");
+        other.entity.Source = null;
+        Send(request);
+        other.entity.Source = peer;
         Send(request, stranger);
         Send(request with { Player = 201 });
         Send(request with { Limits = new(3, 50) });
@@ -104,6 +108,10 @@ internal static partial class SupplyTests
         check(other.state.CarryObjectName == Oil, "cannot switch midway through a revival");
         other.state.Reviving = null;
         Send(select);
+        check(other.state.CarryObjectName == Oil && SupplyRequest.TryRead(peer.Sent.Last().Data.Data, out var approval) &&
+            approval == select, "host approves only, without writing remote Bolt state");
+        other.state.CarryObjectName = Pig;
+        Tick(owner);
         check(Last().Hand == Pig && Last()[1].Count == 2 && other.state.CarryObjectName == Pig,
             "server changes the hand without spending a copy");
         var selected = peer.Sent.Last();
@@ -135,13 +143,24 @@ internal static partial class SupplyTests
         Send(nextCan);
         Send(nextCan);
         Physics.Segment = null;
-        check(peer.Sent.Count == replies + 1 && Last().Hand == Oil && Last().Used == 2 &&
+        check(peer.Sent.Count == replies + 1 && SupplyRequest.TryRead(peer.Sent.Last().Data.Data, out var accepted) &&
+            accepted == nextCan && other.state.CarryObjectName == Pig, "one approval per guest pickup");
+        other.state.CarryObjectName = Oil;
+        Tick(owner);
+        check(peer.Sent.Count == replies + 2 && Last().Hand == Oil && Last().Used == 2 &&
             Last()[1].Count == 2 && Last()[0] == new SupplyItem(Pig, 1) && other.state.CarryObjectName == Oil &&
             BoltNetwork.Destroyed.Count == 2 && BoltNetwork.Destroyed.Last() == raised.gameObject,
             "one guest pickup commits count and auto-equip together even just after a manual switch");
         var collected = peer.Sent.Last();
+        var unconfirmed = select with { Revision = Last().Revision };
+        Send(unconfirmed);
+        Tick(owner, 6);
+        check(Last().Hand == Oil && Last()[0].Name == Pig && Last().Revision == unconfirmed.Revision,
+            "expired approval cannot spend or duplicate the reserved item");
         Tick(owner);
         Send(select with { Revision = Last().Revision });
+        other.state.CarryObjectName = Pig;
+        Tick(owner);
         check(other.state.CarryObjectName == Pig && Last()[1].Count == 3, "stored offering can be reselected");
         var cap = (ConfigEntry<Policy>)config.Entries[("HostRules", "Slots")];
         cap.Value = Policy.Cap;
@@ -163,6 +182,8 @@ internal static partial class SupplyTests
         var fromEmpty = select with { Revision = Last().Revision };
         Send(fromEmpty);
         Send(fromEmpty);
+        other.state.CarryObjectName = Pig;
+        Tick(owner);
         check(Last().Hand == Pig && Last().Used == 0 && other.state.CarryObjectName == Pig,
             "remote empty hand retrieves last slot once even with replay");
         other.pendingCarryObjectNameHost = Kit;
@@ -170,10 +191,11 @@ internal static partial class SupplyTests
         other.state.CarryObjectName = Kit;
         other.pendingCarryObjectNameHost = null;
         Tick(owner);
+        Send(select with { Revision = Last().Revision });
         other.entity.IsAttached = false;
         Tick(owner);
         Tick(owner);
-        check(InGameHelpers.Drops.SequenceEqual([Pig]), "disconnect returns reserve once, native hand remains the game's responsibility");
+        check(InGameHelpers.Drops.SequenceEqual([Pig]), "disconnect with unconfirmed hand returns reserve once, native hand remains the game's responsibility");
         InGameHelpers.Drops.Clear();
         other.entity.IsAttached = true;
         other.state.CarryObjectName = Pig;
@@ -240,7 +262,8 @@ internal static partial class SupplyTests
         // display, equip, or change stock without the correct server session.
         Plugin.Options = guest;
         BoltNetwork.IsServer = false;
-        other.entity.IsOwner = false;
+        other.entity.IsOwner = true;
+        other.entity.Source = null;
         client.LocalPlayer = room.Players[2];
         guest.Set(Option.All[(int)Key.Slots], 3);
         guest.Set(Option.All[(int)Key.Stack], 5);
@@ -255,7 +278,8 @@ internal static partial class SupplyTests
         receive(stranger, selected);
         other.state.CarryObjectName = Pig;
         Tick(other);
-        check(SupplyBar.Bottom == 0, "client ignores non-server inventory");
+        check(SupplyBar.Bottom > 0 && Widget(1, "Quantity").GetComponent<UnityEngine.UI.Text>().text == "…",
+            "pending guest slots never treat a non-server message as contents");
         other.state.CarryObjectName = Oil;
         receive(server, selected);
         Tick(other);
@@ -283,11 +307,13 @@ internal static partial class SupplyTests
         check(other.state.CarryObjectName == Pig && SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var next) &&
             next.Action == SupplyRequest.Select && next.Item == 1 && next.Revision > 0,
             "client sends selection without directly changing state");
+        var reply = server.Sent.Last();
+        receive(stranger, reply);
+        check(other.state.CarryObjectName == Pig, "foreign approval ignored");
+        receive(server, reply);
+        check(other.state.CarryObjectName == Oil, "guest owner applies the approved selection");
         receive(server, collected);
         Tick(other);
-        check(SupplyBar.Bottom == 0 && other.state.CarryObjectName == Pig,
-            "auto-equip snapshot waits for the matching native hand");
-        other.state.CarryObjectName = Oil;
         receive(server, selected);
         Tick(other);
         check(SupplyBar.Bottom > 0 && Widget(1, "Item").GetComponent<UnityEngine.UI.Image>().sprite ==

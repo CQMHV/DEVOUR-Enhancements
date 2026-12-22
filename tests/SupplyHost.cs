@@ -76,8 +76,7 @@ namespace Photon.Bolt
     internal partial class BoltEntity
     {
         public string PrefabId { get; set; }
-        public BoltConnection Controller { get; set; }
-        public bool IsController(BoltConnection peer) => peer == Controller;
+        public BoltConnection Source { get; set; }
     }
     internal static partial class BoltNetwork
     {

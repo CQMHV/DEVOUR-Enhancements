@@ -9,7 +9,7 @@ internal readonly record struct SupplyRequest(byte Action, ulong Player, ulong I
 {
     internal const byte Pickup = 1, Hold = 2, Sync = 3, Select = 4;
     internal const int Size = 28;
-    private const uint Magic = 0x03505553; // SUP3
+    private const uint Magic = 0x04505553; // SUP4
 
     internal byte[] Encode()
     {
@@ -46,7 +46,7 @@ internal readonly record struct SupplyRequest(byte Action, ulong Player, ulong I
 // revision, never an item name, a prefab, or a quantity to spawn.
 internal static class SupplySnapshot
 {
-    private const uint Magic = 0x03474142; // BAG3
+    private const uint Magic = 0x04474142; // BAG4
     private const int Header = 18, Row = 6, MaxName = 96;
     internal const int MaxSize = Header + MaxName + Supplies.MaxSlots * (Row + MaxName);
     private static readonly UTF8Encoding Utf8 = new(false, true);
