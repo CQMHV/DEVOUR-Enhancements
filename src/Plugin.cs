@@ -48,6 +48,7 @@ public sealed class Plugin : BasePlugin
                 postfix: new HarmonyMethod(typeof(SurvivalTools), nameof(SurvivalTools.CheckDoor)));
             harmony.Patch(AccessTools.DeclaredMethod(typeof(LockedFeedbackInteractable), "CanInteract", [typeof(GameObject)]),
                 postfix: new HarmonyMethod(typeof(SurvivalTools), nameof(SurvivalTools.CheckLockedFeedback)));
+            MatchSpeed.Install(harmony);
             NavigationDiagnostics.Install(harmony);
             TrackLifetimes();
             registration = Options.Register(Id);

@@ -53,6 +53,8 @@ namespace Pathfinding
     internal class Seeker { public CompletedPath prevPath = new(); }
     internal class RichAI : MonoBehaviour
     {
+        public bool updatePosition = true;
+        public float maxSpeed = 1;
         public Seeker seeker = new();
         public bool hasPath { get; set; } = true;
         public bool pathPending { get; set; }

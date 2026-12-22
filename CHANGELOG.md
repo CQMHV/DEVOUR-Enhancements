@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Allow individual players to interact with locked doors without a key. Door state changes still follow the normal game interaction.
+- Add separate boss and minion movement multipliers for solo players and hosts.
 
 - Draw progress rings below the HUD, with nearer monsters above distant ones and personal progress above all target rings.
 - Move the compass below the offering counter while it is visible and keep the central pursuit warning fixed.

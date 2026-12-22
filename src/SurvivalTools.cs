@@ -144,6 +144,7 @@ internal static partial class SurvivalTools
 
     private static bool Authority => BoltNetwork.IsServer || BoltNetwork.IsSinglePlayer;
     private static bool Available => match && !match.m_endingPlaying && !match.m_startingToPlayFailEnding;
+    internal static bool Simulating => BoltNetwork.IsRunning && Available && Authority;
 
     // Only the local interaction query changes. Opening, key use and the door's
     // shared state remain the responsibility of the original interactable.

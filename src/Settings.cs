@@ -176,6 +176,7 @@ internal sealed partial class Settings : IDisposable
                 PersonalRow(pages[o.Page], o);
             pages[5].AddToggle(Text["match.doors"], false, () => UnlockDoors, value => unlockDoors.Value = value);
             AddRules(mod.AddPage(Text["rule.title"]));
+            AddMatch(mod.AddPage(Text["match.title"]));
         });
 
     private void PersonalRow(PageBuilder page, Option o)

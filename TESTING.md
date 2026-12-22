@@ -6,7 +6,7 @@ Run the Release builds and tests in the [build guide](README.md#build-and-test).
 
 - [x] All seven highlight modes vary independently across 2,187 combinations. Turning off outlines still allows HUD discovery.
 - [x] Distinguish offerings from supplies and avoid duplicate marks from controllers, metadata and extra meshes. Check loose heads, headless dolls and complete dolls.
-- [x] Simulate independent guest door permission and locked feedback, excluded lockboxes, unchanged shared locks.
+- [x] Simulate independent guest door permission and locked feedback, excluded lockboxes, unchanged shared locks, separate solo and host multipliers, guest exclusion, stopped agents and restoration of native speed fields.
 - [x] Test the four indicator modes, unobstructed rear targets, uncertain fixtures, full walls, the 0.29/0.30 s boundary, and visibility recovery.
 - [x] Check the 10 m and 5 m transitions, vertical threshold, wrap across north, priority and grouped counts.
 - [x] Check all five strokes of the inverted pentagram, its continuous outer circle and its shared use on the compass and radar. Sample a full drip cycle, both rear edges, adjacent rows, and independent controls for blood, pulse and the exclamation mark.
@@ -36,6 +36,7 @@ Run the Release builds and tests in the [build guide](README.md#build-and-test).
 Leave these unchecked until they have been observed in the game.
 
 - [ ] In Farmhouse try the basement stairs with no key and the locked back door before the scripted break. Repeat as a guest with an unmodified host. Verify remote visibility, closing and reopening, and subsequent story triggers.
+- [ ] Compare timed runs at 0.5×, 1× and 2× on the same path for a boss, demon, spider and ghost. Check a pursuit and a stun, then repeat with an unmodified guest.
 
 - [ ] In the Slaughterhouse, let Nathan pursue you before and after brief UV exposure, then break line of sight and allow him to reacquire you. Compare `[Pursuit]` events in `BepInEx/LogOutput.log` with the UTC times in `Player.log`. Check each episode's native task, stack, UV, focus, ability data, path, camera submission and sampled points in view. A queued command does not establish that pixels were visible.
 - [ ] Carry a pig, gasoline and bones. Change slots in both directions, use one can, drop a bone and check the fixed native hand, use binding and all three small icons and quantities. Verify the selected item in both places. Check the upper-right radar, move it to the upper left and reset it. Repeat with V, during a vote and after being knocked down.
