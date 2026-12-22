@@ -4,6 +4,7 @@ namespace Devour.Enhancements;
 internal static class Supplies
 {
     internal const int Unlimited = 21;
+    internal const int MaxSlots = 10;
     internal const float Duration = 4f;
     internal static bool CanStack(string prefab, string held, int extra, int limit) =>
         prefab is "SurvivalFirstAid" or "SurvivalGasoline" or "SurvivalBleach" or "SurvivalBattery"

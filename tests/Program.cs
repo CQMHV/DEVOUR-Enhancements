@@ -47,6 +47,7 @@ Check(!SupplyFrame.TryRead(bytes.AsSpan(1), out _) &&
     !SupplyFrame.TryRead((pickup with { Player = 0 }).Encode(), out _) &&
     !SupplyFrame.TryRead((pickup with { Limit = 22 }).Encode(), out _) &&
     !SupplyFrame.TryRead((pickup with { Action = 4 }).Encode(), out _), "invalid frame");
+SupplyTests.Run(Check);
 var hold = new Supplies.Hold();
 for (int i = 0; i < 16; i++) Check(!hold.Advance(10, i / 4f), "hold duration");
 Check(!hold.Advance(11, 4) && !hold.Advance(11, 6) && hold.Progress == 0, "changed kit or lost heartbeat");
