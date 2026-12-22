@@ -19,6 +19,11 @@ internal sealed class NavigationArt : IDisposable
 {
     private readonly Dictionary<Glyph, (Sprite Sprite, Texture2D Texture)> assets = new();
 
+    // Unity can unload native assets while the HUD is detached between scenes.
+    // Validate each glyph at most once per draw, even for repeated map symbols.
+    private readonly HashSet<Glyph> checkedGlyphs = new();
+    internal void BeginDraw() => checkedGlyphs.Clear();
+
     internal static Glyph For(Marker marker) => marker.Kind switch
     {
         Key.Bosses => Glyph.Skull, Key.Minions => Glyph.Horns,
@@ -36,7 +41,13 @@ internal sealed class NavigationArt : IDisposable
 
     internal Sprite Get(Glyph icon)
     {
-        if (assets.TryGetValue(icon, out var saved)) return saved.Sprite;
+        if (assets.TryGetValue(icon, out var saved))
+        {
+            if (!checkedGlyphs.Add(icon) || (saved.Sprite && saved.Texture)) return saved.Sprite;
+            assets.Remove(icon);
+            if (saved.Sprite) Object.Destroy(saved.Sprite);
+            if (saved.Texture) Object.Destroy(saved.Texture);
+        }
         var (width, height) = icon switch
         {
             Glyph.Smudge or Glyph.Streak => (1024, 16),
@@ -72,10 +83,12 @@ internal sealed class NavigationArt : IDisposable
         var texture = new Texture2D(width, height, TextureFormat.RGBA32, mips);
         try
         {
+            texture.hideFlags = HideFlags.HideAndDontSave;
             texture.SetPixels(new Il2CppStructArray<Color>(pixels));
             texture.Apply(mips, true);
             var sprite = Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(.5f, .5f),
                 100, 0, SpriteMeshType.FullRect);
+            sprite.hideFlags = HideFlags.HideAndDontSave;
             assets.Add(icon, (sprite, texture));
             return sprite;
         }

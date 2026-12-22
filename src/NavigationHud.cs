@@ -93,6 +93,7 @@ internal sealed partial class NavigationHud : IDisposable
                 Hide();
                 return;
             }
+            art.BeginDraw();
             var top = settings.CompassView;
             var map = settings.RadarView;
             ulong me = NavigationSampler.Id(player.Owner.entity);

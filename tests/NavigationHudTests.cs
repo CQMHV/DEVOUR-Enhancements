@@ -77,6 +77,8 @@ internal static class NavigationHudTests
             foreach (var glyph in Enum.GetValues<Glyph>())
             {
                 var sprite = art.Get(glyph);
+                check(sprite.hideFlags == HideFlags.HideAndDontSave &&
+                    sprite.texture.hideFlags == HideFlags.HideAndDontSave, "retain native assets " + glyph);
                 var mask = sprite.texture.Pixels;
                 check(sprite == art.Get(glyph) && mask.All(c => c.a is >= 0 and <= 1) &&
                     mask.Any(c => c.a == 0) && mask.Any(c => c.a > .6f),
@@ -159,6 +161,14 @@ internal static class NavigationHudTests
             marks.Skip(2).Select(i => i.sprite).Distinct().Count() == 1 &&
             marks.Skip(2).Select(i => i.rectTransform.localEulerAngles.z).Distinct().Count() > 1,
             "two feathered strokes and 37 textured marks sharing one tally mask");
+        var lostTexture = marks[0].sprite;
+        var lostSprite = marks[2].sprite;
+        lostTexture.texture.Alive = false;
+        lostSprite.Alive = false;
+        Tick();
+        check(!lostTexture && !lostSprite.texture && marks.All(m => m.sprite && m.sprite.texture) &&
+            marks.Skip(2).Select(m => m.sprite).Distinct().Count() == 1,
+            "rebuild unloaded masks and rebind unchanged pooled icons");
         foreach (var brush in marks.Take(2).Select(i => i.sprite.texture))
             check(brush.Width > brush.Height && brush.Pixels.Where((_, index) => index % brush.Width == 0 ||
                 index % brush.Width == brush.Width - 1).All(c => c.a < .01f), "no hard ends on compass strokes");

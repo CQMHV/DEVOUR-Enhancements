@@ -18,7 +18,7 @@ internal sealed class NavigationLayer : IDisposable
         private bool active;
         private float x, y, width, height, rotation;
         private Color color;
-        private Glyph? glyph;
+        private Sprite symbol;
         private Font face;
         private FontStyle style;
         private string value;
@@ -69,9 +69,10 @@ internal sealed class NavigationLayer : IDisposable
 
         internal void SetSymbol(Glyph icon, NavigationArt art)
         {
-            if (glyph == icon) return;
-            Image.sprite = art.Get(icon);
-            glyph = icon;
+            var sprite = art.Get(icon);
+            if (ReferenceEquals(symbol, sprite)) return;
+            Image.sprite = sprite;
+            symbol = sprite;
         }
 
         internal void SetLabel(string caption, Font font, FontStyle weight, int pixels)

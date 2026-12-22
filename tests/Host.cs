@@ -299,7 +299,7 @@ namespace UnityEngine
         public void Clear(bool keepVertexLayout) { vertexCount = subMeshCount = 0; }
     }
     internal class MeshFilter : MonoBehaviour { public Mesh sharedMesh; }
-    internal enum HideFlags { HideAndDontSave }
+    internal enum HideFlags { None, HideAndDontSave }
     internal enum FilterMode { Point }
     internal enum RenderTextureFormat { ARGBHalf }
     internal enum RenderTextureReadWrite { Linear }

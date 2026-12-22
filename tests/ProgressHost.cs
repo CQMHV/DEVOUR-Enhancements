@@ -95,6 +95,7 @@ namespace UnityEngine
     internal record struct Rect(float x, float y, float width, float height);
     internal class Texture2D(int w, int h, TextureFormat format, bool mip) : Object
     {
+        public HideFlags hideFlags;
         internal int Width => w;
         internal int Height => h;
         internal Color[] Pixels;
@@ -112,6 +113,7 @@ namespace UnityEngine
     }
     internal class Sprite : Object
     {
+        public HideFlags hideFlags;
         public Texture2D texture;
         internal static Sprite Create(Texture2D texture, Rect rect, Vector2 pivot, float units,
             uint extrude, SpriteMeshType type) => new() { texture = texture };
