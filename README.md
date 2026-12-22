@@ -2,15 +2,17 @@
 
 [简体中文](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Attribution](NOTICE.md)
 
-**1.2.0 · Windows x64 · BepInEx 6 IL2CPP**
+**1.3.0 · Windows x64 · BepInEx 6 IL2CPP**
 
 Update Mod Settings Menu to 1.1.0 first. Hosts and guests using multiplayer rules, shared routes or extra inventory slots need matching versions of Enhancements.
 
 Adjust flashlight behavior, movement, visual effects, entity indicators, action progress and survival settings in DEVOUR. Most features work locally. A participating host can set rules for guests and share progress data. VRM avatars are optional.
 
+Upgrading from 1.2.0? Recheck standing walk speed, sprint multiplier and the corresponding host rules. Old walk and sprint settings are not imported. Standing sprint now multiplies walking speed.
+
 ## Install
 
-Download the Windows x64 ZIP from [GitHub Releases](https://github.com/CQMHV/DEVOUR-Enhancements/releases/latest) or [Nexus Mods](https://www.nexusmods.com/devour/mods/32). Both sites offer the same manual installation package. No compilation is required.
+Download the Windows x64 ZIP from [GitHub Releases](https://github.com/CQMHV/DEVOUR-Enhancements/releases/latest). Version 1.3.0 is a GitHub-only release. [Nexus Mods](https://www.nexusmods.com/devour/mods/32) has the previous release. No compilation is required.
 
 Install [BepInEx 6 Unity IL2CPP for Windows x64](https://builds.bepinex.dev/projects/bepinex_be) separately. On first setup, start DEVOUR once and exit. Close the game before installing plugins.
 
@@ -78,8 +80,6 @@ Under **Entity indicators → Pings**, independently toggle middle mouse pings, 
 Players who enable sharing exchange positions or target IDs directly with other participants using the same build. The host can play without the mod. Each player has one pin. Teammate pins use different colors from your own. An interrupted stream expires within two seconds on teammates’ screens.
 
 #### Read the compass and radar
-
-The compass moves down while the offering counter is visible. The central chase warning stays in place.
 
 Choose each category under **Entity visibility** in either display. **Off** hides it. **Visible on screen** requires it to be in the camera view without confirmed obstruction. **Clear line of sight (360°)** includes targets behind you. **Through walls** also shows obstructed targets. The settings are independent of outlines.
 

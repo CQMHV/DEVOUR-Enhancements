@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0
+
+- Ping a location with the middle mouse button or follow a moving player or monster. Share one ping per player and choose its lifetime and visibility in the world, compass and radar.
+- Carry one item in hand and up to ten additional backpack slots. Store offerings individually, split full stacks across slots and switch from an empty hand. Improve guest inventory synchronization and restore co-op self-revive prompts at untouched medkits.
+- Set movement speed and sprint multiplier separately for standing, crouching, vents and downed movement. Sprint ranges from 1× to 10×. Mark vanilla slider values in all 24 languages.
+- Keep indicators visible while downed, hide them in purgatory and draw them above native banners. Distinguish boss sight from pursuit and improve chase route tracking.
+- Smooth remote progress readings, share teammate recovery and synchronize obstacle timers. Hide stale readings when no reliable estimate remains.
+- Set boss and minion speeds from 0× to 3× in Environment settings. Multiplayer rules mirror the main categories and leave appearance choices to each player.
+
+**Upgrade:** Install the same version on participating peers. The host must also install it for shared inventory and co-op self-revive. Recheck standing movement settings and host rules after upgrading. Previous walk and sprint values are not imported. Standing sprint now multiplies walking speed and defaults to 2×.
+
 ## 1.2.0
 
 - Allow individual players to interact with locked doors without a key. Door state changes still follow the normal game interaction.
