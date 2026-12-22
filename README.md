@@ -42,7 +42,7 @@ Missing a dependency prevents the plugin from loading. The settings follow the g
 | Visual effects | Adjust shadow lift and highlight compression independently (0–100%, both off by default). Disable grain, chromatic aberration, depth of field, distortion, vignette, bloom, motion blur or radial blur individually |
 | Entity indicators | Highlights, tactical compass, radar minimap, world routes and seven shared colors |
 | Action progress | Personal and teammate injuries and restraints, boss calming, UV damage to minions, obstacle destruction and calm status |
-| Survival | Gradual damage protection, stack limit, carry slots, co-op self-revive and keyless doors |
+| Survival | Gradual damage protection, stack limit, backpack slots, co-op self-revive and keyless doors |
 | Environment settings | Separate boss and minion movement speeds |
 
 A multiplier of 1 preserves the game value. Ground movement uses crouch, sprint or walk in that order. The plugin scales acceleration during each motor calculation. Collisions, inertia and network corrections still affect speed. Light adjustments apply during local camera rendering. UV brightness leaves range and battery use unchanged. **UV drain** separately ranges from no drain to 2× and never replenishes spent energy.
@@ -129,11 +129,11 @@ In solo play and on the host, monster timers come from active AI tasks. With com
 Everyone can walk through an open door. If the game unlocks it on opening, everyone can also operate it afterward. Story doors that stay locked still check each player's permission when closed.
 
 - **Ignore gradual damage** blocks accumulated damage. Instant knockouts, executions and team defeat still apply.
-- **Stack limit** starts at 1. Choose up to 20 or move one step farther for ∞. Stack medkits, batteries, gasoline, bleach, fuses, hay, rotten food, bones or cake. After using or dropping one, you take the next copy first.
-- **Carry slots** starts at 1 and goes up to 10. Each type occupies one slot. Picking up an item puts it in your hand, even when it joins an existing stack. The count includes the item in your hand. You can store one offering in its own slot. Switching preserves its state, including egg symbols and ritual book activation. Keys use the game's separate key list.
-- With three slots and a stack limit of five, a pig, five gasoline cans and five bones fill your inventory. Empty a slot before picking up another type. Going down, leaving the match or lowering a limit returns excess items to the ground.
-- The game keeps the held item and its use prompt in the upper left. The inventory below shows every carried item, including the one in hand, with a quantity under each icon. Each slot is half the width and height of the original icon. A gold underline marks the selected slot when using multiple slots.
-- Scroll to cycle through occupied slots or press **1–9, 0** to select slots 1–10. Press **V** for the emote wheel. Slot selection pauses during votes and hold actions. Returning to one slot restores number-key emotes.
+- **Stack limit** starts at 1. Choose up to 20 or move one step farther for ∞. Stack medkits, batteries, gasoline, bleach, fuses, hay, rotten food, bones or cake.
+- **Backpack slots** defaults to 0 for native play. Choose up to 10 extra slots. The original hand holds one item and never stacks. The small icons below it count only stored items. Each is half the native icon’s width and height.
+- Picking up a new item stores the previous hand. Full stacks can spill into a free slot. Each offering needs its own slot, including identical animals. Eggs and books retain their metadata. Keys stay on the native key list.
+- Using or dropping an item leaves your hand empty. Scroll or press **1–9, 0** for slots 1–10 to take one item. Press an empty slot’s number to put your held item there. Empty slots retain their numbers. With a full backpack, you can swap single items or merge your old hand into a stack. If neither works, free a slot first. Enable **Drop held item when switching with a full backpack** to leave it on the ground instead. This is off by default. Press **V** for emotes. Votes and hold actions pause switching. Set the backpack to 0 to restore number-key emotes.
+- On knockout or disconnect, the host drops stored items while the game handles the hand. Reducing the limits returns excess items to the ground. Both peers need the same inventory protocol.
 - **Self-revive (co-op)** starts off. Crawl to a medkit on the ground and hold Interact for four seconds to consume it. Releasing, moving away or switching kits resets the timer. A teammate reviving you, a team wipe or the ending sequence prevents self-revival.
 
 Co-op stacks, carry slots and self-revival require matching installations on the host and participating client. The host checks supplies and sends each inventory only to its owner. These features still need live co-op verification.

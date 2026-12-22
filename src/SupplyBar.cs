@@ -9,7 +9,7 @@ using Object = UnityEngine.Object;
 namespace Devour.Enhancements;
 
 // The native hand owns its icon, binding and controller glyph. The inventory
-// below it is a separate, read-only view of every occupied slot.
+// below it is a separate, read-only view of every backpack slot.
 internal sealed class SupplyBar
 {
     private readonly Cell[] cells = new Cell[Supplies.MaxSlots];
@@ -46,7 +46,7 @@ internal sealed class SupplyBar
     internal void Show(GameUI ui, SupplyInventory pack, int slots)
     {
         var native = ui.heldItemCanvasGroup;
-        var hand = native && pack.Used > 0 ? native.GetComponent<RectTransform>() : null;
+        var hand = native && slots > 0 ? native.GetComponent<RectTransform>() : null;
         if (!hand || !hand.parent)
         {
             if (shown != null || root) Clear();
@@ -83,7 +83,7 @@ internal sealed class SupplyBar
         for (int i = 0; i < cells.Length; i++)
         {
             var item = pack[i];
-            if (item.Count == 0)
+            if (i >= slots)
             {
                 cells[i]?.Hide();
                 continue;
@@ -91,7 +91,7 @@ internal sealed class SupplyBar
             float x = i % across * spacing, y = i / across * (size.y + 25);
             height = Math.Max(height, y + size.y + 20 - origin.y);
             var cell = cells[i] ??= new Cell(root, i, size);
-            cell.Show(ui, item, i == pack.Active, slots > 1, new Vector2(x, -y), font);
+            cell.Show(ui, item, new Vector2(x, -y), font);
         }
         Bottom = height;
         columns = across;
@@ -104,9 +104,8 @@ internal sealed class SupplyBar
     private sealed class Cell
     {
         private readonly RectTransform root;
-        private readonly Image image, detail, line;
+        private readonly Image image, detail;
         private readonly Text number, count;
-        private static readonly Color Gold = new(.99f, .78f, .48f, 1);
 
         internal Cell(RectTransform parent, int slot, Vector2 size)
         {
@@ -114,8 +113,6 @@ internal sealed class SupplyBar
             Picture("Shade", size.x, size.y).color = new Color(.02f, .014f, .01f, .56f);
             image = Picture("Item", size.x, size.y);
             detail = Picture("Mark", size.x, size.y);
-            line = Picture("Selected", size.x, 2, -size.y / 2);
-            line.color = Gold;
             number = Caption("Key", 3 - size.x / 2, size.y / 2 - 3, 14, 12);
             number.text = ((slot + 1) % 10).ToString(CultureInfo.InvariantCulture);
             count = Caption("Quantity", 0, -size.y / 2 - 10, size.x + 9, 13);
@@ -146,17 +143,23 @@ internal sealed class SupplyBar
 
         internal void Hide() => root.gameObject.SetActive(false);
 
-        internal void Show(GameUI ui, SupplyItem item, bool active, bool numbered, Vector2 offset, Font font)
+        internal void Show(GameUI ui, SupplyItem item, Vector2 offset, Font font)
         {
             root.gameObject.SetActive(true);
             root.anchoredPosition = offset;
-            line.enabled = active && numbered;
+            number.font = count.font = font;
+            number.color = count.color = Color.white;
+            image.enabled = item.Count > 0;
+            if (!image.enabled)
+            {
+                image.sprite = detail.sprite = null;
+                detail.enabled = false;
+                count.text = "";
+                return;
+            }
             image.sprite = Icon(ui, item, out var overlay);
             detail.sprite = overlay;
             detail.enabled = overlay;
-            number.gameObject.SetActive(numbered);
-            number.font = count.font = font;
-            number.color = count.color = active ? Gold : Color.white;
             count.text = "×" + item.Count.ToString(CultureInfo.InvariantCulture);
         }
 

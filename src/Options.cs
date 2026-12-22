@@ -13,7 +13,7 @@ internal enum Key
     Grain, Aberration, Depth, Distortion, Vignette, Bloom, MotionBlur, RadialBlur, ShadowLift, HighlightCompression,
     Items, Keys, Collectables, Offerings, Teammates, Bosses, Minions, HighlightDistance,
     BossOutlineWidth, MinionOutlineWidth, TeammateOutlineWidth,
-    SelfProgress, TeammateProgress, BossProgress, MinionProgress, ObstacleProgress, CalmHint, Drain, Immunity, Stack, Slots, Rescue,
+    SelfProgress, TeammateProgress, BossProgress, MinionProgress, ObstacleProgress, CalmHint, Drain, Immunity, Stack, Slots, DropOnSwitch, Rescue,
     Compass, CompassDistance, CompassWarnings, CompassBosses, CompassMinions, CompassTeammates,
     CompassOfferings, CompassKeys, CompassItems, CompassCollectables, CompassPursuit, CompassReticle, CompassCenterWarning,
     Radar, RadarDistance, RadarBosses, RadarMinions, RadarTeammates, RadarOfferings, RadarKeys, RadarItems, RadarCollectables,
@@ -25,7 +25,7 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
 {
     private const int LastMode = (int)HighlightMode.ThroughWalls;
     public bool Progress => Key is >= Key.SelfProgress and <= Key.ObstacleProgress;
-    public bool Toggle => Key is Key.Immunity or Key.Rescue or Key.Compass or Key.CompassWarnings or Key.Radar ||
+    public bool Toggle => Key is Key.Immunity or Key.DropOnSwitch or Key.Rescue or Key.Compass or Key.CompassWarnings or Key.Radar ||
         Progress || Pursuit || Key is >= Key.Grain and <= Key.RadialBlur or >= Key.ScenePursuitRoute and <= Key.ScenePulse;
     public bool Pursuit => Key is >= Key.CompassPursuit and <= Key.CompassCenterWarning or
         >= Key.RadarReticle and <= Key.RadarSearchPoint;
@@ -50,7 +50,7 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
         Progress || Key == Key.CalmHint ? 4 : Key >= Key.Items ? 3 : Key >= Key.Grain ? 2 : Key >= Key.Walk ? 1 : 0;
     public float Default => Key switch
     {
-        Key.ShadowLift or Key.HighlightCompression => 0,
+        Key.ShadowLift or Key.HighlightCompression or Key.Slots => 0,
         Key.CalmHint => (int)CalmHintMode.Aim,
         Key.SceneMode => (int)RouteMode.Off,
         >= Key.ScenePursuitRoute and <= Key.ScenePulse => 1,
@@ -116,7 +116,8 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
         new(Key.Drain, 0, 2, .05f),
         new(Key.Immunity),
         new(Key.Stack, 1, Supplies.Unlimited),
-        new(Key.Slots, 1, Supplies.MaxSlots),
+        new(Key.Slots, 0, Supplies.MaxSlots),
+        new(Key.DropOnSwitch),
         new(Key.Rescue),
         new(Key.Compass),
         new(Key.CompassDistance, 5, 100, 5),

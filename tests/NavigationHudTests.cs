@@ -326,7 +326,7 @@ internal static class NavigationHudTests
         pack.Load(0, new SupplyItem("SurvivalPig", 1));
         pack.Load(1, new SupplyItem("SurvivalGasoline", 5));
         pack.Load(9, new SupplyItem("SurvivalBone", 5));
-        pack.Finish(9, 1);
+        pack.Finish("SurvivalFirstAid", -1, 1);
         var supplies = new SupplyBar();
         var priorFont = LocalizationApi.LanguageFont;
         LocalizationApi.LanguageFont = monitor.m_Text.font;

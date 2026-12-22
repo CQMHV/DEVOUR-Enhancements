@@ -82,7 +82,7 @@ internal static class RuleTests
                     for (int step = 0; step < 4 && choice.Display() != expected; step++) choice.Advance();
                 }
                 Sync();
-                float max = o.Distance ? 20 : o.Key == Key.Slots ? 4 : o.Highlight || o.Key == Key.SceneMode ? 1 : 2;
+                float max = o.Distance ? 20 : o.Key == Key.Slots ? 3 : o.Highlight || o.Key == Key.SceneMode ? 1 : 2;
                 check(guest[o.Key] == max && host.Allowed(o.Key, o.Max) == max, "cap applied " + o.Key);
                 guest.Set(o, o.Min);
                 check(guest[o.Key] == o.Min, "can lower " + o.Key);
@@ -167,7 +167,7 @@ internal static class RuleTests
             string valid = policies[property];
             string prefix = valid[..(valid.LastIndexOf('-') + 1)];
             byte[] payload = Convert.FromBase64String(valid[prefix.Length..]);
-            check(payload.Length == 5 + 2 * Option.All.Length && prefix.StartsWith("6-"), "current rule schema");
+            check(payload.Length == 5 + 2 * Option.All.Length && prefix.StartsWith("7-"), "current rule schema");
             foreach (var invalid in new[] { "5-" + valid[2..], valid + "!", valid[..^4], prefix + "%%%" })
             {
                 policies[property] = invalid;

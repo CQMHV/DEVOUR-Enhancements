@@ -12,7 +12,7 @@ namespace Devour.Enhancements;
 
 internal static partial class SurvivalTools
 {
-    private const string ChannelName = "Devour.Enhancements.Supplies.2";
+    private const string ChannelName = "Devour.Enhancements.Supplies.3";
     private static UdpChannelName channel;
     private static NolanBehaviour local;
     private static Survival match;
@@ -25,7 +25,7 @@ internal static partial class SurvivalTools
     private static SupplyInventory view;
     private static SupplyLimits requested;
     private static ulong viewer;
-    private static float nextSync;
+    private static float nextSync, fullUntil;
     private static float mismatchSince = -1;
     private static string lastGuestStatus;
     private static readonly HashSet<string> supplyEvents = new();
@@ -58,6 +58,7 @@ internal static partial class SurvivalTools
         After(typeof(ManorCleanHeadInteractable), "CanInteract", nameof(CanInteract));
         After(typeof(GoatInteractable), "CanInteract", nameof(CanInteract));
         After(typeof(GoatMetadataInteractable), "CanInteract", nameof(CanInteract));
+        Prefix(typeof(NolanBehaviour), "KnockoutDropObject", nameof(Knockout));
         Prefix(typeof(InGameHelpers), "CreateDroppedObject", nameof(BeforeDrop));
         Prefix(typeof(Emote), "CanStartAbility", nameof(AllowEmote));
         After(typeof(GlobalEventListenerBase), "BoltStartBeginInvoke", nameof(Start));
@@ -99,7 +100,7 @@ internal static partial class SurvivalTools
         match = null;
         viewer = 0;
         requested = default;
-        nextSync = 0;
+        nextSync = fullUntil = 0;
         mismatchSince = -1;
         lastGuestStatus = null;
         supplyEvents.Clear();
@@ -192,14 +193,19 @@ internal static partial class SurvivalTools
             if (!Carries || __0 != local.gameObject) return;
             var pickup = __instance.TryCast<SurvivalInteractable>();
             if (pickup && StackTarget(pickup, __0)) { __result = true; return; }
-            if (!__result || Personal.Slots < 2) return;
+            if (!__result || !Personal.Enabled) return;
+            if (pickup && view.CanStack(pickup.prefabName, Personal) && !SwitchingAllowed(local))
+            {
+                __result = false;
+                return;
+            }
             string name;
             if (__instance.TryCast<GoatMetadataInteractable>() is { } head) name = head.goatState?.Metadata;
             else if (__instance.TryCast<GoatInteractable>() is { } animal) name = animal.prefabName;
             else if (__instance.TryCast<SurvivalMetadataInteractable>() != null) name = pickup.interactObjectState?.Metadata;
             else name = pickup?.prefabName;
             var kind = SupplyItem.Identify(name);
-            if (kind != SupplyKind.None && !view.CanAdd(kind, Personal)) __result = false;
+            if (kind != SupplyKind.None && (!view.MatchesHand(local.state.CarryObjectName) || view.Destination(Personal) < 0)) __result = false;
         }
         catch (Exception e) { Report(e); }
     }
@@ -213,6 +219,17 @@ internal static partial class SurvivalTools
             return false;
         }
         catch (Exception e) { Report(e); return false; }
+    }
+
+    private static void Knockout(NolanBehaviour __instance)
+    {
+        try
+        {
+            if (Authority && __instance && __instance.entity && __instance.entity.IsAttached &&
+                bags.TryGetValue(__instance.entity.NetworkId.PackedValue, out var bag) &&
+                bag.Owner == __instance) bag.BeginDrop();
+        }
+        catch (Exception e) { Report(e); }
     }
 
     private static bool BeforeDrop(string __2, BoltEntity __3, bool __4, BoltEntity __5)
@@ -231,7 +248,7 @@ internal static partial class SurvivalTools
     private static void Request(byte action, ulong item)
     {
         var request = new SupplyRequest(action, local.entity.NetworkId.PackedValue, item, Personal,
-            Settings.Flag(Key.Rescue), view?.Revision ?? 0);
+            Settings.Flag(Key.Rescue), view?.Revision ?? 0, Settings.Flag(Key.DropOnSwitch));
         if (Authority) Handle(local, null, request);
         else if (Settings.HasHostRules && channel != null && BoltNetwork.Server is { } server)
         {
@@ -356,7 +373,7 @@ internal static partial class SurvivalTools
         }
         if (frame.Action == SupplyRequest.Select)
         {
-            bag.Switch((int)frame.Item, frame.Revision);
+            bag.Switch((int)frame.Item, frame.Revision, frame.DropOnSwitch);
             bag.Notify(true);
             return;
         }
@@ -466,6 +483,7 @@ internal static partial class SurvivalTools
             Request(SupplyRequest.Hold, next);
         }
         preview.Advance(next, Time.time);
-        label.Show(player, near ? Settings.CaptionForRescue + "  " + (int)(100 * preview.Progress) + "%" : null);
+        label.Show(player, near ? Settings.CaptionForRescue + "  " + (int)(100 * preview.Progress) + "%" :
+            Time.unscaledTime < fullUntil && ProgressSource.Ready(player) ? Settings.BackpackFull : null);
     }
 }

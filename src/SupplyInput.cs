@@ -8,7 +8,7 @@ internal static partial class SurvivalTools
 {
     private static KeyCode Digit(int slot) => slot == 9 ? KeyCode.Alpha0 : KeyCode.Alpha1 + slot;
 
-    private static bool InventoryInput => Carries && Personal.Slots > 1 && local.gameUI &&
+    private static bool InventoryInput => Carries && Personal.Enabled && local.gameUI &&
         !local.gameUI.UIOpen() && !local.gameUI.EmotesIsOpen() && !local.gameUI.isVoteActive;
 
     // A selection made in the V wheel uses a forced emote. Only suppress
@@ -82,22 +82,34 @@ internal static partial class SurvivalTools
             return;
         }
 
-        if (view.Used > 1 && view.Active >= 0 && InventoryInput)
+        if (InventoryInput)
         {
+            bool allowDrop = Settings.Flag(Key.DropOnSwitch);
             int slot = -1;
             if (Input.anyKeyDown)
                 for (int i = 0; i < limits.Slots; i++)
                     if (Input.GetKeyDown(Digit(i))) { slot = i; break; }
             float wheel = Input.mouseScrollDelta.y;
-            if (slot < 0 && wheel != 0) slot = view.Next(wheel > 0 ? -1 : 1);
-            if (slot >= 0 && slot < limits.Slots && view.Active != slot && view[slot].Count > 0 &&
-                view.Hand == player.state.CarryObjectName && SwitchingAllowed(player))
+            if (slot < 0 && wheel != 0)
+            {
+                slot = view.Next(wheel > 0 ? -1 : 1, limits, allowDrop);
+                if (slot < 0 && !allowDrop && view.Destination(limits) < 0) fullUntil = Time.unscaledTime + 1.5f;
+            }
+            if (slot >= 0 && slot < limits.Slots && view[slot].Name != view.Hand &&
+                view.MatchesHand(player.state.CarryObjectName) && SwitchingAllowed(player))
             {
                 var group = player.gameUI.messageMonitorCanvasGroup;
                 var monitor = group ? group.GetComponent<SurvivalMessageMonitor>() : null;
                 var progress = monitor?.m_LongInteractIcon;
                 if (!progress || !progress.isActiveAndEnabled || progress.fillAmount <= 0)
-                    Request(SupplyRequest.Select, (ulong)slot);
+                {
+                    if (!allowDrop && view[slot].Count > 0 && view.Destination(limits, slot) < 0) fullUntil = Time.unscaledTime + 1.5f;
+                    else
+                    {
+                        fullUntil = 0;
+                        Request(SupplyRequest.Select, (ulong)slot);
+                    }
+                }
             }
         }
         bar.Show(player.gameUI, view, limits.Slots);

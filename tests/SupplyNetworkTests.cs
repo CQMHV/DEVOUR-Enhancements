@@ -53,12 +53,15 @@ internal static partial class SupplyTests
             if (!SupplySnapshot.TryRead(peer.Sent.Last().Data.Data, id, 0, out var pack)) throw new Exception("host snapshot invalid");
             return pack;
         }
+        check(host[Key.Stack] == 1 && host[Key.Slots] == 0 &&
+            host.Allowed(Key.Stack, 21) == 21 && host.Allowed(Key.Slots, 10) == 10,
+            "one-slot host allows ten guest slots and unlimited stacks");
         Send(request, stranger);
         Send(request with { Player = 201 });
         Send(request with { Limits = new(3, 50) });
         check(peer.Sent.Count == 0 && stranger.Sent.Count == 0, "foreign controllers and invalid limits rejected");
         Send(request);
-        check(peer.Sent.Count == 1 && Last().Hand == Pig, "one reply to authorized owner, independent of host's one slot");
+        check(peer.Sent.Count == 1 && Last().Hand == Pig, "one reply to authorized owner, independent of host's empty backpack");
         other.pendingCarryObjectNameHost = Oil;
         check(!drop(Pig, other.entity, false, null), "modded guest can stow a pig");
         Tick(owner);
@@ -66,7 +69,7 @@ internal static partial class SupplyTests
         other.pendingCarryObjectNameHost = null;
         Tick(owner);
         var snapshot = Last();
-        check(snapshot.Used == 2 && snapshot.Hand == Oil && snapshot[0].Name == Pig, "remote pickup committed after native acceptance");
+        check(snapshot.Used == 1 && snapshot.Hand == Oil && snapshot[0].Name == Pig, "remote pickup committed after native acceptance");
         var pickup = request with { Action = SupplyRequest.Pickup, Item = 411, Revision = snapshot.Revision };
         Physics.Obstacle = _ => new BoxCollider();
         Send(pickup);
@@ -78,11 +81,11 @@ internal static partial class SupplyTests
         other.pendingPlopObject = true;
         Send(pickup);
         other.pendingPlopObject = false;
-        check(BoltNetwork.Destroyed.Count == 0 && Last()[1].Count == 1,
+        check(BoltNetwork.Destroyed.Count == 0 && Last()[1].Count == 0,
             "a delayed request cannot take an item during a revival or placement");
         Send(pickup);
         Send(pickup);
-        check(Last()[1].Count == 2 && BoltNetwork.Destroyed.Count == 1, "duplicate request consumes one physical pickup");
+        check(Last()[1].Count == 1 && BoltNetwork.Destroyed.Count == 1, "duplicate request consumes one physical pickup");
         var select = request with { Action = SupplyRequest.Select, Item = 0, Revision = snapshot.Revision };
         Send(select);
         check(other.state.CarryObjectName == Oil, "stale slot request cannot select changed stock");
@@ -132,8 +135,8 @@ internal static partial class SupplyTests
         Send(nextCan);
         Send(nextCan);
         Physics.Segment = null;
-        check(peer.Sent.Count == replies + 1 && Last().Hand == Oil && Last().Active == 1 &&
-            Last()[1].Count == 3 && Last()[0] == new SupplyItem(Pig, 1) && other.state.CarryObjectName == Oil &&
+        check(peer.Sent.Count == replies + 1 && Last().Hand == Oil && Last().Used == 2 &&
+            Last()[1].Count == 2 && Last()[0] == new SupplyItem(Pig, 1) && other.state.CarryObjectName == Oil &&
             BoltNetwork.Destroyed.Count == 2 && BoltNetwork.Destroyed.Last() == raised.gameObject,
             "one guest pickup commits count and auto-equip together even just after a manual switch");
         var collected = peer.Sent.Last();
@@ -142,16 +145,28 @@ internal static partial class SupplyTests
         check(other.state.CarryObjectName == Pig && Last()[1].Count == 3, "stored offering can be reselected");
         var cap = (ConfigEntry<Policy>)config.Entries[("HostRules", "Slots")];
         cap.Value = Policy.Cap;
-        ((ConfigEntry<float>)config.Entries[("HostValues", "Slots")]).Value = 1;
+        ((ConfigEntry<float>)config.Entries[("HostValues", "Slots")]).Value = 0;
         Tick(owner);
         Tick(owner);
         Tick(owner);
-        check(InGameHelpers.Drops.SequenceEqual([Oil, Oil, Oil]) && Last().Used == 1 && other.state.CarryObjectName == Pig,
+        check(InGameHelpers.Drops.SequenceEqual([Oil, Oil, Oil]) && Last().Used == 0 && other.state.CarryObjectName == Pig,
             "host live cap returns all extra copies");
         InGameHelpers.Drops.Clear();
         cap.Value = Policy.Free;
         other.pendingCarryObjectNameHost = Kit;
         check(!drop(Pig, other.entity, false, null), "release cap resumes inventory");
+        other.state.CarryObjectName = Kit;
+        other.pendingCarryObjectNameHost = null;
+        Tick(owner);
+        other.state.CarryObjectName = "";
+        Tick(owner);
+        var fromEmpty = select with { Revision = Last().Revision };
+        Send(fromEmpty);
+        Send(fromEmpty);
+        check(Last().Hand == Pig && Last().Used == 0 && other.state.CarryObjectName == Pig,
+            "remote empty hand retrieves last slot once even with replay");
+        other.pendingCarryObjectNameHost = Kit;
+        check(!drop(Pig, other.entity, false, null), "store animal after retrieval");
         other.state.CarryObjectName = Kit;
         other.pendingCarryObjectNameHost = null;
         Tick(owner);
@@ -259,10 +274,9 @@ internal static partial class SupplyTests
         Tick(other, 1.25f);
         check(server.Sent.Count == beforeRefresh + 1, "matching hand stops refresh");
         check(SupplyBar.Bottom > 0 && Widget(2, "Quantity").GetComponent<UnityEngine.UI.Text>().text == "×2" &&
-            Widget(1, "Item").GetComponent<UnityEngine.UI.Image>().enabled &&
-            Widget(1, "Item").GetComponent<UnityEngine.UI.Image>().sprite == other.gameUI.heldItemPigIcon.GetComponent<UnityEngine.UI.Image>().sprite &&
+            Widget(2, "Item").GetComponent<UnityEngine.UI.Image>().sprite == other.gameUI.heldItemGasolineIcon.GetComponent<UnityEngine.UI.Image>().sprite &&
             ((RectTransform)other.gameUI.heldItemCanvasGroup.transform).anchoredPosition == new Vector2(15, -15),
-            "guest sees the selected pig as well as the two reserve items, without moving the hand");
+            "guest sees just the two stored cans, without moving the hand");
         Input.Digit = KeyCode.Alpha2;
         Tick(other);
         Input.Digit = KeyCode.None;
@@ -276,10 +290,16 @@ internal static partial class SupplyTests
         other.state.CarryObjectName = Oil;
         receive(server, selected);
         Tick(other);
-        check(SupplyBar.Bottom > 0 && Widget(2, "Selected").GetComponent<UnityEngine.UI.Image>().enabled &&
-            !Widget(1, "Selected").GetComponent<UnityEngine.UI.Image>().enabled &&
-            Widget(2, "Quantity").GetComponent<UnityEngine.UI.Text>().text == "×3",
-            "guest sees the newly collected stack selected, even after a late pre-pickup snapshot");
+        check(SupplyBar.Bottom > 0 && Widget(1, "Item").GetComponent<UnityEngine.UI.Image>().sprite ==
+            other.gameUI.heldItemPigIcon.GetComponent<UnityEngine.UI.Image>().sprite &&
+            Widget(2, "Quantity").GetComponent<UnityEngine.UI.Text>().text == "×2",
+            "late snapshot cannot double count the equipped can");
+        guest.Set(Option.All[(int)Key.Slots], 10);
+        guest.Set(Option.All[(int)Key.Stack], Supplies.Unlimited);
+        Tick(other);
+        check(SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var full) &&
+            full.Limits == new SupplyLimits(Supplies.Unlimited, 10) && full.Action == SupplyRequest.Sync,
+            "guest sends maximum capacity while host keeps native limits");
         guest.Set(Option.All[(int)Key.Slots], 1);
         Tick(other);
         check(SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var saved) && saved.Limits.Slots == 1 &&

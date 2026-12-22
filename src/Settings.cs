@@ -120,6 +120,7 @@ internal sealed partial class Settings : IDisposable
     public bool AnyActors => Highlighted(Key.Offerings) || Highlighted(Key.Teammates) || Highlighted(Key.Bosses) || Highlighted(Key.Minions);
     public bool AnyProgress => Flag(Key.SelfProgress) || Flag(Key.TeammateProgress) ||
         Flag(Key.BossProgress) || Flag(Key.MinionProgress) || Flag(Key.ObstacleProgress);
+    internal static string BackpackFull => Text.Get("state.backpackFull");
     internal static string CaptionForRescue => Text.Get("option.Rescue");
     internal static string Caption(string key) => Text.Get("progress." + key);
 

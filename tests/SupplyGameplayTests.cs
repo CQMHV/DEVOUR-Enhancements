@@ -88,6 +88,7 @@ internal static partial class SupplyTests
         var can = Hook<CanInteract>("SurvivalInteractable.CanInteract");
         var pickup = Hook<Func<SurvivalInteractable, GameObject, bool>>("SurvivalInteractable.Interact");
         var emote = Hook<Func<Emote, bool>>("Emote.CanStartAbility");
+        var knockout = Hook<Action<NolanBehaviour>>("NolanBehaviour.KnockoutDropObject");
         var drop = Hook<Drop>("InGameHelpers.CreateDroppedObject");
         var receive = Hook<Action<BoltConnection, UdpStreamData>>("GlobalEventListenerBase.StreamDataReceivedInvoke");
         start();
@@ -137,9 +138,8 @@ internal static partial class SupplyTests
         string Count(int i) => Widget(i, "Quantity").GetComponent<Text>().text;
         Sprite Icon(int i) => Widget(i, "Item").GetComponent<Image>().sprite;
         bool Displayed(int i) => Widget(i, "Item").GetComponent<Image>().enabled && Icon(i);
-        bool Selected(int i) => Widget(i, "Selected").GetComponent<Image>().enabled;
         RectTransform Cell(int i) => (RectTransform)Widget(i, "Item").transform.parent;
-        void CheckBar(int count, int selected)
+        void CheckBar(int count)
         {
             var root = (RectTransform)Cell(1).parent;
             var bounds = hand.rect;
@@ -149,8 +149,8 @@ internal static partial class SupplyTests
             for (int i = 1; i <= count; i++)
             {
                 var rect = Cell(i);
-                check(Displayed(i) && Selected(i) == (i == selected) && rect.gameObject.activeInHierarchy &&
-                    !string.IsNullOrEmpty(Count(i)), "show all quantities and one selected item " + i);
+                check(Displayed(i) && rect.gameObject.activeInHierarchy &&
+                    !string.IsNullOrEmpty(Count(i)), "show every stored quantity " + i);
                 check(rect.sizeDelta == new Vector2(bounds.width / 2, bounds.height / 2) &&
                     ((RectTransform)Widget(i, "Item").transform).sizeDelta == rect.sizeDelta &&
                     ((RectTransform)Widget(i, "Mark").transform).sizeDelta == rect.sizeDelta,
@@ -173,30 +173,60 @@ internal static partial class SupplyTests
         Tick();
         Input.Digit = KeyCode.Alpha1;
         check(emote(shortcut) && SupplyBar.Bottom == 0, "one slot preserves native input and native UI");
+        Input.Digit = KeyCode.None;
         Set(Key.Stack, 5);
         Set(Key.Slots, 3);
         Tick();
+        Input.Digit = KeyCode.Alpha1;
         check(!emote(shortcut) && emote(new Emote { m_NolanBehaviour = player, m_ForcedEmote = new() }) &&
             emote(new Emote { m_NolanBehaviour = new NolanBehaviour() }), "only local digit emotes intercepted");
         Input.Digit = KeyCode.None;
         check(emote(shortcut), "no key, no suppression");
-        check(!Allowed(new GoatInteractable { prefabName = "SurvivalGoat" }) && Allowed(supplies[0]) &&
-            Allowed(new SurvivalInteractable { prefabName = "Key" }), "no second offering and no key restrictions");
+        check(Allowed(new GoatInteractable { prefabName = "SurvivalGoat" }) && Allowed(supplies[0]) &&
+            Allowed(new SurvivalInteractable { prefabName = "Key" }), "second offering allowed and no key restrictions");
         check(drop(Pig, player.entity, false, null) && drop(Pig, player.entity, true, null), "normal manual and knockout drops");
         player.pendingCarryObjectNameHost = Oil;
         check(!drop(Pig, player.entity, false, null), "reserve the old item while the exchange is pending");
         Tick();
-        check(Displayed(1) && Selected(1) && hand.anchoredPosition == home,
-            "pending exchange keeps the pig visible in both hand and inventory");
+        check(!Displayed(1) && hand.anchoredPosition == home, "pending pickup has no duplicate icon");
         player.pendingCarryObjectNameHost = null;
         Tick();
-        check(Count(1) == "×1" && Displayed(1) && player.state.CarryObjectName == Pig,
-            "cancellation keeps both icons without increasing stock");
-        CheckBar(1, 1);
+        check(!Displayed(1) && player.state.CarryObjectName == Pig, "cancelled exchange never stores a copy");
+        player.pendingCarryObjectNameHost = Pig;
+        check(!drop(Pig, player.entity, false, null), "second identical animal");
+        Tick();
+        check(player.pendingCarryObjectNameHost == null && Count(1) == "×1", "unchanged Bolt name releases host lock");
+        Take(Pig);
+        Press(KeyCode.Alpha3);
+        check(string.IsNullOrEmpty(player.state.CarryObjectName) && Displayed(3), "store in explicit empty slot");
+        Press(KeyCode.Alpha3);
+        check(player.state.CarryObjectName == Pig && !Displayed(3) && Count(3) == "" &&
+            Widget(3, "Key").GetComponent<Text>().text == "3", "withdraw and keep numbered empty cell");
+        Take("Egg-Clean-2");
+        CheckBar(3);
+        check(!Allowed(new GoatInteractable { prefabName = Pig }) &&
+            !Allowed(new ManorCleanHeadInteractable { interactObjectState = new() { Metadata = "Head-Clean-Mary" } }),
+            "full pack rejects new offerings");
+        Press(KeyCode.Alpha1);
+        check(player.state.CarryObjectName == Pig && Widget(1, "Mark").GetComponent<Image>().sprite ==
+            ui.heldItemEggTypeSprites[2], "full pack exchanges single offering and preserves egg metadata");
+        Press(KeyCode.None, -1);
+        check(player.state.CarryObjectName == "Egg-Clean-2", "wheel reaches only different item across identical pigs");
+        player.Crawling = true;
+        InGameHelpers.FailDrop = true;
+        Tick();
+        InGameHelpers.FailDrop = false;
+        player.Crawling = false;
+        var drops = InGameHelpers.Drops;
+        for (int i = 0; i < 5; i++) Tick();
+        check(drops.SequenceEqual([Pig, Pig, Pig]) && !Displayed(1), "retry and finish death drops even after revival");
+        drops.Clear();
+        player.state.CarryObjectName = Pig;
+        Tick();
         Take(Oil);
         Take(Bone);
         player.Placing = true;
-        check(!Allowed(supplies[0]) && !Allowed(supplies[5]), "no reserve or hand stacking during placement");
+        check(!Allowed(supplies[0], false) && !Allowed(supplies[5], false), "no reserve or hand stacking during placement");
         player.Placing = false;
         // The bale sits between the player's knees and the can. From the
         // native look position the pickup is directly in sight.
@@ -209,93 +239,113 @@ internal static partial class SupplyTests
         check(Allowed(raised) && !pickup(raised, player.gameObject), "interact with a can at eye level");
         Physics.Segment = null;
         Tick();
-        check(Count(2) == "×2" && BoltNetwork.Destroyed.SequenceEqual([raised.gameObject]),
-            "pick up the can on the bale without climbing onto it");
-        check(Selected(2) && !Selected(3) && player.state.CarryObjectName == Oil && Count(3) == "×1",
-            "picking up another can equips the oil stack and stores the bone");
-        foreach (var item in supplies.Where((_, i) => i is not (0 or 4 or 9)))
+        check(Count(2) == "×1" && Count(3) == "×1" && BoltNetwork.Destroyed.SequenceEqual([raised.gameObject]) &&
+            player.state.CarryObjectName == Oil, "raised can in hand, previous bone stored");
+        foreach (var item in supplies.Where((_, i) => i is not (0 or 4)))
         {
-            check(Allowed(item, false) && !pickup(item, player.gameObject), "stack on selected and reserved slots");
+            check(Allowed(item, false) && !pickup(item, player.gameObject), "stack on hand or reserve");
             Tick();
-            check(player.state.CarryObjectName == item.prefabName && Selected(item.prefabName == Oil ? 2 : 3),
-                "each stack pickup selects its own item without spending the old hand");
+            check(player.state.CarryObjectName == item.prefabName, "equip latest pickup");
         }
-        check(Count(1) == "×1" && Count(2) == "×5" && Count(3) == "×5" && BoltNetwork.Destroyed.Count == 8 &&
-            Icon(1) == ui.heldItemPigIcon.GetComponent<Image>().sprite && Icon(2) == ui.heldItemGasolineIcon.GetComponent<Image>().sprite &&
-            Icon(3) == ui.heldItemBoneIcon.GetComponent<Image>().sprite && hand.anchoredPosition == home,
-            "all three inventory icons including the selected bone with native hand unmoved");
-        CheckBar(3, 3);
-        check(!Allowed(supplies[4]) && !Allowed(supplies[9]) && !Allowed(Ground(99, Kit)), "both stacks and slots full");
-        check(!Allowed(new ManorCleanHeadInteractable { interactObjectState = new() { Metadata = "Head-Clean-Mary" } }),
-            "the Manor's specialized interaction enforces the offering and slot limits");
+        CheckBar(3);
+        check(Count(1) == "×1" && Count(2) == "×5" && Count(3) == "×5" &&
+            Icon(1) == ui.heldItemPigIcon.GetComponent<Image>().sprite && hand.anchoredPosition == home,
+            "three full slots plus a single bone in hand");
+        check(!Allowed(Ground(99, Kit)), "cannot stow with full backpack");
         int widgets = GameObject.Widgets.Count;
         for (int i = 0; i < 20; i++) Tick();
         check(widgets == GameObject.Widgets.Count, "no HUD growth during steady inventory");
         Press(KeyCode.Alpha1);
-        check(player.state.CarryObjectName == Pig && hand.anchoredPosition == home && Count(2) == "×5", "digit selects live pig");
-        CheckBar(3, 1);
-        ui.isVoteActive = true;
+        check(player.state.CarryObjectName == Pig && Count(1) == "×1", "swap with single item at capacity");
         Press(KeyCode.Alpha2);
+        check(player.state.CarryObjectName == Pig && Count(2) == "×5" &&
+            GameObject.Widgets.Last(o => o.Name == "Supplies").GetComponent<Text>().text.Length > 0,
+            "full bag cannot split a stack if the outgoing pig has nowhere to go");
+        ui.isVoteActive = true;
+        Press(KeyCode.Alpha1);
         ui.isVoteActive = false;
         ui.Wheel = true;
         Press(KeyCode.None, -1);
         ui.Wheel = false;
         player.Placing = true;
-        Press(KeyCode.Alpha2);
+        Press(KeyCode.Alpha1);
         player.Placing = false;
         check(player.state.CarryObjectName == Pig, "voting, emote wheel and placement block switches");
-        Press(KeyCode.None, 1);
-        check(player.state.CarryObjectName == Bone, "wheel back wraps to last used slot");
-        Press(KeyCode.None, -1);
-        check(player.state.CarryObjectName == Pig, "wheel forward wraps to first slot");
-        Press(KeyCode.Alpha2);
         player.state.CarryObjectName = "";
-        Tick();
-        check(player.state.CarryObjectName == "" && Count(2) == "×4", "immediate count after actual use");
-        Tick(.36f);
-        check(player.state.CarryObjectName == Oil && Count(2) == "×4", "auto-refill is not a second pickup");
+        Tick(.4f);
+        Tick(.4f);
+        check(player.state.CarryObjectName == "" && Count(2) == "×5", "empty hand keeps all reserves");
+        Press(KeyCode.Alpha2);
+        check(player.state.CarryObjectName == Oil && Count(2) == "×4", "take one from a stack with empty hand");
+        Press(KeyCode.None, -1);
+        check(player.state.CarryObjectName == Bone && Count(2) == "×5" && Count(3) == "×4", "wheel merges old hand");
+        Press(KeyCode.None, 1);
+        check(player.state.CarryObjectName == Oil && Count(2) == "×4" && Count(1) == "×2" && Count(3) == "×4", "reverse wheel");
         ui.Open = true;
         Press(KeyCode.Alpha1);
         check(hand.anchoredPosition == home && SupplyBar.Bottom == 0 && player.state.CarryObjectName == Oil, "menu restores original control");
         ui.Open = false;
         Tick();
-        check(hand.anchoredPosition == home, "resuming never moves the native hand");
-        CheckBar(3, 2);
+        CheckBar(3);
         player.Crawling = true;
-        InGameHelpers.FailDrop = true;
-        Tick();
-        InGameHelpers.FailDrop = false;
         for (int i = 0; i < 15; i++) Tick();
-        var drops = InGameHelpers.Drops;
-        check(drops.Count == 9 && drops.Count(x => x == Pig) == 1 && drops.Count(x => x == Oil) == 3 &&
-            drops.Count(x => x == Bone) == 5 && SupplyBar.Bottom == 0, "failed drop retried, no duplicate of the hand on knockout");
+        check(drops.Count == 10 && drops.Count(x => x == Oil) == 4 && drops.Count(x => x == Bone) == 6 &&
+            SupplyBar.Bottom == 0, "all stored copies dropped, native hand excluded");
         drops.Clear();
         player.state.CarryObjectName = "";
         player.Crawling = false;
+        Set(Key.Slots, 1);
         Tick();
         Take("Egg-Clean-2");
-        check(Displayed(1) && Selected(1) && Widget(1, "Mark").GetComponent<Image>().enabled &&
-            Widget(1, "Mark").GetComponent<Image>().sprite == ui.heldItemEggTypeSprites[2],
-            "active egg still shows its symbol on the inventory icon");
         Take(Kit);
         check(Icon(1) == ui.heldItemEggCleanIcon.GetComponent<Image>().sprite &&
             Widget(1, "Mark").GetComponent<Image>().sprite == ui.heldItemEggTypeSprites[2], "stored clean egg keeps its symbol");
-        Set(Key.Slots, 1);
+        player.state.CarryObjectName = null;
+        Tick();
+        Press(KeyCode.None, 1);
+        check(player.state.CarryObjectName == "Egg-Clean-2" && !Displayed(1), "wheel works from empty hand with one slot");
+        Take(Kit);
+        Set(Key.Slots, 0);
         Tick();
         check(drops.SequenceEqual(["Egg-Clean-2"]) && player.state.CarryObjectName == Kit &&
-            hand.anchoredPosition == home && Count(1) == "×1", "reduce capacity drops exact metadata and preserves selected slot");
+            hand.anchoredPosition == home && SupplyBar.Bottom == 0, "disabling returns reserves only");
+        drops.Clear();
+        Set(Key.Slots, 1);
+        Tick();
+        player.pendingCarryObjectNameHost = Pig;
+        check(!drop(Kit, player.entity, false, null), "native exchange before knockout");
+        knockout(player);
+        knockout(player);
+        player.pendingCarryObjectNameHost = null;
+        player.state.CarryObjectName = "";
+        Tick();
+        Tick();
+        check(drops.SequenceEqual([Kit]), "knockout returns old hand once while vanilla drops pending pig");
+        drops.Clear();
+        Take(Kit);
+        Take(Kit);
+        Take(Pig);
+        Set(Key.DropOnSwitch, 1);
+        InGameHelpers.FailDrop = true;
+        Press(KeyCode.Alpha1);
+        check(player.state.CarryObjectName == Pig && Count(1) == "×2" && drops.Count == 0, "drop failure rolls back selection");
+        InGameHelpers.FailDrop = false;
+        Press(KeyCode.None, 1);
+        check(player.state.CarryObjectName == Kit && Count(1) == "×1" && drops.SequenceEqual([Pig]),
+            "opt-in full pack swap drops old hand exactly once");
+        Set(Key.DropOnSwitch, 0);
+        Set(Key.Slots, 0);
+        Tick();
         drops.Clear();
         Set(Key.Slots, 10);
         foreach (var supply in new[] { Oil, Bone, "SurvivalHay", "SurvivalBattery", "SurvivalRottenFood", "SurvivalBleach",
-            "SurvivalFuse", "SurvivalCake", "RitualBook-Active-1" }) Take(supply);
+            "SurvivalFuse", "SurvivalCake", "RitualBook-Active-1", Kit }) Take(supply);
         check(Widget(10, "Key").GetComponent<Text>().text == "0" && hand.anchoredPosition == home &&
             Cell(6).anchoredPosition == new Vector2(0, -50) && SupplyBar.Bottom == 195,
             "two rows of five leave the native hand in place at 1280 wide");
-        CheckBar(10, 10);
-        Press(KeyCode.Alpha4);
-        check(player.state.CarryObjectName == "SurvivalHay" && Icon(10) == ui.heldItemRitualBookActiveIcon.GetComponent<Image>().sprite &&
-            Widget(10, "Mark").GetComponent<Image>().sprite == ui.heldItemRitualBookSprites[1], "active ritual book keeps its mark in reserve");
-        Press(KeyCode.Alpha0);
+        CheckBar(10);
+        check(Icon(10) == ui.heldItemRitualBookActiveIcon.GetComponent<Image>().sprite &&
+            Widget(10, "Mark").GetComponent<Image>().sprite == ui.heldItemRitualBookSprites[1], "book mark in reserve");
         var hay = Ground(950, "SurvivalHay");
         hay.Tag = "Hay";
         hay.transform.position = new(0, 1.3f, 1.4f);
@@ -311,9 +361,8 @@ internal static partial class SupplyTests
         }
         finally { BoltNetwork.FailDestroy = false; }
         Tick();
-        check(failed && player.m_Survival.Carried.Count == 0 && Count(4) == "×1" && Selected(10) &&
-            player.state.CarryObjectName == "RitualBook-Active-1",
-            "a failed pickup leaves the lure active, the stack unchanged and the book equipped");
+        check(failed && player.m_Survival.Carried.Count == 0 && Count(4) == "×1" && player.state.CarryObjectName == Kit,
+            "a failed pickup leaves the lure active, the stack unchanged and the kit equipped");
         var look = player.locomotion.LookSource.GameObject.transform;
         look.position = new(0, 1.1f, 0);
         Physics.Segment = (eye, point) => eye == look.position && point.y > 1.5f ? null : bale;
@@ -322,41 +371,38 @@ internal static partial class SupplyTests
         Physics.Segment = null;
         look.position = player.cameraAnchor.transform.position;
         Tick();
-        check(Selected(4) && Count(4) == "×2" && player.state.CarryObjectName == "SurvivalHay" &&
+        check(Count(1) == "×2" && Count(4) == "×1" && player.state.CarryObjectName == "SurvivalHay" &&
             Count(10) == "×1" && Widget(10, "Mark").GetComponent<Image>().sprite == ui.heldItemRitualBookSprites[1],
             "stacked bait replaces the hand while preserving the ritual book and its mark");
-        Press(KeyCode.Alpha0);
-        check(player.state.CarryObjectName == "RitualBook-Active-1" && Count(4) == "×2", "digit zero selects slot ten");
         ((RectTransform)hand.parent).sizeDelta = new Vector2(1920, 1080);
         Tick();
         check(SupplyBar.Bottom == 145 && hand.anchoredPosition == home && Cell(10).anchoredPosition.y == 0,
             "ten small icons in one row at 1920, with the hand still at its native position");
-        CheckBar(10, 10);
+        CheckBar(10);
         hand.sizeDelta = new(64, 48);
         hand.anchoredPosition = new(22, -30);
         Tick();
-        CheckBar(10, 10);
+        CheckBar(10);
         check(hand.sizeDelta == new Vector2(64, 48) && hand.anchoredPosition == new Vector2(22, -30),
             "follow runtime native layout changes without writing to the held item");
         hand.sizeDelta = new(50, 50);
         hand.anchoredPosition = home;
         Tick();
+        Press(KeyCode.Alpha0);
+        check(player.state.CarryObjectName == "RitualBook-Active-1" && Count(4) == "×2", "digit zero selects slot ten");
         player.state.CarryObjectName = "RitualBook-Inactive-1";
         Tick();
-        check(Displayed(10) && Selected(10) && Icon(10) == ui.heldItemRitualBookInactiveIcon.GetComponent<Image>().sprite,
-            "in-place activation changes also refresh the currently selected small icon");
-        Press(KeyCode.Alpha1);
-        check(Icon(10) == ui.heldItemRitualBookInactiveIcon.GetComponent<Image>().sprite &&
-            Count(10) == "×1", "transformed book is a single item with the new state");
-        var floor = Ground(951, Oil);
+        Press(KeyCode.Alpha2);
+        check(Icon(2) == ui.heldItemRitualBookInactiveIcon.GetComponent<Image>().sprite &&
+            Count(2) == "×1", "transformed book is a single item with the new state");
+        var floor = Ground(951, Kit);
         Object.Scene = [player.entity, floor];
         player.state.CarryObjectName = "";
         Tick(.4f);
-        check(Allowed(floor) && !pickup(floor, player.gameObject) && player.state.CarryObjectName == Oil,
-            "a pickup fills the briefly empty hand before auto-refill");
+        check(Allowed(floor) && !pickup(floor, player.gameObject) && player.state.CarryObjectName == Kit,
+            "a pickup fills an empty hand with a full backpack");
         Tick(.4f);
-        check(Selected(2) && Count(2) == "×2" && Count(4) == "×2" && Count(10) == "×1",
-            "the delayed refill never duplicates or replaces a new pickup");
+        check(Count(1) == "×2" && Count(4) == "×2" && Count(2) == "×1", "pickup leaves reserves untouched");
         SurvivalTools.Reset();
         check(SupplyBar.Bottom == 0 && hand.anchoredPosition == home, "shutdown releases UI");
         BoltNetwork.Destroyed.Clear();
