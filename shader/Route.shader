@@ -91,7 +91,7 @@ Shader "Hidden/DevourEnhancements/WorldRoute"
                 float3 accent = lerp(route, float3(1, .96, .79), .68);
                 float3 rgb = lerp(float3(.025, .012, .012), route, body);
                 rgb = lerp(rgb, accent, coverage(arrow));
-                float alpha = _Tint.a * (wander ? .57 : 1) * (1 - .28 * saturate(_Pulse * 2) + .28 * _Pulse);
+                float alpha = _Tint.a * (1 - .28 * saturate(_Pulse * 2) + .28 * _Pulse);
                 return float4(rgb, edge * alpha * saturate(range * 2));
             }
             ENDCG

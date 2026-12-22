@@ -98,7 +98,8 @@ internal sealed class NavigationWorldRoutes(Player player, Settings settings, Na
             }
             if (strip.Triangles == 0) return false;
             var tint = options.Tint(Key.Bosses);
-            material.SetColor("_Tint", new Color(tint.r, tint.g, tint.b, options.RouteOpacity));
+            float opacity = kind == Intent.Wander ? options.WanderOpacity : options.RouteOpacity;
+            material.SetColor("_Tint", new Color(tint.r, tint.g, tint.b, opacity));
             material.SetVector("_Viewer", new Vector4(viewer.x, viewer.y, viewer.z, range));
             material.SetFloat("_ZTest", (float)(options.Routes == RouteMode.ThroughWalls ?
                 CompareFunction.Always : CompareFunction.LessEqual));

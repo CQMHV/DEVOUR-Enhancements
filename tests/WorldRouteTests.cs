@@ -50,6 +50,7 @@ internal static class WorldRouteTests
         var commands = Render();
         var (mesh, matrix, material, _) = commands.Calls.Single();
         var numbers = material.Numbers;
+        check(material.Tint.a == .7f, "chase uses regular opacity");
         check(matrix == Matrix4x4.identity && mesh.Dynamic && mesh.RouteVertices.Length > 10 &&
             mesh.RouteIndices.Length == 3 * (mesh.vertexCount - 2) && numbers["_Pitch"] == 1 &&
             numbers["_Width"] == .08f && numbers["_ZTest"] == (int)CompareFunction.LessEqual &&
@@ -96,13 +97,13 @@ internal static class WorldRouteTests
         check(Render() == null && !NavigationDiagnostics.Watching, "no drawing or tracing with pursuit route disabled");
         activate(1);
         Render();
-        check(numbers["_Style"] == 1 && numbers["_Pitch"] == 3, "patrol spacing and style");
+        check(material.Tint.a == .4f && numbers["_Style"] == 1 && numbers["_Pitch"] == 3, "patrol spacing and style");
         Set(Key.SceneArrows, 0);
         check(Render() == commands && numbers["_Pitch"] == 0, "plain dashed patrol");
         Set(Key.SceneWanderRoute, 0);
         check(Render() == null, "hide patrol");
         activate(2);
-        check(Render() == commands && numbers["_Style"] == 2 && numbers["_Pitch"] == 0 && mesh.vertexCount == 74,
+        check(Render() == commands && material.Tint.a == .7f && numbers["_Style"] == 2 && numbers["_Pitch"] == 0 && mesh.vertexCount == 74,
             "search goal only, hollow ring");
         Set(Key.SceneSearchPoint, 0);
         check(!settings.SceneEnabled && Render() == null && commands.Released && !mesh && !material,

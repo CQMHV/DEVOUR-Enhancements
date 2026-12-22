@@ -93,8 +93,13 @@ public static class BuildRoute
         material.SetFloat("_Pitch", 0);
         material.SetFloat("_Length", 6);
         material.SetFloat("_Style", 1);
+        material.SetColor("_Tint", new Color(1, .19f, .19f, .4f));
         Capture();
-        Require(Red(2) > .25f && Red(2) < .6f && Red(2.5f) < .01f, "dashed patrol");
+        Require(Math.Abs(Red(2) - .4f) < .05f && Red(2.5f) < .01f, "dashed patrol at 40 percent");
+        material.SetColor("_Tint", new Color(1, .19f, .19f, 1));
+        Capture();
+        Require(Red(2) > .95f && Red(2.5f) < .01f, "full patrol opacity");
+        material.SetColor("_Tint", new Color(1, .19f, .19f, .7f));
         material.SetFloat("_Style", 0);
         material.SetVector("_Viewer", new Vector4(0, 0, 0, 3));
         Capture();

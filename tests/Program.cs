@@ -55,7 +55,7 @@ LocalizationApi.Publish("chinese");
 Check(config.Saves == 2 && mod.Title.Value == "辅助功能" && settings[Key.StandingSprint] == 2.5f &&
     sprint.Description.Description.Contains("直立奔跑倍率") && sprint.Description.AcceptableValues == rangeBefore,
     "change language without touching settings or limits");
-Check(config.Entries.Count == 267 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
+Check(config.Entries.Count == 268 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
     "all configurations described");
 Check(config.Entries[("Highlights", "HighlightDistance")].Description.Description == "高亮显示的最大距离，单位为米。",
     "distance description applies to both highlight modes");
@@ -85,11 +85,17 @@ Page IndicatorPage(Option option)
 var colors = ((SubpageSetting)mod.Pages[3].Items.Last()).Child;
 var routePage = mod.Pages[3].Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.routes").Child;
 var routeWidth = (SliderSetting)routePage.Items.Single(o => o.Label.Key == "route.width");
-var routeOpacity = (SliderSetting)routePage.Items.Single(o => o.Label.Key == "view.opacity");
+var routeOpacity = (SliderSetting)routePage.Items.Single(o => o.Label.Key == "route.opacity");
 Check(routeWidth.Tick == 5 && routeWidth.Count == 17 && routeOpacity.Tick == 12 && routeOpacity.Count == 18,
     "scene width and opacity slider defaults");
 routeWidth.Change(17);
 routeOpacity.Change(0);
+var wanderOpacity = (SliderSetting)routePage.Items.Single(o => o.Label.Key == "route.wanderOpacity");
+Check(wanderOpacity.Tick == 6 && wanderOpacity.Count == 18 && settings.WanderOpacity == .4f, "independent patrol default");
+wanderOpacity.Change(18);
+Check(settings.WanderOpacity == 1 && settings.RouteOpacity == .1f, "patrol opacity can exceed chase opacity");
+wanderOpacity.Reset();
+Check(settings.WanderOpacity == .4f, "reset patrol opacity");
 Check(settings.RouteWidth == .2f && settings.RouteOpacity == .1f && settings.Opacity == .85f && !settings.SceneEnabled,
     "scene style is independent of radar and does not implicitly enable routes");
 routeWidth.Reset();

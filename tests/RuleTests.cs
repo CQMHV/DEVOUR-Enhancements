@@ -167,10 +167,12 @@ internal static class RuleTests
             host.RadarStyle.Threshold.Value = .8f;
             var routes = mod.Pages[3].Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.routes").Child;
             ((SliderSetting)routes.Items.Single(s => s.Label.Key == "route.width")).Change(17);
-            ((SliderSetting)routes.Items.Single(s => s.Label.Key == "view.opacity")).Change(0);
+            ((SliderSetting)routes.Items.Single(s => s.Label.Key == "route.opacity")).Change(0);
+            ((SliderSetting)routes.Items.Single(s => s.Label.Key == "route.wanderOpacity")).Change(18);
             Sync();
             check(policies[property] == snapshot && guest.Tint(Key.Bosses) != host.Tint(Key.Bosses) &&
                 guest.RadarStyle.Height == 2.4f && client.Sent.Count == 0 && host.RouteWidth == .2f &&
+                host.WanderOpacity == 1 && guest.WanderOpacity == .4f &&
                 host.RouteOpacity == .1f && guest.RouteWidth == .08f && guest.RouteOpacity == .7f,
                 "appearance is local and no extra events");
             var capRange = compass.Items.OfType<SliderSetting>().Single(s => s.Label.Key == "rule.limit");

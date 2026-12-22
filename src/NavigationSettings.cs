@@ -194,12 +194,14 @@ internal sealed partial class Settings
     }
 
     private readonly ConfigEntry<RouteMode> routeMode;
-    private ConfigEntry<float> routeWidth, routeOpacity;
+    private ConfigEntry<float> routeWidth, routeOpacity, wanderOpacity;
     internal RouteMode Routes => (RouteMode)(int)this[Key.SceneMode];
     internal bool SceneEnabled => Routes != RouteMode.Off && (Flag(Key.ScenePursuitRoute) ||
         Flag(Key.SceneWanderRoute) || Flag(Key.SceneSearchPoint));
     internal float RouteWidth => float.IsFinite(routeWidth.Value) ? Math.Clamp(routeWidth.Value, .03f, .2f) : .08f;
     internal float RouteOpacity => float.IsFinite(routeOpacity.Value) ? Math.Clamp(routeOpacity.Value, 10, 100) / 100 : .7f;
+
+    internal float WanderOpacity => float.IsFinite(wanderOpacity.Value) ? Math.Clamp(wanderOpacity.Value, 10, 100) / 100 : .4f;
 
     private void BindRoutes(ConfigFile config, List<(ConfigEntryBase, LocalizedText)> entries)
     {
@@ -208,7 +210,10 @@ internal sealed partial class Settings
         routeOpacity = config.Bind("SceneRoutes", "Opacity", 70f,
             new ConfigDescription(string.Empty, new AcceptableValueRange<float>(10, 100)));
         entries.Add((routeWidth, Text["route.width"]));
-        entries.Add((routeOpacity, Text["view.opacity"]));
+        wanderOpacity = config.Bind("SceneRoutes", "WanderOpacity", 40f,
+            new ConfigDescription(string.Empty, new AcceptableValueRange<float>(10, 100)));
+        entries.Add((routeOpacity, Text["route.opacity"]));
+        entries.Add((wanderOpacity, Text["route.wanderOpacity"]));
     }
 
     private void AddRoutes(PageBuilder page, Action<PageBuilder, Option> row, bool personal)
@@ -219,8 +224,10 @@ internal sealed partial class Settings
         {
             page.AddFormattedSlider(Text["route.width"], .03f, .2f, .01f, .08f, () => RouteWidth,
                 v => routeWidth.Value = MathF.Round(v * 100) / 100, v => FormattableString.Invariant($"{v:0.00}{Metres}"));
-            page.AddFormattedSlider(Text["view.opacity"], 10, 100, 5, 70, () => RouteOpacity * 100,
+            page.AddFormattedSlider(Text["route.opacity"], 10, 100, 5, 70, () => RouteOpacity * 100,
                 v => routeOpacity.Value = v, v => $"{v:0}%");
+            page.AddFormattedSlider(Text["route.wanderOpacity"], 10, 100, 5, 40, () => WanderOpacity * 100,
+                v => wanderOpacity.Value = v, v => $"{v:0}%");
         }
         foreach (var option in Option.All.Where(o => o.Page == 8 && o.Toggle)) row(page, option);
     }
