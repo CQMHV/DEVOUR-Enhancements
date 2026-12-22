@@ -216,8 +216,8 @@ foreach (var option in Option.All)
             Key.BossOutlineWidth => "6",
             Key.MinionOutlineWidth => "5",
             Key.TeammateOutlineWidth => "3",
-            Key.StandingSprint => "2x",
-            _ => "1x"
+            Key.StandingSprint => "2×",
+            _ => "1×"
         };
         bool native = !option.Distance && !option.OutlineWidth;
         if (native) initial += "（原版）";
@@ -225,7 +225,7 @@ foreach (var option in Option.All)
         if (option.Key == Key.Slots) Check(slider.Display(slider.Count) == "10", "all ten number keys");
         if (option.Key == Key.Drain) Check(slider.Display(0) == "不消耗", "drain endpoint");
         if (option.Key is Key.StandingSprint or Key.CrouchSprint or Key.VentSprint or Key.CrawlSprint)
-            Check(slider.Count == 90 && slider.Display(0) == (option.Key == Key.StandingSprint ? "1x" : "1x（原版）") && slider.Display(90) == "10x" &&
+            Check(slider.Count == 90 && slider.Display(0) == (option.Key == Key.StandingSprint ? "1×" : "1×（原版）") && slider.Display(90) == "10×" &&
                 option.Normalize(.5f) == 1 && option.Normalize(11) == 10, "sprint limits " + option.Key);
         Check(slider.Display(slider.Tick) == initial, "default " + option.Key);
         for (int tick = 0; tick <= slider.Count; tick++)

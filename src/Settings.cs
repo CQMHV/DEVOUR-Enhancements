@@ -259,7 +259,6 @@ internal sealed partial class Settings : IDisposable
                     Key.Stack when v == Supplies.Unlimited => "∞",
                     Key.Stack or Key.Slots => v.ToString("0"),
                     Key.Drain when v == 0 => Text.Get("state.noDrain"),
-                    Key.Drain => FormattableString.Invariant($"{v:0.##}×"),
                     _ => MultiplierText(v)
                 };
                 return o.Key switch
@@ -273,7 +272,7 @@ internal sealed partial class Settings : IDisposable
     }
 
     private static string MultiplierText(float value) =>
-        FormattableString.Invariant($"{value:0.##}{Text.Get("unit.multiplier")}");
+        FormattableString.Invariant($"{value:0.##}×");
 
     private static string WithOriginal(string text, float value, float original) =>
         Math.Abs(value - original) < .00001f ? text + Text.Get("unit.original") : text;

@@ -85,7 +85,7 @@ internal static class RuleTests
             check(fixedRow.Visible, "fixed visible " + o.Key);
             if (fixedRow is SliderSetting slider)
             {
-                if (o.Key == Key.StandingSprint) check(slider.Display(10) == "2x（原版）", "fixed sprint marker");
+                if (o.Key == Key.StandingSprint) check(slider.Display(10) == "2×（原版）", "fixed sprint marker");
                 slider.Change(0);
             }
             else ((ButtonSetting)fixedRow).Advance();
