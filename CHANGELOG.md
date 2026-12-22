@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Allow individual players to interact with locked doors without a key. Door state changes still follow the normal game interaction.
+
 - Draw progress rings below the HUD, with nearer monsters above distant ones and personal progress above all target rings.
 - Move the compass below the offering counter while it is visible and keep the central pursuit warning fixed.
 - Center progress rings on their monsters, including during crowded UV encounters and near the screen edges.

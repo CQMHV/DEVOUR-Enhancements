@@ -144,6 +144,22 @@ internal static partial class SurvivalTools
 
     private static bool Authority => BoltNetwork.IsServer || BoltNetwork.IsSinglePlayer;
     private static bool Available => match && !match.m_endingPlaying && !match.m_startingToPlayFailEnding;
+
+    // Only the local interaction query changes. Opening, key use and the door's
+    // shared state remain the responsibility of the original interactable.
+    private static bool PersonalDoor(LockedInteractable gate, GameObject actor) =>
+        Settings.UnlockDoors && Available && local && actor && actor == local.gameObject &&
+        gate && gate.isLocked && gate.doorBehaviour && !gate.lockboxBehaviour;
+
+    internal static void CheckDoor(LockedInteractable __instance, GameObject __0, ref bool __result)
+    {
+        if (!__result && PersonalDoor(__instance, __0)) __result = true;
+    }
+
+    internal static void CheckLockedFeedback(LockedFeedbackInteractable __instance, GameObject __0, ref bool __result)
+    {
+        if (__result && PersonalDoor(__instance.lockedInteractable, __0)) __result = false;
+    }
     private static bool Ground(SurvivalInteractable item) => item && item.isActiveAndEnabled &&
         item.m_BoltEntity && item.m_BoltEntity.IsAttached && !item.startingCarry &&
         item.interactObjectState != null && !item.interactObjectState.DisableInteract && item.IsInteractable();

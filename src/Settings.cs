@@ -82,6 +82,7 @@ internal sealed partial class Settings : IDisposable
                 }));
             }
         }
+        BindMatch(config, entries);
         BindColors(config, entries);
         CompassStyle = new ViewStyle(config, entries, "Compass");
         RadarStyle = new ViewStyle(config, entries, "Radar");
@@ -173,6 +174,7 @@ internal sealed partial class Settings : IDisposable
             pages[3].AddSubpage(Text["page.colors"], AddColors);
             foreach (var o in Option.All.Where(o => o.Page != 3 && !o.Indicator))
                 PersonalRow(pages[o.Page], o);
+            pages[5].AddToggle(Text["match.doors"], false, () => UnlockDoors, value => unlockDoors.Value = value);
             AddRules(mod.AddPage(Text["rule.title"]));
         });
 

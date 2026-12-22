@@ -44,6 +44,10 @@ public sealed class Plugin : BasePlugin
                 "OnEvent", [typeof(ExitGames.Client.Photon.EventData)]),
                 postfix: new HarmonyMethod(typeof(SnapshotEvents), nameof(SnapshotEvents.OnEvent)));
             SurvivalTools.Install(harmony);
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(LockedInteractable), "CanInteract", [typeof(GameObject)]),
+                postfix: new HarmonyMethod(typeof(SurvivalTools), nameof(SurvivalTools.CheckDoor)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(LockedFeedbackInteractable), "CanInteract", [typeof(GameObject)]),
+                postfix: new HarmonyMethod(typeof(SurvivalTools), nameof(SurvivalTools.CheckLockedFeedback)));
             NavigationDiagnostics.Install(harmony);
             TrackLifetimes();
             registration = Options.Register(Id);

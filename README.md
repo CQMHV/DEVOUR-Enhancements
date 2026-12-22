@@ -42,7 +42,7 @@ Missing a dependency prevents the plugin from loading. The settings follow the g
 | Visual effects | Adjust shadow lift and highlight compression independently (0–100%, both off by default). Disable grain, chromatic aberration, depth of field, distortion, vignette, bloom, motion blur or radial blur individually |
 | Entity indicators | Highlights, tactical compass, radar minimap, world routes and seven shared colors |
 | Action progress | Personal and teammate injuries and restraints, boss calming, UV damage to minions, obstacle destruction and calm status |
-| Survival | Gradual damage protection, stack limit, carry slots and co-op self-revive |
+| Survival | Gradual damage protection, stack limit, carry slots, co-op self-revive and keyless doors |
 
 A multiplier of 1 preserves the game value. Ground movement uses crouch, sprint or walk in that order. The plugin scales acceleration during each motor calculation. Collisions, inertia and network corrections still affect speed. Light adjustments apply during local camera rendering. UV brightness leaves range and battery use unchanged. **UV drain** separately ranges from no drain to 2× and never replenishes spent energy.
 
@@ -122,6 +122,10 @@ In solo play and on the host, monster timers come from active AI tasks. With com
 **≈** marks a local estimate when host data is unavailable. Timing, simultaneous beams and joining late can affect accuracy. Estimates stop at 99% and stay local. An empty host snapshot clears inactive targets.
 
 ### Survival
+
+**Unlock doors without keys** defaults to off. Aim at a locked door and interact as usual. Each player controls this independently, including guests. This applies to key locks and story doors with a normal door interaction. It leaves lockboxes, non-interactive barriers and key inventories alone. Early access may change the order of story events.
+
+Everyone can walk through an open door. If the game unlocks it on opening, everyone can also operate it afterward. Story doors that stay locked still check each player's permission when closed.
 
 - **Ignore gradual damage** blocks accumulated damage. Instant knockouts, executions and team defeat still apply.
 - **Stack limit** starts at 1. Choose up to 20 or move one step farther for ∞. Stack medkits, batteries, gasoline, bleach, fuses, hay, rotten food, bones or cake. After using or dropping one, you take the next copy first.
