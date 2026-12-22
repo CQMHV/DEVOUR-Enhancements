@@ -83,7 +83,7 @@ internal static class ProgressTests
                     check(layout.Place(new(x, y, 1), out var p) && p.y >= 48 && p.y <= 692 &&
                         p.x >= 72 && p.x <= width - 72, "viewport edge clamp");
             foreach (var v in new[] { new Vector3(0, 0, -1), new(-1, 0, 1), new(.5f, 2, 1), new(float.NaN, 0, 1) })
-                check(!layout.Place(v, out _), "behind or outside camera");
+                check(!layout.Place(v, out _) && !layout.Place(v, out _, true), "behind or outside camera");
         }
     }
 
@@ -112,7 +112,10 @@ internal static class ProgressTests
         var skin = Skin(root, new(.2f, .7f, 3));
         var shape = new Collider { bounds = new(new(.5f, 0, 2), Vector3.one) };
         var target = new ProgressTarget(root, root, shape, new(ProgressKind.Burn, .3f));
-        bool At(Vector3 point) => target.Project(camera, 1, bodies, out var v) && v == point;
+        var layout = new ProgressLayout();
+        layout.Begin(1280, 720, true);
+        bool At(Vector3 point) => target.Project(camera, 1, bodies, out var v) && v == point &&
+            layout.Place(v, out var position, target.Monster) && position == new Vector2(point.x * 1280, point.y * 720);
         check(At(skin.bounds.center), "flying enemy tracks mesh instead of ground collider");
         skin.bounds = new(new(.4f, .3f, 1), Vector3.one);
         check(At(skin.bounds.center), "body follows landing without rescan");
@@ -146,20 +149,20 @@ internal static class ProgressTests
         check(!target.Project(camera, 1, bodies, out _), "no captive or ground marker");
         skin.forceRenderingOff = false;
         check(At(bone.position), "native restored");
-        var layout = new ProgressLayout();
+        foreach (int width in new[] { 800, 1280, 1920, 3440 })
         foreach (bool action in new[] { false, true })
         {
-            layout.Begin(1280, 720, action);
-            var occupied = new List<Vector2>();
-            for (int i = 0; i < 4; i++)
-            {
-                check(layout.Place(new(.5f, .5f, 1), out var p, true) &&
-                    Math.Pow(p.x - 640, 2) + Math.Pow(p.y - 360, 2) <= 128 * 128 &&
-                    occupied.All(q => Math.Abs(p.x - q.x) >= ProgressLayout.Width ||
-                        Math.Abs(p.y - q.y) >= ProgressLayout.Height), "bounded crowd layout");
-                occupied.Add(p);
-            }
-            check(occupied[0].x != occupied[1].x, "separate sideways");
+            layout.Begin(width, 720, action);
+            var self = layout.Self(0, 1);
+            for (int i = 0; i < 12; i++)
+                check(layout.Place(new(.5f, .5f, i + 1), out var p, true) && p == new Vector2(width / 2, 360),
+                    "coincident monsters stay centered even under the native prompt");
+            check(layout.Place(new(.5f, .13f, 1), out var low, true) && low == self,
+                "self progress cannot displace a monster");
+            foreach (float x in new[] { 0, .01f, .498f, .502f, .99f, 1 })
+            foreach (float y in new[] { 0, .02f, .5f, .98f, 1 })
+                check(layout.Place(new(x, y, 1), out var p, true) && p == new Vector2(width * x, 720 * y),
+                    "keep the exact body projection at edges and beside another monster");
         }
     }
 
@@ -394,6 +397,43 @@ internal static class ProgressTests
         Tick();
         string Amount() => Label(Active().Single(), "Amount").text;
         check(Amount() == "无需镇静", "idle on aim without UV");
+        Vector2 RingAt(string amount) => ((RectTransform)Active()
+            .Single(ring => Label(ring, "Amount").text == amount).transform).anchoredPosition;
+        var first = Focus(1, 4, 2);
+        var second = Focus(3, 4, 2);
+        var left = Skin(first.behavior.transform, new(.49f, .5f, 1));
+        var right = Skin(second.behavior.transform, new(.51f, .5f, 1));
+        var previous = BehaviorManager.instance;
+        BehaviorManager.instance = new() { BehaviorTrees = [first, second] };
+        Tick();
+        check(Active().Length == 3 && RingAt("无需镇静") == new Vector2(640, 360) &&
+            RingAt("75%") == new Vector2(.49f * 1280, 360) && RingAt("25%") == new Vector2(.51f * 1280, 360),
+            "two minion percentages and a boss hint follow their own bodies under the native action");
+        (left.bounds, right.bounds) = (right.bounds, left.bounds);
+        BehaviorManager.instance.BehaviorTrees.Reverse();
+        Tick();
+        check(RingAt("75%") == new Vector2(.51f * 1280, 360) && RingAt("25%") == new Vector2(.49f * 1280, 360),
+            "crossing minions retain their own percentages after a change in draw order");
+        player.Camera.transform.position = new(.25f, .25f, 0);
+        Camera.onPreRender.Invoke(player.Camera);
+        check(RingAt("无需镇静") == new Vector2(320, 180) &&
+            RingAt("75%") == new Vector2((.51f - .25f) * 1280, 180) && fill.fillAmount == .38f,
+            "camera motion reprojects each ring before the next timer read and leaves the original prompt intact");
+        player.Camera.transform.position = default;
+        var bossTree = Focus(2, 4, 2);
+        bossTree.behavior.gameObject = boss.gameObject;
+        boss.gameObject.Component = boss;
+        var calm = new ShouldCalmDown();
+        calm.staggersToCalmDown.Value = [1];
+        bossTree.taskList.Add(calm);
+        BehaviorManager.instance.BehaviorTrees.Add(bossTree);
+        var timer = (PlayersFocusingMeWait)bossTree.taskList[0];
+        timer.Owner = bossTree.behavior;
+        ProgressSource.AfterFocusTick(timer);
+        Tick();
+        check(Active().Length == 3 && RingAt("50%") == new Vector2(640, 360),
+            "real calming progress replaces the boss hint at exactly the same point");
+        BehaviorManager.instance = previous;
         shape.Aimed = false;
         Tick();
         check(Active().Length == 0, "crosshair missed");

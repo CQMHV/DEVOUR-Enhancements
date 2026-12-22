@@ -56,7 +56,7 @@ internal static class Progress
 }
 
 // Coordinates are in the game's scaled canvas, with (0,0) at bottom left.
-// Reserve the native prompt and the local risk indicators before world targets.
+// Only teammate and obstacle rings move to avoid occupied space.
 internal sealed class ProgressLayout
 {
     internal const float Width = 144, Height = 76;
@@ -85,30 +85,17 @@ internal sealed class ProgressLayout
         if (!(viewport.z > 0 && viewport.x >= 0 && viewport.x <= 1 && viewport.y >= 0 && viewport.y <= 1) ||
             width < Width || height < Height) return false;
 
-        float x = Math.Clamp(viewport.x * width, Width / 2, width - Width / 2);
+        float x = viewport.x * width;
         float y = viewport.y * height;
         if (monster)
         {
-            float origin = viewport.x * width;
-            // Keep nearby rings beside the body. Never stack them far above or below it.
-            float side = origin + 96 <= width - Width / 2 ? 96 : -96;
-            foreach (var dy in MonsterRows)
-            {
-                float offset = dy == 0 ? side : Math.Sign(side) * 74;
-                if (Beside(origin + offset, dy, out position) || Beside(origin - offset, dy, out position)) return true;
-            }
-            return Beside(x, 52, out position) || Beside(x, -40, out position);
-
-            bool Beside(float candidate, float dy, out Vector2 result)
-            {
-                float left = Math.Clamp(candidate, Width / 2, width - Width / 2);
-                float top = Math.Clamp(y + dy, 48, height - 28);
-                float dx = left - origin;
-                result = default;
-                return dx * dx + (top - y) * (top - y) <= 128 * 128 && Try(left, top, out result);
-            }
+            // Moving the ring away from its body can put it on a different monster.
+            position = new Vector2(x, y);
+            placed.Add(position);
+            return true;
         }
         // Keep the label clear of the target, then try the nearest free row.
+        x = Math.Clamp(x, Width / 2, width - Width / 2);
         for (int row = 0; row < 4; row++)
         {
             if (Try(x, y + 52 + row * Height, out position) ||
@@ -116,8 +103,6 @@ internal sealed class ProgressLayout
         }
         return false;
     }
-
-    private static readonly float[] MonsterRows = [0, 80, -80, -100];
 
     private bool Try(float x, float y, out Vector2 position)
     {

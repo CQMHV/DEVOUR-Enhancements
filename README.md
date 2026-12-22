@@ -105,7 +105,7 @@ The default range is 20 m (5–100 m). Switch chase routes, wandering routes, se
 
 ### Read action progress
 
-Five indicators start enabled. Your injury and restraint rings appear near the bottom of the screen. Other rings follow their targets and leave the original interaction prompt available. Through-wall highlights do not reveal hidden progress.
+Five indicators start enabled. Your injury and restraint rings appear near the bottom of the screen. Boss and minion rings stay centered on the monster's chest or visible model center, even when several targets overlap. Rings can overlap the crosshair or be partly clipped at the edge of the screen. Teammate and obstacle rings still move to avoid the interaction prompt. Through-wall highlights do not reveal hidden progress.
 
 | Indicator | Reading |
 | --- | --- |
