@@ -50,7 +50,7 @@ internal static class PursuitDiagnosticsTests
         check(agent.Queries == reads, "no extra queries while new target awaits a path");
         agent.seeker.prevPath.pathID++;
         update(chase, TaskStatus.Running);
-        Step(true, "episode=1", "branch=pursuit", "native=ticking", "uv=False", "stack=Chase",
+        Step(true, "episode=1", "branch=pursuit", "native=ticking", "uv=False", "intent=Chase",
             "path=following-while-replanning", "world=queued", "inView=", "pending=True");
         check(agent.Queries == reads + 1, "diagnostics do not run extra path queries");
 
@@ -77,10 +77,12 @@ internal static class PursuitDiagnosticsTests
         // The native task can still execute while the sampled stack misses it.
         activate(-1);
         update(chase, TaskStatus.Running);
-        Step(false, "native=ticking", "stack=none", "path=not-read", "world=no-plan", "hasPath=True");
+        Time.unscaledTime += 1.1f;
+        Step(true, "native=ticking", "intent=Chase", "world=queued", "hasPath=True");
+        Time.unscaledTime += 1.1f;
         activate(0);
         update(chase, TaskStatus.Running);
-        Step(true, "native=ticking", "stack=Chase", "world=queued");
+        Step(true, "native=ticking", "intent=Chase", "world=queued");
 
         Time.unscaledTime += 1.1f;
         update(chase, TaskStatus.Failure);

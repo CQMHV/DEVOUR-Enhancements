@@ -12,6 +12,22 @@ namespace Devour.Enhancements;
 // Look-at, remembered targets and the closest player do not establish a chase.
 internal sealed class NavigationSampler
 {
+    // A running pursuit can be absent from every stack head. Bind the
+    // native callback to its tree, and expire it if updates stop without End.
+    private static readonly Dictionary<int, (AnnaPursue Task, int Frame)> runningTasks = new();
+
+    internal static void Observe(AnnaPursue chase, bool running)
+    {
+        var owner = chase.Owner;
+        if (!owner) return;
+        int key = owner.GetInstanceID();
+        if (running) runningTasks[key] = (chase, Time.frameCount);
+        else if (runningTasks.TryGetValue(key, out var active) && active.Task.Pointer == chase.Pointer)
+            runningTasks.Remove(key);
+    }
+
+    internal static void Clear() => runningTasks.Clear();
+
     private CornerList corners;
     private bool pathError;
     internal readonly NavigationDiagnostics Diagnostics = new();
@@ -27,11 +43,30 @@ internal sealed class NavigationSampler
         if (!manager || wanted == 0) return;
         var trees = manager.BehaviorTrees;
         if (trees == null) return;
+        // A pursuit can execute in a nested tree. Its own task references
+        // identify both the boss and the agent, even between stack samples.
+        foreach (var (key, sample) in runningTasks)
+        {
+            var chase = sample.Task;
+            var owner = chase.Owner;
+            var actor = chase.azazelBehaviour;
+            if (Time.frameCount - sample.Frame is < 0 or > 3 || !owner || !actor)
+            {
+                runningTasks.Remove(key);
+                continue;
+            }
+            if (owner.isPaused || !owner.isActiveAndEnabled) continue;
+            bool destroyed = false;
+            for (int j = 0; j < trees.Count; j++)
+                if (trees[j].behavior == owner && trees[j].destroyBehavior) { destroyed = true; break; }
+            if (!destroyed) ReadChase(frame, wanted, actor, chase);
+        }
         for (int i = 0; i < trees.Count; i++)
         {
             var tree = trees[i];
             var owner = tree.behavior;
             if (!owner || owner.isPaused || tree.destroyBehavior) continue;
+            if ((wanted & (PursuitInfo.WanderPath | PursuitInfo.SearchPoint)) == 0) continue;
             var stacks = tree.activeStack;
             var tasks = tree.taskList;
             if (stacks == null || tasks == null) continue;
@@ -44,31 +79,8 @@ internal sealed class NavigationSampler
                 var task = tasks[index];
                 if (task == null) continue;
 
-                ulong target = 0;
                 Intent kind;
-                if (task.TryCast<AnnaPursue>() is { } chase)
-                {
-                    if (chase.isSeekingUnreachablePlayer?.Value == true) kind = Intent.Search;
-                    else
-                    {
-                        var subject = chase.target?.Value;
-                        if (!subject) { Diagnostics.For(chase.azazelBehaviour)?.Sample(Intent.Chase, "no-target"); continue; }
-                        // AnnaPursue tracks the character, which can be a child
-                        // of the player root. Outfit loading is independent.
-                        var player = subject.GetComponentInParent<NolanBehaviour>();
-                        if (!player) { Diagnostics.For(chase.azazelBehaviour)?.Sample(Intent.Chase, "no-player-component"); continue; }
-                        if (!ProgressSource.Ready(player) || player.purgatoryState?.Active == true)
-                        {
-                            Diagnostics.For(chase.azazelBehaviour)?.Sample(Intent.Chase, "target-unavailable");
-                            continue;
-                        }
-                        target = Id(player.entity);
-                        if (target == 0) { Diagnostics.For(chase.azazelBehaviour)?.Sample(Intent.Chase, "target-detached"); continue; }
-                        kind = Intent.Chase;
-                    }
-                }
-                else if ((wanted & (PursuitInfo.WanderPath | PursuitInfo.SearchPoint)) == 0) continue;
-                else if (task.TryCast<AnnaWander>() is { } wander)
+                if (task.TryCast<AnnaWander>() is { } wander)
                     kind = wander.isSeekingHidingSpot?.Value == true ? Intent.Search : Intent.Wander;
                 // AdvancedSeek also moves to egg, hole, ritual and calm-down
                 // points. Only the search bindings identify a search objective.
@@ -77,40 +89,65 @@ internal sealed class NavigationSampler
                     kind = Intent.Search;
                 else continue;
 
-                bool path = (wanted & BossPlan.RouteInfo(kind)) != 0;
-                if (!path && !(kind == Intent.Chase && (wanted & PursuitInfo.Target) != 0)) continue;
-                var boss = owner.GetComponentInParent<SurvivalAzazelBehaviour>();
-                var trace = Diagnostics.For(boss);
-                if (!boss || !boss.isActiveAndEnabled) { trace?.Sample(kind, "boss-disabled"); continue; }
-                ulong id = Id(boss.entity);
-                if (id == 0 || id == target) { trace?.Sample(kind, "invalid-boss"); continue; }
-                if (boss.state.IsHidden) { trace?.Sample(kind, "hidden"); continue; }
-                if (boss.state.AbilityIntData is 911 or 912) { trace?.Sample(kind, "stagger"); continue; }
-                if (boss.IsCalmingDown()) { trace?.Sample(kind, "calming"); continue; }
-                var plan = frame.Add(id, kind, target);
-                if (plan == null) continue;
-                if (!path) { trace?.Sample(kind, "target-only"); continue; }
-                try
-                {
-                    string state = ReadPath(boss, plan);
-                    trace?.Sample(kind, state, plan.Count);
-                }
-                catch (Exception error)
-                {
-                    plan.Count = 0;
-                    trace?.Sample(kind, "path-error");
-                    if (!pathError) Plugin.LogError(error);
-                    pathError = true;
-                }
+                var actor = owner.GetComponentInParent<SurvivalAzazelBehaviour>();
+                if (actor) ReadPlan(frame, wanted, actor, kind, 0, actor.GetComponent<RichAI>());
             }
         }
         foreach (ulong id in destinations.Keys)
             if (frame.Find(id) == null) destinations.Remove(id);
     }
 
-    private string ReadPath(SurvivalAzazelBehaviour boss, BossPlan plan)
+    private void ReadChase(BossFrame frame, PursuitInfo wanted, SurvivalAzazelBehaviour boss, AnnaPursue chase)
     {
-        var agent = boss.GetComponent<RichAI>();
+        if (chase.isSeekingUnreachablePlayer?.Value == true)
+        {
+            ReadPlan(frame, wanted, boss, Intent.Search, 0, chase.richAI);
+            return;
+        }
+        var subject = chase.target?.Value;
+        if (!subject) { Diagnostics.For(boss)?.Sample(Intent.Chase, "no-target"); return; }
+        var player = subject.GetComponentInParent<NolanBehaviour>();
+        if (!player) { Diagnostics.For(boss)?.Sample(Intent.Chase, "no-player-component"); return; }
+        if (!ProgressSource.Ready(player) || player.purgatoryState?.Active == true)
+        {
+            Diagnostics.For(boss)?.Sample(Intent.Chase, "target-unavailable");
+            return;
+        }
+        ulong target = Id(player.entity);
+        if (target == 0) { Diagnostics.For(boss)?.Sample(Intent.Chase, "target-detached"); return; }
+        ReadPlan(frame, wanted, boss, Intent.Chase, target, chase.richAI);
+    }
+
+    private void ReadPlan(BossFrame frame, PursuitInfo wanted, SurvivalAzazelBehaviour boss, Intent kind, ulong target, RichAI agent)
+    {
+        bool path = (wanted & BossPlan.RouteInfo(kind)) != 0;
+        if (!path && !(kind == Intent.Chase && (wanted & PursuitInfo.Target) != 0)) return;
+        var trace = Diagnostics.For(boss);
+        if (!boss || !boss.isActiveAndEnabled) { trace?.Sample(kind, "boss-disabled"); return; }
+        ulong id = Id(boss.entity);
+        if (id == 0 || id == target) { trace?.Sample(kind, "invalid-boss"); return; }
+        if (boss.state.IsHidden) { trace?.Sample(kind, "hidden"); return; }
+        if (boss.state.AbilityIntData is 911 or 912) { trace?.Sample(kind, "stagger"); return; }
+        if (boss.IsCalmingDown()) { trace?.Sample(kind, "calming"); return; }
+        var plan = frame.Add(id, kind, target);
+        if (plan == null) return;
+        if (!path) { trace?.Sample(kind, "target-only"); return; }
+        try
+        {
+            string state = ReadPath(agent, plan);
+            trace?.Sample(kind, state, plan.Count);
+        }
+        catch (Exception error)
+        {
+            plan.Count = 0;
+            trace?.Sample(kind, "path-error");
+            if (!pathError) Plugin.LogError(error);
+            pathError = true;
+        }
+    }
+
+    private string ReadPath(RichAI agent, BossPlan plan)
+    {
         if (!agent || !agent.isActiveAndEnabled) return "no-agent";
         if (!agent.hasPath) return "no-current-path";
         if (agent.isStopped) return "stopped";

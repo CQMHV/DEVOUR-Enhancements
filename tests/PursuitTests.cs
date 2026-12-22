@@ -39,7 +39,20 @@ internal static class PursuitTests
         var tree = new BehaviorManager.BehaviorTree { taskList = [chase, wander, seek], activeStack = [stack] };
         tree.behavior.gameObject = boss.gameObject;
         BehaviorManager.instance = new BehaviorManager { BehaviorTrees = [tree] };
-        void Task(int index) { stack.Clear(); stack.Push(index); }
+        chase.Owner = tree.behavior;
+        void Task(int index)
+        {
+            stack.Clear();
+            stack.Push(index);
+            NavigationSampler.Observe(chase, index == 0);
+        }
+        Task(0);
+        var advance = tick;
+        tick = () =>
+        {
+            if (stack.Count > 0 && stack.Peek() == 0) NavigationSampler.Observe(chase, true);
+            advance();
+        };
 
         var sampler = new NavigationSampler();
         var frame = new BossFrame();
@@ -106,13 +119,32 @@ internal static class PursuitTests
         seek.targetPosition.Name = null;
         seek.target.Name = "UnreachableSeekPoint";
         check(Sample() is { Kind: Intent.Search, Count: 1 }, "unreachable seek point");
+        NavigationSampler.Observe(chase, true);
         tree.activeStack.Add(new Stack<int>([0]));
         check(Sample().Kind == Intent.Chase && frame.Count == 1, "chase wins over parallel search for one actor");
         tree.activeStack.RemoveAt(1);
         Task(0);
-        tree.behavior.gameObject = new GameObject("small demon") { Component = new SurvivalDemonBehaviour() };
-        check(Sample() == null, "movement task on minion cannot report pursuit");
+        var replacement = new AnnaPursue { Owner = tree.behavior, azazelBehaviour = boss, richAI = agent };
+        replacement.target.Value = ally.gameObject;
+        NavigationSampler.Observe(replacement, true);
+        NavigationSampler.Observe(chase, false);
+        check(Sample()?.Target == 3, "late end of previous task cannot erase new pursuit");
+        NavigationSampler.Observe(replacement, false);
+        check(Sample() == null, "ended chase cannot survive through a stale stack entry");
+        Task(0);
+        Time.frameCount += 4;
+        check(Sample() == null, "missing end cannot preserve a stale pursuit");
+        Task(0);
+        agent.Corners = savedPath;
+        tree.behavior.gameObject = new GameObject("nested behavior");
+        tree.activeStack.Clear();
+        check(Sample() is { Target: 2, Count: 3 }, "running nested pursuit uses the agent on the task without a stack");
+        chase.azazelBehaviour = null;
+        check(Sample() == null, "tasks without a boss cannot report pursuit");
+        chase.azazelBehaviour = boss;
+        tree.activeStack.Add(stack);
         tree.behavior.gameObject = boss.gameObject;
+        Task(0);
         boss.state.AbilityIntData = 911;
         check(Sample() == null, "stagger releases pursuit");
         boss.state.AbilityIntData = 0;

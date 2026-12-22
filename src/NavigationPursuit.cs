@@ -168,6 +168,7 @@ internal sealed class NavigationPursuit(Settings settings) : IDisposable
 
     public void Dispose()
     {
+        NavigationSampler.Clear();
         Diagnostics.Dispose();
         channel.Dispose();
         current = null;

@@ -86,6 +86,8 @@ namespace BehaviorDesigner.Runtime.Tasks.Movement.AstarPathfindingProject
 {
     internal class AnnaPursue : Task
     {
+        public Behavior Owner;
+        public nint Pointer => GetHashCode();
         public AttributeValue<GameObject> target = new();
         public SharedBool isSeekingUnreachablePlayer = new();
         public SurvivalAzazelBehaviour azazelBehaviour { get; set; }

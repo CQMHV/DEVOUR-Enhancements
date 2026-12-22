@@ -9,8 +9,7 @@ using TaskStatus = BehaviorDesigner.Runtime.Tasks.TaskStatus;
 
 namespace Devour.Enhancements;
 
-// Local observations only. Neither a callback nor a diagnostic sample can
-// supply a path, a target or any data to the network protocol.
+// The native task hooks feed pursuit state independently of optional logging.
 internal sealed class NavigationDiagnostics : IDisposable
 {
     private static NavigationDiagnostics active;
@@ -35,6 +34,11 @@ internal sealed class NavigationDiagnostics : IDisposable
 
     private static void Native(AnnaPursue task, string phase, TaskStatus result = default)
     {
+        try
+        {
+            NavigationSampler.Observe(chase: task, running: phase == "tick" && result == TaskStatus.Running);
+        }
+        catch (Exception e) { Plugin.LogError(e); }
         var watch = active;
         if (watch == null) return;
         try { watch.For(task.azazelBehaviour)?.Task(task, phase, result); }
@@ -253,7 +257,7 @@ internal sealed class NavigationDiagnostics : IDisposable
                 $" probes={samples} triangles={triangles} length={length:0.00}m") : "";
             Plugin.LogInfo($"{Stamp} role={mode} episode={episode} branch={branch} native={native} lastResult={result} " +
                 $"tickAge={age} uv={uv} focus={hit} ability={current.Ability} data={current.Data} " +
-                $"hidden={current.Hidden} calming={current.Calming} stack={task} path={path} corners={corners} " +
+                $"hidden={current.Hidden} calming={current.Calming} intent={task} path={path} corners={corners} " +
                 $"world={stage}{mesh}{InView(camera)} {nav} suppressed={suppressed}");
             suppressed = 0;
         }
