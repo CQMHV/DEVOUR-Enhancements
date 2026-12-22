@@ -32,6 +32,15 @@ internal sealed partial class Settings
     internal bool HasHostRules => remote != null && SupplyChannel >= 0 && SupplyChannel == HostChannel;
     internal string SupplyStatus => roomName == null ? "no-room" : remote == null ? "waiting-rules" :
         SupplyChannel < 0 ? "no-channel" : SupplyChannel != HostChannel ? "channel-mismatch" : "ready";
+    internal bool CenterAllowed
+    {
+        get
+        {
+            bool Permitted(Key key) => remote == null || remote[(int)key].Value is not 0;
+            return Permitted(Key.Compass) && Permitted(Key.CompassBosses) ||
+                Permitted(Key.Radar) && Permitted(Key.RadarBosses);
+        }
+    }
     private bool Capped(Key key) => remote?[(int)key].Mode == Policy.Cap;
     private bool Locked(Key key) => remote?[(int)key].Value.HasValue == true && !Capped(key);
 
@@ -218,7 +227,7 @@ internal sealed partial class Settings
                 Leave();
                 roomName = room.Name;
                 master = id;
-                scope = "7-" + id + "-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(roomName)).AsSpan(0, 8)) + "-";
+                scope = "8-" + id + "-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(roomName)).AsSpan(0, 8)) + "-";
             }
             if (now < nextPoll) return;
             nextPoll = now + .25f;

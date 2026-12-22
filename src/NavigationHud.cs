@@ -58,7 +58,7 @@ internal sealed partial class NavigationHud : IDisposable
 
     internal void Tick()
     {
-        bool hud = !failed && (settings.Flag(Key.Compass) || settings.Flag(Key.Radar));
+        bool hud = !failed && (settings.CenterAllowed || settings.Flag(Key.Compass) || settings.Flag(Key.Radar));
         bool scene = settings.SceneEnabled;
         bool visible = (hud || scene) && Ready();
         pursuit.Diagnostics.Begin(player.Owner, scene && settings.Flag(Key.ScenePursuitRoute), visible);
@@ -93,16 +93,20 @@ internal sealed partial class NavigationHud : IDisposable
             }
             var top = settings.CompassView;
             var map = settings.RadarView;
-            if (!top.Enabled && !map.Enabled) { Hide(); return; }
+            ulong me = NavigationSampler.Id(player.Owner.entity);
+            ulong pursuer = pursuit.Pursuer(me);
+            bool drawTop = top.Enabled || pursuer != 0;
+            if (!drawTop && !map.Enabled) { Hide(); return; }
+            if (!top.Enabled) top = new(default, 0, settings.CompassStyle.Height, settings.WarningRange, settings.BloodRange);
             var parent = monitor.transform.parent;
             if (compass != null && (!compass.Root || compass.Root.parent != parent) ||
                 radar != null && (!radar.Root || radar.Root.parent != parent)) ReleaseLayers();
-            if (top.Enabled && compass == null)
+            if (drawTop && compass == null)
                 compass = new NavigationLayer(parent, art, "Tactical compass");
             if (map.Enabled && radar == null)
                 radar = new NavigationLayer(parent, art, "Radar");
             lastRender = Time.frameCount;
-            var rect = (top.Enabled ? compass : radar).Root.rect;
+            var rect = (drawTop ? compass : radar).Root.rect;
             if (rect.width < 320 || rect.height < 200) { Hide(); return; }
             if (language != LocalizationApi.Revision)
             {
@@ -116,11 +120,13 @@ internal sealed partial class NavigationHud : IDisposable
             var entities = player.Entities;
             entities.Update(player.Owner, settings.Discovery);
             float now = Time.unscaledTime;
-            tracker.Read(entities, player.Owner, camera, top, map, settings.CompassStyle[Detail.Rear], now);
+            tracker.Read(entities, player.Owner, camera, top, map, settings.CompassStyle[Detail.Rear], now, pursuer);
+            if (tracker.Center is { } center)
+                tracker.SetWatching(pursuit.Watching(center.ActorId, me));
             pursuit.Mark(tracker.Compass, player.Owner, true);
             pursuit.Mark(tracker.Radar, player.Owner, false);
             float unit = Math.Clamp(Math.Min(rect.width / 1280, rect.height / 720), .65f, 1.55f);
-            if (top.Enabled) DrawCompass(face, rect.width, rect.height, unit, now);
+            if (top.Enabled || tracker.Center.HasValue) DrawCompass(face, rect.width, rect.height, unit, now);
             else compass?.Hide();
             if (map.Enabled) DrawRadar(face, rect.width, rect.height, unit, now, map.Range, top.Enabled);
             else radar?.Hide();
@@ -140,7 +146,7 @@ internal sealed partial class NavigationHud : IDisposable
         float origin = height * .5f - 33 * unit;
         compass.Begin(face, monitor.m_Text.fontStyle, 0, origin, unit);
         bool ticks = style[Detail.Ticks], names = style[Detail.Directions], degrees = style[Detail.Degrees];
-        if (ticks || names || degrees)
+        if (settings.Flag(Key.Compass) && (ticks || names || degrees))
         {
             if (ticks)
             {
@@ -179,10 +185,7 @@ internal sealed partial class NavigationHud : IDisposable
             compass.Image(Glyph.Pointer, 0, -5, 14, 13, Brass);
         }
         bool distances = style[Detail.Distances];
-        bool blood = style[Detail.Blood], exclamation = style[Detail.Exclamation];
-        bool center = settings.Flag(Key.CompassCenterWarning);
-        bool pursuitMarks = settings.Flag(Key.CompassPursuit);
-        layout.Compass(tracker.Compass, span, distances, blood);
+        layout.Compass(tracker.Compass, span, distances);
         foreach (var item in layout.Markers)
         {
             var marker = item.Marker;
@@ -190,85 +193,85 @@ internal sealed partial class NavigationHud : IDisposable
             var tint = MarkerColor(marker, style, now);
             float size = NavigationArt.MarkerSize(marker, 19, unit, style[Detail.Scale]);
             float side = item.Edge > 0 ? -1 : 1;
-            bool dripping = blood && marker.Warning == Danger.Immediate;
-            bool showAlert = dripping || exclamation && marker.Warning != Danger.None;
-            bool claws = marker.ChasingMe && pursuitMarks;
-            float offset = side * (dripping ? (claws ? 39 : 26) : (claws ? 29 : 18));
-            Symbol(x, y, claws);
-            if (center && marker.ChasingMe && showAlert)
-            {
-                // Same glyphs, size, side and animation phase. The group, not
-                // the skull alone, is centred in the game's HUD coordinates.
-                Symbol(-offset * .5f, -origin / unit, claws);
-                center = false;
-            }
-            if (marker.Targeted) Reticle(compass, x, y, size, tint.a);
-            float margin = claws ? 28 : marker.Targeted ? 24 : 17;
+            bool dripping = marker.Warning == Danger.Immediate;
+            Symbol(compass, marker, x, y, size, tint, side, 1, now);
+            float margin = marker.Kind == Key.Bosses ? 65 : 36;
             if (item.Edge != 0)
                 compass.Image(Glyph.Chevron, x + margin * item.Edge, y, 14, 15, tint, -90 * item.Edge);
-            if (style[Detail.Arrows] && marker.Arrow != 0)
+            if (marker.Arrow != 0)
             {
-                bool paired = item.Edge != 0 && (showAlert || item.Count > 1);
-                float arrowX = item.Edge == 0 ? 2 - margin : paired ? 0 : side * (margin - 2);
-                compass.Image(Glyph.Chevron, x + arrowX, y + (paired ? 15 : 2) * marker.Arrow,
+                float arrowX = marker.Kind == Key.Bosses ? -side * 46 : -side * 20;
+                compass.Image(Glyph.Chevron, x + arrowX, y + 2 * marker.Arrow,
                     12, 10, tint, marker.Arrow > 0 ? 0 : 180);
             }
             if (distances)
                 compass.Label(metres[Math.Clamp(marker.DisplayMetres, 0, metres.Length - 1)],
                     x, y - 21, 46, 12, new Color(.97f, .95f, .89f, tint.a));
-            if (item.Count > 1 && style[Detail.Counts])
-                compass.Label(Numbers[Math.Min(item.Count, 359)], x + 14 * side, y + 6, 20, 12, Ivory);
+            if (item.Count > 1)
+                compass.Label(Numbers[Math.Min(item.Count, 359)], x + 25 * side, y + 2, 20, 12, Ivory);
             if (marker.ChasedName != null)
-                compass.Label(marker.ChasedName, x, y - (dripping ? 49 : distances ? 35 : 21),
+                compass.Label(marker.ChasedName, x, y - (dripping ? 54 : distances ? 35 : 21),
                     106, 13, new Color(1, .82f, .75f, tint.a));
 
-            void Symbol(float left, float top, bool pursuitClaws)
-            {
-                compass.Image(NavigationArt.For(marker), left, top, size, size, tint);
-                if (pursuitClaws)
-                    compass.Image(Glyph.Claws, left, top, size * 2, size * 1.46f, new Color(1, .06f, .09f, tint.a));
-                if (showAlert) Alert(style, dripping, left + offset, top, now);
-            }
+        }
+        if (tracker.Center is { } center)
+        {
+            float size = NavigationArt.MarkerSize(center, 19, unit, style[Detail.Scale]);
+            var color = MarkerColor(center, style, now);
+            Symbol(compass, center, 0, -origin / unit, size, color, 1, 1, now);
+            if (center.Arrow != 0)
+                compass.Image(Glyph.Chevron, -46, -origin / unit + 2 * center.Arrow,
+                    12, 10, color, center.Arrow > 0 ? 0 : 180);
         }
         compass.End();
     }
 
-    private static void Reticle(NavigationLayer layer, float x, float y, float size, float alpha)
+    private static void Symbol(NavigationLayer layer, Marker marker, float x, float y, float size,
+        Color tint, float side, float scale, float now)
     {
-        float diameter = Math.Max(20, size * 1.58f);
-        layer.Image(Glyph.Reticle, x, y, diameter, diameter, new Color(1, .08f, .1f, alpha));
+        layer.Image(NavigationArt.For(marker), x, y, size, size, tint);
+        if (marker.Targeted)
+            layer.Image(Glyph.Reticle, x + side * 25 * scale, y, 17 * scale, 17 * scale, new Color(1, .08f, .1f, tint.a));
+        if (marker.Kind != Key.Bosses) return;
+        if (marker.Watching)
+        {
+            float eyeX = x - side * 26 * scale;
+            bool overPlayer = scale < 1 && Math.Abs(eyeX) < 21 && Math.Abs(y) < 20;
+            layer.Image(Glyph.Eye, eyeX, overPlayer ? (y < 0 ? -24 : 24) : y, 21 * scale, 19 * scale, new Color(1, .79f, .35f, tint.a));
+        }
+        if (marker.Warning != Danger.None)
+            Alert(layer, marker.Warning == Danger.Immediate, x + side * 40 * scale, y, scale, now);
     }
 
     private Color MarkerColor(Marker marker, Settings.ViewStyle style, float now)
     {
         var tint = settings.Tint(marker.Kind);
         float alpha = style[Detail.Fade] ? marker.Bearing.Weight().Alpha : 1;
-        if (marker.Down && style[Detail.Down]) alpha *= .76f + .24f * MathF.Cos(now * 6);
+        if (marker.Down) alpha *= .76f + .24f * MathF.Cos(now * 6);
         return new Color(tint.r, tint.g, tint.b, alpha);
     }
 
-    private void Alert(Settings.ViewStyle style, bool dripping, float x, float y, float now)
+    private static void Alert(NavigationLayer layer, bool dripping, float x, float y, float scale, float now)
     {
         if (dripping)
         {
             // Draw the stain over the two necks so that they meet the wet edge
             // without an outline cutting across the join.
             float phase = now % 1;
-            Drip(x + 1.35f, y - 8, phase, 1);
-            Drip(x - 5.7f, y - 6, (phase + .46f) % 1, .70f);
-            compass.Image(Glyph.Bloodstain, x, y, 30, 30, new Color(.91f, .025f, .06f, 1));
+            Drip(layer, x + 1.35f * scale, y - 8 * scale, phase, scale);
+            Drip(layer, x - 5.7f * scale, y - 6 * scale, (phase + .46f) % 1, .70f * scale);
+            layer.Image(Glyph.Bloodstain, x, y, 30 * scale, 30 * scale, new Color(.91f, .025f, .06f, 1));
         }
-        if (!style[Detail.Exclamation]) return;
-        float pulse = style[Detail.Pulse] ? MathF.Sin(now * 8) : 0;
+        float pulse = MathF.Sin(now * 8);
         float size = dripping ? 17 + 2 * pulse : 22 + 3 * pulse;
-        compass.Image(Glyph.Warning, x, dripping ? y : y + 2, size, size,
+        layer.Image(Glyph.Warning, x, dripping ? y : y + 2 * scale, size * scale, size * scale,
             dripping ? Color.white : new Color(1, .14f, .12f, 1));
     }
 
-    private void Drip(float x, float y, float phase, float scale)
+    private static void Drip(NavigationLayer layer, float x, float y, float phase, float scale)
     {
         // Build up, stretch, then detach and accelerate. Keep full contrast
-        // until the end of the fall, including when the warning mark is off.
+        // until the end of the fall.
         float grow = Math.Min(phase / .58f, 1);
         float fall = Math.Max(0, (phase - .58f) / .42f);
         float length = (7 + 14 * grow) * scale;
@@ -276,7 +279,7 @@ internal sealed partial class NavigationHud : IDisposable
         float height = length - 8 * fall * scale;
         float center = y - length + height * .5f - (4 * fall + 10 * fall * fall) * scale;
         float alpha = Math.Clamp((1 - phase) / .15f, 0, 1);
-        compass.Image(Glyph.Drop, x, center, width, height, new Color(1, .055f, .07f, alpha));
+        layer.Image(Glyph.Drop, x, center, width, height, new Color(1, .055f, .07f, alpha));
     }
 
     private void Hide()

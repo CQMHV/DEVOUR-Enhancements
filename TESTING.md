@@ -9,9 +9,9 @@ Run the Release builds and tests in the [build guide](README.md#build-and-test).
 - [x] Simulate independent guest door permission and locked feedback, excluded lockboxes, unchanged shared locks, separate solo and host multipliers, guest exclusion, stopped agents and restoration of native speed fields.
 - [x] Test the four indicator modes, unobstructed rear targets, uncertain fixtures, full walls, the 0.29/0.30 s boundary, and visibility recovery.
 - [x] Check the 10 m and 5 m transitions, vertical threshold, wrap across north, priority and grouped counts.
-- [x] Check all five strokes of the inverted pentagram, its continuous outer circle and its shared use on the compass and radar. Sample a full drip cycle, both rear edges, adjacent rows, and independent controls for blood, pulse and the exclamation mark.
+- [x] Check all five strokes of the inverted pentagram, its continuous outer circle and its shared use on the compass and radar. Sample a full drip cycle, both rear edges, adjacent rows, and shared distance thresholds for the automatic alerts.
 - [x] Check the 5 m and 20 m radial positions in a 20 m radar, compass warning effects, north-up rotation and cleanup.
-- [x] Compare the complete compass and center warning groups at the 5 m and 10 m boundaries. Switch targets, enter cover, down or detach the teammate, disable individual cues, and keep normal proximity alerts.
+- [x] Compare the complete compass and center warning groups at the 5 m and 10 m boundaries. Switch targets, enter cover, down or detach the teammate, test sight independently from pursuit, and keep normal proximity alerts.
 - [x] Exercise active boss tasks, minion exclusion, special map actions, incomplete paths, circle clipping and route orientation at 360 headings. Suppress stale data during path recalculation.
 - [x] Simulate 40 consecutive chase replans with changing corners. Check target children, previous destinations, stale paths and live ground mesh lengths.
 - [x] Simulate 0×, 0.1× and normal movement for animation-driven characters, path agents and ghosts. Check the host boundary and unchanged ground gravity. Check all 31 positions from 0× through 3×.
@@ -65,7 +65,7 @@ Leave these unchecked until they have been observed in the game.
 - [ ] With the radar off, walk towards a boss at 10 m and 5 m. Turn around and check both rear edges. Cross a 2.4 m height difference, then put a floor between you. Check alerts again with Through walls. Repeat in first person and with F5.
 - [ ] On each map, compare the active boss chase, stagger, search and wander transitions with the compass, central copy and radar. Check corners, doors, shortcuts, special movement, hiding places, the red pulse and destination circle.
 - [ ] In a private room, switch the chase between host and guest. Confirm names and reticles on both clients. Disable the host's own radar, change allowed cues, then repeat without the host mod. Check the independent action progress display.
-- [ ] Against bright and dark backgrounds, check the 5 m warning with and without the exclamation mark. Watch for drips covering the range, another target or an arrow. Verify that the inverted pentagram is legible beside the four-pointed collectable at both ends of the range.
+- [ ] Against bright and dark backgrounds, check the 5 m warning with the eye and height cues visible. Watch for drips covering the range, another target or an arrow. Verify that the inverted pentagram is legible beside the four-pointed collectable at both ends of the range.
 - [ ] Verify a fence or hanging body favors visibility. Add a wall behind it. Move back into view before and after 0.3 s. Record extra or missing markers with map, position, target and display mode.
 - [ ] Turn off the compass and enable radar. Turn east and compare an eastern target in both orientations. Test all four corners, ranges, height thresholds, color edits and resets. Check that no warning art appears.
 - [ ] Watch moving targets, death, respawn, pickup, drop, carry, knockouts, emotes, cinematics, return to lobby and repeated map changes. Repeat with VRM replacements. Verify the original interaction prompt and action progress still work.

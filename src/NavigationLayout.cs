@@ -56,7 +56,7 @@ internal sealed class NavigationLayout
         }
     }
 
-    internal void Compass(List<Marker> sorted, float width, bool distances, bool blood)
+    internal void Compass(List<Marker> sorted, float width, bool distances)
     {
         Markers.Clear();
         float separation = distances ? 49 : 36;
@@ -68,23 +68,20 @@ internal sealed class NavigationLayout
             int occupied = 0;
             bool grouped = false;
             float secondRow = distances ? 46 : 32;
-            bool dripping = blood && marker.Warning == Danger.Immediate;
             for (int i = 0; i < Markers.Count; i++)
             {
                 var other = Markers[i];
-                bool otherDripping = blood && other.Marker.Warning == Danger.Immediate;
-                // A stain extends 41 units on its side. Keep neighbouring icons,
-                // height arrows and the second row out of the falling drops.
-                float gap = (dripping, otherDripping) switch
+                bool otherDripping = other.Marker.Warning == Danger.Immediate;
+                // Reserve separate space for the eye, height arrow, warning,
+                // rear direction, reticle and the full width of a player name.
+                static float Span(Marker m, int edge)
                 {
-                    (true, true) => 84,
-                    (false, false) => separation,
-                    _ => 66
-                };
-                if (marker.ChasedName != null || other.Marker.ChasedName != null)
-                    gap = Math.Max(gap, marker.ChasedName != null && other.Marker.ChasedName != null ? 108 : 82);
-                if (marker.ChasingMe || other.Marker.ChasingMe || marker.Targeted || other.Marker.Targeted)
-                    gap = Math.Max(gap, dripping || otherDripping ? 73 : 54);
+                    if (m.Kind == Key.Bosses)
+                        return edge != 0 ? 73 : m.Warning != Danger.None || m.ChasedName != null ? 56 :
+                            m.Arrow != 0 ? 52 : m.Watching ? 38 : 14;
+                    return edge != 0 ? 41 : m.Targeted ? 34 : 25;
+                }
+                float gap = Math.Max(separation, Span(marker, edge) + Span(other.Marker, other.Edge));
                 if (Math.Abs(other.X - x) >= gap) continue;
                 if (other.Edge == edge && other.Near(marker))
                 {
@@ -92,9 +89,9 @@ internal sealed class NavigationLayout
                     grouped = true;
                     break;
                 }
-                if (otherDripping && other.Y == 0) secondRow = 62;
+                if (otherDripping && other.Y == 0) secondRow = Math.Max(secondRow, 64);
                 if (other.Marker.ChasedName != null && other.Y == 0)
-                    secondRow = otherDripping ? 76 : distances ? 62 : 48;
+                    secondRow = Math.Max(secondRow, otherDripping ? 80 : distances ? 62 : 48);
                 occupied |= other.Y == 0 ? 1 : 2;
             }
             if (grouped || occupied == 3) continue;

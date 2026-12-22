@@ -110,7 +110,7 @@ internal sealed partial class Settings
         get
         {
             var mask = EntityMask.Union(OutlineMask, CompassView.Modes.Mask, RadarView.Modes.Mask);
-            return SceneEnabled ? mask.With(Key.Bosses) : mask;
+            return SceneEnabled || CenterAllowed ? mask.With(Key.Bosses) : mask;
         }
     }
 }

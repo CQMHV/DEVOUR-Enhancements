@@ -10,13 +10,12 @@ internal sealed partial class Settings
 {
     internal enum Detail
     {
-        Ticks, Directions, Degrees, Rear, Rings, Distances, Arrows, Scale, Fade, Counts, Down,
-        Exclamation, Pulse, Blood
+        Ticks, Directions, Degrees, Rear, Rings, Distances, Scale, Fade
     }
 
     internal sealed class ViewStyle
     {
-        private readonly ConfigEntry<bool>[] toggles = new ConfigEntry<bool>[(int)Detail.Blood + 1];
+        private readonly ConfigEntry<bool>[] toggles = new ConfigEntry<bool>[(int)Detail.Fade + 1];
         internal readonly ConfigEntry<float> Threshold;
 
         internal ViewStyle(ConfigFile config, List<(ConfigEntryBase, LocalizedText)> entries, string section)
@@ -26,7 +25,7 @@ internal sealed partial class Settings
             entries.Add((Threshold, Text["view.height"]));
             foreach (var key in Enum.GetValues<Detail>())
             {
-                if (section == "Radar" ? key is Detail.Ticks or Detail.Degrees or Detail.Rear or >= Detail.Exclamation
+                if (section == "Radar" ? key is Detail.Ticks or Detail.Degrees or Detail.Rear
                     : key == Detail.Rings) continue;
                 var entry = config.Bind(section, key.ToString(), true, string.Empty);
                 toggles[(int)key] = entry;
@@ -48,20 +47,31 @@ internal sealed partial class Settings
         {
             foreach (var key in Enum.GetValues<Detail>())
             {
-                if (key >= Detail.Exclamation) break;
                 if (toggles[(int)key] == null) continue;
                 Row(page, key);
-                if (key == Detail.Arrows)
+                if (key == Detail.Distances)
                     page.AddSlider(Text["view.height"], .5f, 5, .1f, 2.4f, () => Height,
                         v => Threshold.Value = MathF.Round(v * 10) / 10, Text["unit.metres"]);
             }
         }
     }
 
+    private ConfigEntry<float> warningRange, bloodRange;
+    internal float WarningRange => float.IsFinite(warningRange.Value) ? Math.Clamp(MathF.Round(warningRange.Value), 1, 100) : 10;
+    internal float BloodRange => Math.Min(WarningRange, float.IsFinite(bloodRange.Value) ? Math.Clamp(MathF.Round(bloodRange.Value), 1, 100) : 5);
+
+    private void DangerPage(PageBuilder child)
+    {
+        child.AddSlider(Text["view.warningRange"], 1, 100, 1, 10, () => WarningRange,
+            v => { warningRange.Value = v; if (bloodRange.Value > v) bloodRange.Value = v; }, Text["unit.metres"]);
+        child.AddSlider(Text["view.bloodRange"], 1, 100, 1, 5, () => BloodRange,
+            v => { bloodRange.Value = v; if (warningRange.Value < v) warningRange.Value = v; }, Text["unit.metres"]);
+    }
+
     internal ViewStyle CompassStyle { get; }
     internal ViewStyle RadarStyle { get; }
     internal ViewLimits RadarView => Flag(Key.Radar)
-        ? new ViewLimits(ReadModes(Key.RadarBosses), this[Key.RadarDistance], RadarStyle.Height) : default;
+        ? new ViewLimits(ReadModes(Key.RadarBosses), this[Key.RadarDistance], RadarStyle.Height, WarningRange, BloodRange) : default;
 
     internal enum Corner { TopLeft, TopRight, BottomLeft, BottomRight }
     private const Corner DefaultCorner = Corner.TopRight;
@@ -76,6 +86,10 @@ internal sealed partial class Settings
 
     private void BindRadar(ConfigFile config, List<(ConfigEntryBase, LocalizedText)> entries)
     {
+        warningRange = config.Bind("Danger", "WarningRange", 10f, new ConfigDescription(string.Empty, new AcceptableValueRange<float>(1, 100)));
+        bloodRange = config.Bind("Danger", "BloodRange", 5f, new ConfigDescription(string.Empty, new AcceptableValueRange<float>(1, 100)));
+        entries.Add((warningRange, Text["view.warningRange"]));
+        entries.Add((bloodRange, Text["view.bloodRange"]));
         corner = config.Bind("Radar", "Position", DefaultCorner, string.Empty);
         north = config.Bind("Radar", "NorthUp", false, string.Empty);
         diameter = config.Bind("Radar", "Size", 200f, new ConfigDescription(string.Empty, new AcceptableValueRange<float>(140, 340)));
@@ -105,10 +119,11 @@ internal sealed partial class Settings
         {
             foreach (var o in Option.All.Where(o => o.RadarMode)) PersonalRow(child, o);
         });
+        page.AddSubpage(Text["page.danger"], DangerPage);
         AddPursuit(page, 7);
     }
     internal ViewLimits CompassView => Flag(Key.Compass)
-        ? new ViewLimits(ReadModes(Key.CompassBosses), this[Key.CompassDistance], CompassStyle.Height, Flag(Key.CompassWarnings))
+        ? new ViewLimits(ReadModes(Key.CompassBosses), this[Key.CompassDistance], CompassStyle.Height, WarningRange, BloodRange)
         : default;
 
     private IndicatorModes ReadModes(Key first)
@@ -128,14 +143,7 @@ internal sealed partial class Settings
         {
             foreach (var o in Option.All.Where(o => o.CompassMode)) PersonalRow(child, o);
         });
-        page.AddSubpage(Text["page.danger"], child =>
-        {
-            PersonalRow(child, Option.All[(int)Key.CompassWarnings]);
-            CompassStyle.Row(child, Detail.Exclamation);
-            CompassStyle.Row(child, Detail.Pulse);
-            CompassStyle.Row(child, Detail.Blood);
-        });
-        AddPursuit(page, 6);
+        page.AddSubpage(Text["page.danger"], DangerPage);
     }
 
     private void AddPursuit(PageBuilder page, int section) =>

@@ -16,6 +16,11 @@ internal sealed class NavigationTracker
         internal float Next;
     }
 
+    internal Marker? Center { get; private set; }
+    internal void SetWatching(bool value)
+    {
+        if (Center is { } marker) Center = marker with { Watching = value };
+    }
     internal readonly List<Marker> Compass = new();
     internal readonly List<Marker> Radar = new();
     private readonly Dictionary<int, Track> tracks = new();
@@ -29,6 +34,7 @@ internal sealed class NavigationTracker
     internal void Clear()
     {
         owner = null;
+        Center = null;
         Compass.Clear();
         Radar.Clear();
         tracks.Clear();
@@ -37,11 +43,12 @@ internal sealed class NavigationTracker
     }
 
     internal void Read(EntityIndex index, NolanBehaviour local, Camera camera, ViewLimits top, ViewLimits map,
-        bool rear, float now)
+        bool rear, float now, ulong pursuedBy = 0)
     {
         if (owner != local) Clear();
         owner = local;
         sample++;
+        Center = null;
         Compass.Clear();
         Radar.Clear();
         sight.Begin();
@@ -66,13 +73,14 @@ internal sealed class NavigationTracker
                 var kind = target.Kind;
                 var c = top.Mode(kind);
                 var r = map.Mode(kind);
-                if (c == IndicatorMode.Off && r == IndicatorMode.Off || !target.Root || !target.Anchor) continue;
+                bool center = kind == Key.Bosses && pursuedBy != 0 && target.ActorId == pursuedBy;
+                if (!center && c == IndicatorMode.Off && r == IndicatorMode.Off || !target.Root || !target.Anchor) continue;
                 var position = target.Anchor.position;
                 if (!float.IsFinite(position.sqrMagnitude)) continue;
                 var b = Bearing.From(origin, position, Yaw);
                 bool inTop = c != IndicatorMode.Off && b.Distance <= top.Range && (rear || Math.Abs(b.Angle) <= 90);
                 bool inMap = r != IndicatorMode.Off && b.Radius <= map.Range;
-                if (!inTop && !inMap || !target.Available(local)) continue;
+                if (!center && !inTop && !inMap || !target.Available(local)) continue;
 
                 var shape = target.Shape(position);
                 bool onScreen = (c != IndicatorMode.InView && r != IndicatorMode.InView) ||
@@ -81,14 +89,15 @@ internal sealed class NavigationTracker
                 {
                     inTop &= c != IndicatorMode.InView;
                     inMap &= r != IndicatorMode.InView;
-                    if (!inTop && !inMap) continue;
+                    if (!center && !inTop && !inMap) continue;
                 }
                 int id = target.Id;
                 if (!tracks.TryGetValue(id, out var track) || !track.Source || track.Source != target.Root)
                     tracks[id] = track = new Track(target.Root);
                 track.Sample = sample;
                 bool need = IndicatorState.NeedsSight(c, inTop) || IndicatorState.NeedsSight(r, inMap) ||
-                    (inTop && top.Warnings && kind == Key.Bosses && b.Threat != Danger.None && b.Arrow(top.Height) != 0);
+                    kind == Key.Bosses && (((inTop || center) && b.Threat(top) != Danger.None && b.Arrow(top.Height) != 0) ||
+                        inMap && b.Threat(map) != Danger.None && b.Arrow(map.Height) != 0);
                 if (need)
                 {
                     if (now >= track.Next || (track.Center - shape.center).sqrMagnitude > .04f ||
@@ -107,13 +116,18 @@ internal sealed class NavigationTracker
                     track.Sight = Sight.Unknown;
                     track.Next = 0;
                 }
-                track.State.Decide(kind, b, top, map, onScreen, rear, track.Sight, now);
+                track.State.Decide(kind, b, top, map, onScreen, rear, track.Sight, now, center);
                 bool down = target.Down;
                 ulong actorId = target.ActorId;
+                if (center)
+                {
+                    var danger = track.State.CenterWarning;
+                    Center = new Marker(id, kind, down, b, b.Arrow(top.Height), danger) { ActorId = actorId, ChasingMe = true };
+                }
                 if (track.State.Compass)
                     Compass.Add(new(id, kind, down, b, b.Arrow(top.Height), track.State.Warning) { ActorId = actorId });
                 if (track.State.Radar)
-                    Radar.Add(new(id, kind, down, b, b.Arrow(map.Height), Danger.None) { ActorId = actorId });
+                    Radar.Add(new(id, kind, down, b, b.Arrow(map.Height), track.State.MapWarning) { ActorId = actorId });
             }
         }
     }

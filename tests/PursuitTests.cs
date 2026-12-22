@@ -192,21 +192,56 @@ internal static class PursuitTests
                     pair.First.sprite == pair.Second.sprite && pair.First.color == pair.Second.color &&
                     pair.First.rectTransform.sizeDelta == pair.Second.rectTransform.sizeDelta &&
                     Math.Abs(pair.First.rectTransform.anchoredPosition.y - pair.Second.rectTransform.anchoredPosition.y - 301) < .0001f),
-                    "screen center uses the compass skull, claws and complete alert at the same size and phase, " +
+                    "screen center uses the compass skull and complete alert at the same size and phase, " +
                     $"copies={copies.Length}, offsets=" + string.Join(",", originals.Zip(copies)
                         .Select(pair => pair.First.rectTransform.anchoredPosition.y - pair.Second.rectTransform.anchoredPosition.y)));
-                check(Math.Abs(copies[0].rectTransform.anchoredPosition.x +
-                    copies[^1].rectTransform.anchoredPosition.x) < .001f, "warning group centered around the reticle");
+                check(Math.Abs(copies[0].rectTransform.anchoredPosition.x) < .001f, "boss centered on reticle");
             }
 
             tick();
+            Mirrored(5);
+            void SightResult(BehaviorDesigner.Runtime.Tasks.TaskStatus result) =>
+                NavigationVision.Observe(71, result, boss.gameObject, me.gameObject);
+            SightResult(BehaviorDesigner.Runtime.Tasks.TaskStatus.Success);
+            tick();
             Mirrored(6);
-            var bannerObject = new GameObject("Goat Count", typeof(RectTransform));
-            var banner = owner.gameUI.goatCountCanvasGroup = bannerObject.AddComponent<CanvasGroup>();
-            var rect = (RectTransform)bannerObject.transform;
+            check(Icons(map).Length == 8 && Center()[1].sprite == Icons(map)[^5].sprite,
+                "confirmed sight is shared with radar");
+            foreach (var direction in new[] { -1, 1 })
+            {
+                boss.transform.position = new(direction, 2.5f, -3);
+                SightResult(BehaviorDesigner.Runtime.Tasks.TaskStatus.Success);
+                tick();
+                var rear = Icons(top).Skip(1).Take(8).ToArray();
+                var offsets = new[] { 0, 1, 4, 6, 7 };
+                for (int i = 0; i < offsets.Length; i++)
+                for (int j = 0; j < i; j++)
+                {
+                    var a = rear[offsets[i]].rectTransform;
+                    var b = rear[offsets[j]].rectTransform;
+                    check(Math.Abs(a.anchoredPosition.x - b.anchoredPosition.x) >=
+                        (a.sizeDelta.x + b.sizeDelta.x) / 2, "skull, eye, stain, edge and height have separate slots");
+                }
+            }
+            boss.transform.position = new(0, 0, 5);
+            SightResult(BehaviorDesigner.Runtime.Tasks.TaskStatus.Failure);
+            tick();
+            Mirrored(5);
+            Task(1);
+            SightResult(BehaviorDesigner.Runtime.Tasks.TaskStatus.Success);
+            tick();
+            check(Center().Length == 0 && Icons(map).Length == 8, "sight without chase never creates a central boss");
+            Time.unscaledTime += .4f;
+            tick();
+            check(Icons(map).Length == 7, "unrefreshed sight expires during wander");
+            Task(0);
+            tick();
             Vector2[] Positions(string root) => Icons(root).Select(i => i.rectTransform.anchoredPosition).ToArray();
             var before = Positions(top);
             var radarBefore = Positions(map);
+            var bannerObject = new GameObject("Goat Count", typeof(RectTransform));
+            var banner = owner.gameUI.goatCountCanvasGroup = bannerObject.AddComponent<CanvasGroup>();
+            var rect = (RectTransform)bannerObject.transform;
             rect.SetParent(owner.gameUI.messageMonitorCanvasGroup.transform.parent, false);
             rect.SetSiblingIndex(20);
             rect.sizeDelta = new(256, 128);
@@ -216,7 +251,7 @@ internal static class PursuitTests
                 banner.alpha = alpha;
                 // Freeze the animation clock while comparing the moving blood drops.
                 Camera.onPreRender.Invoke(player.Camera);
-                Mirrored(6);
+                Mirrored(5);
                 check(Positions(top).SequenceEqual(before) && Positions(map).SequenceEqual(radarBefore),
                     "fading banner cannot move compass, center or radar");
                 foreach (string name in new[] { top, map })
@@ -228,7 +263,7 @@ internal static class PursuitTests
             }
             owner.gameUI.goatCountCanvasGroup = null;
             var first = Lines();
-            check(first.Length == 6 && Icons(map).Length == 3, "pulse and solid chase strokes, no radar alert or claws");
+            check(first.Length == 6 && Icons(map).Length == 7, "pulse and solid chase strokes, radar alert");
             float opacity = first[0].color.a;
             tick();
             check(Lines()[0].color.a != opacity, "red pulse moves independently of the boss color");
@@ -237,22 +272,18 @@ internal static class PursuitTests
             check(GameObject.Widgets.Count == allocated, "stable path and two animated alerts reuse canvas nodes");
             boss.transform.position = new(0, 0, 5.01f);
             tick();
-            Mirrored(3);
+            Mirrored(2);
             boss.transform.position = new(0, 0, 10);
             tick();
-            Mirrored(3);
+            Mirrored(2);
             boss.transform.position = new(0, 0, 10.01f);
             tick();
-            check(Center().Length == 0 && Icons(top).Length == 4, "outside ten meters only the chase claws remain");
+            Mirrored(1);
+            boss.transform.position = new(0, 0, 35);
+            tick();
+            check(Center().Length == 1, "center survives compass range exit");
             boss.transform.position = new(0, 0, 5);
-            Set(Key.CompassCenterWarning, 0);
             tick();
-            check(Center().Length == 0 && Icons(top).Length == 8, "disable central copy only");
-            Set(Key.CompassCenterWarning, 1);
-            Set(Key.CompassWarnings, 0);
-            tick();
-            check(Center().Length == 0 && Icons(top).Length == 4, "warnings off retains lock information");
-            Set(Key.CompassWarnings, 1);
 
             var solid = new BoxCollider { gameObject = new GameObject("SM_Abattoir_Wall_4x4_LOD0"),
                 bounds = new Bounds(default, new(3, 3, .1f)) };
@@ -260,39 +291,32 @@ internal static class PursuitTests
             Set(Key.CompassBosses, (int)IndicatorMode.ThroughWalls);
             Physics.Rays = _ => [new RaycastHit { collider = solid, distance = 2 }];
             for (int i = 0; i < 10; i++) tick();
-            check(Center().Length == 0 && Lines().Length == 0, "cross-floor obstruction suppresses center and hidden radar route");
+            check(Center().Length == 2 && Lines().Length == 0, "cross-floor obstruction suppresses only alerts and hidden radar route");
             Physics.Rays = null;
             tick();
-            Mirrored(6);
+            check(Center().Length == 6 && Center()[^1].rectTransform.anchoredPosition.x == -46,
+                "unobstructed high chase restores warning alongside height cue");
             Set(Key.CompassBosses, (int)IndicatorMode.Unobstructed);
             boss.transform.position = new(0, 0, 5);
             chase.target.Value = ally.gameObject;
             tick();
             check(Center().Length == 0 && HasName() && Icons(top).Length == 8 && Lines().Length == 3 &&
-                Icons(map).Length == 4, "switch to teammate replaces claws with name and reticles, stops pulse");
+                Icons(map).Length == 8, "switch to teammate shows name and reticles, stops pulse");
             var reticle = Icons(top).Last();
             check(reticle.color.g < .1f && Icons(map).Any(i => i.sprite == reticle.sprite) &&
-                reticle.rectTransform.anchoredPosition == Icons(top)[^2].rectTransform.anchoredPosition,
-                "one red crosshair sits on the currently targeted teammate in both views");
-            Set(Key.CompassReticle, 0);
-            tick();
-            check(HasName() && Icons(top).Length == 7 && Icons(map).Length == 4, "reticles can be disabled independently");
-            Set(Key.CompassReticle, 1);
+                reticle.rectTransform.anchoredPosition != Icons(top)[^2].rectTransform.anchoredPosition,
+                "one red crosshair sits beside the currently targeted teammate in both views");
             Set(Key.RadarBosses, 0);
             tick();
             check(HasName() && Icons(map).Length == 2 && Lines().Length == 0, "no radar pursuit when radar boss is off");
             Set(Key.RadarBosses, 2);
-            Set(Key.CompassPursuit, 0);
-            tick();
-            check(!HasName() && Icons(top).Length == 8, "reticle independent of name");
-            Set(Key.CompassPursuit, 1);
             ally.behaviour.Crawling = true;
             tick();
-            check(!HasName() && Icons(map).Length == 3 && Lines().Length == 0, "downing clears lock and routes");
+            check(!HasName() && Icons(map).Length == 7 && Lines().Length == 0, "downing clears lock and routes");
             ally.behaviour.Crawling = false;
             ally.entity.IsAttached = false;
             tick();
-            check(!HasName() && Icons(map).Length == 2 && Lines().Length == 0, "departed player never leaves a target");
+            check(!HasName() && Icons(map).Length == 6 && Lines().Length == 0, "departed player never leaves a target");
             ally.entity.IsAttached = true;
             Task(1);
             tick();
@@ -345,11 +369,11 @@ internal static class PursuitTests
                 Client();
                 SnapshotEvents.OnEvent(poller, server.Sent.Single().Event);
                 tick();
-                check(HasName() && Lines().Length == 3 && Icons(map).Length == 4 && Center().Length == 0,
+                check(HasName() && Lines().Length == 3 && Icons(map).Length == 8 && Center().Length == 0,
                     "real HUD consumes the host's active task, local character name and route");
                 ally.behaviour.Crawling = true;
                 tick();
-                check(!HasName() && Lines().Length == 0 && Icons(map).Length == 3,
+                check(!HasName() && Lines().Length == 0 && Icons(map).Length == 7,
                     "local knockout cancels remote pursuit before the next snapshot");
                 ally.behaviour.Crawling = false;
                 Time.unscaledTime += .1f;
@@ -360,7 +384,7 @@ internal static class PursuitTests
                 Client();
                 SnapshotEvents.OnEvent(poller, server.Sent.Last().Event);
                 tick();
-                Mirrored(6);
+                Mirrored(5);
                 Time.unscaledTime += .51f;
                 tick();
                 check(Lines().Length == 0 && Center().Length == 0 && Icons(top).Length == 7,
@@ -373,7 +397,7 @@ internal static class PursuitTests
                 Time.unscaledTime += .4f;
                 tick();
                 Server();
-                check(publisher.Demand == (byte)PursuitInfo.ChasePath, "world-only guest subscribes to just the chase");
+                check(publisher.Demand == (byte)(PursuitInfo.ChasePath | PursuitInfo.Target), "center and world-only guest subscribes to chase and target");
                 agent.Corners = [boss.transform.position, new(-3, 1.5f, 5), new(-3, 1.5f, 1)];
                 Sample();
                 publisher.Send(frame, PursuitInfo.All, Time.unscaledTime);
@@ -393,7 +417,7 @@ internal static class PursuitTests
                 }
                 var (mesh, _, material, _) = Draw().Calls.Single();
                 check(mesh.RouteVertices.Max(p => p.y) > 1.5f && material.Numbers["_Pitch"] == 1 &&
-                    Icons(map).Length == 0 && Icons(top).Length == 0, "guest draws host height without a compass or radar");
+                    Icons(map).Length == 0 && Center().Length > 0, "guest draws host height without a compass or radar");
                 boss.transform.position = new(-.2f, .1f, 5);
                 check(Draw() != null && Math.Abs(material.Numbers["_Travel"] - MathF.Sqrt(.05f)) < .001f,
                     "guest arrows follow the observed boss between snapshots");

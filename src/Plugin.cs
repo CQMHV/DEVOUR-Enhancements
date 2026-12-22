@@ -50,6 +50,7 @@ public sealed class Plugin : BasePlugin
                 postfix: new HarmonyMethod(typeof(SurvivalTools), nameof(SurvivalTools.CheckLockedFeedback)));
             MatchSpeed.Install(harmony);
             NavigationDiagnostics.Install(harmony);
+            NavigationVision.Install(harmony);
             TrackLifetimes();
             registration = Options.Register(Id);
             driver = AddComponent<Driver>();
@@ -209,7 +210,7 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
             {
                 bool serving = (navigation != null || player?.Owner) && BoltNetwork.IsRunning &&
                     BoltNetwork.IsServer && !BoltNetwork.IsSinglePlayer;
-                if (!playerFailed && (serving || player.Owner && (Plugin.Options.Flag(Key.Compass) ||
+                if (!playerFailed && (serving || player.Owner && (Plugin.Options.CenterAllowed || Plugin.Options.Flag(Key.Compass) ||
                     Plugin.Options.Flag(Key.Radar) || Plugin.Options.SceneEnabled)))
                 {
                     navigation ??= new NavigationHud(player, Plugin.Options);

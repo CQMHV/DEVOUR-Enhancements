@@ -21,13 +21,11 @@ internal sealed class NavigationPursuit(Settings settings) : IDisposable
     {
         bool Enabled(Key key) => forGuests ? settings.Allowed(key, Option.All[(int)key].Max) > 0 : settings.Flag(key);
         var wanted = PursuitInfo.None;
-        if (Enabled(Key.Compass) && Enabled(Key.CompassBosses) &&
-            (Enabled(Key.CompassPursuit) || Enabled(Key.CompassCenterWarning) && Enabled(Key.CompassWarnings) ||
-             Enabled(Key.CompassReticle) && Enabled(Key.CompassTeammates)))
+        if (forGuests ? Enabled(Key.Compass) && Enabled(Key.CompassBosses) : settings.CenterAllowed)
             wanted |= PursuitInfo.Target;
         if (Enabled(Key.Radar) && Enabled(Key.RadarBosses))
         {
-            if (Enabled(Key.RadarReticle) && Enabled(Key.RadarTeammates)) wanted |= PursuitInfo.Target;
+            wanted |= PursuitInfo.Target;
             if (Enabled(Key.RadarPursuitRoute)) wanted |= PursuitInfo.ChasePath;
             if (Enabled(Key.RadarWanderRoute)) wanted |= PursuitInfo.WanderPath;
             if (Enabled(Key.RadarSearchPoint)) wanted |= PursuitInfo.SearchPoint;
@@ -102,27 +100,36 @@ internal sealed class NavigationPursuit(Settings settings) : IDisposable
         }
     }
 
+    internal ulong Pursuer(ulong me)
+    {
+        if (current != null && me != 0 && settings.CenterAllowed)
+            for (int i = 0; i < current.Count; i++)
+                if (current[i].Kind == Intent.Chase && current[i].Target == me) return current[i].Boss;
+        return 0;
+    }
+
+    internal bool Watching(ulong boss, ulong me) => current?.Seen.Contains((boss, me)) == true;
+
     // Work only on this view's eligible markers. This prevents a hidden boss
     // or a suppressed teammate marker from being disclosed by a reticle.
     internal void Mark(List<Marker> markers, NolanBehaviour owner, bool compass)
     {
-        if (current == null || current.Count == 0 || markers.Count == 0) return;
+        if (current == null || markers.Count == 0) return;
         ulong me = NavigationSampler.Id(owner.entity);
         if (me == 0) return;
-        bool reticle = settings.Flag(compass ? Key.CompassReticle : Key.RadarReticle);
         for (int i = 0; i < markers.Count; i++)
         {
             var boss = markers[i];
             if (boss.Kind != Key.Bosses) break;
+            boss = markers[i] = boss with { Watching = Watching(boss.ActorId, me) };
             var plan = Active(boss.ActorId, me, out bool self, out var player);
             if (plan == null) continue;
             markers[i] = boss with { ChasingMe = self, Route = compass ? null : plan };
             if (!player) continue;
             try
             {
-                if (compass && settings.Flag(Key.CompassPursuit))
+                if (compass)
                     markers[i] = boss with { ChasedName = Name(player.state?.PlayerName) };
-                if (!reticle) continue;
                 for (int j = i + 1; j < markers.Count; j++)
                 {
                     var teammate = markers[j];
@@ -169,6 +176,7 @@ internal sealed class NavigationPursuit(Settings settings) : IDisposable
     public void Dispose()
     {
         NavigationSampler.Clear();
+        NavigationVision.Clear();
         Diagnostics.Dispose();
         channel.Dispose();
         current = null;

@@ -41,7 +41,9 @@ internal sealed class BossFrame
     private readonly BossPlan[] plans = Enumerable.Range(0, Capacity).Select(_ => new BossPlan()).ToArray();
     internal int Count { get; private set; }
     internal BossPlan this[int index] => plans[index];
-    internal void Clear() => Count = 0;
+    internal readonly List<(ulong Boss, ulong Player)> Seen = new();
+    internal const int MaxSeen = Capacity * 4;
+    internal void Clear() { Count = 0; Seen.Clear(); }
 
     internal BossPlan Find(ulong boss)
     {
@@ -67,11 +69,11 @@ internal sealed class BossFrame
     }
 }
 
-internal sealed class NavigationProtocol(int master, Guid session, string scope) : SnapshotSession(master, session, scope, 2)
+internal sealed class NavigationProtocol(int master, Guid session, string scope) : SnapshotSession(master, session, scope, 3)
 {
-    private const uint Magic = 0x32525044; // DPR2
+    private const uint Magic = 0x33525044; // DPR3
     private const int Header = 25, Entry = 18, PointBytes = 12;
-    internal const int MaxBytes = Header + BossFrame.Capacity * (Entry + PointBytes * BossPlan.Capacity);
+    internal const int MaxBytes = Header + 1 + BossFrame.MaxSeen * 16 + BossFrame.Capacity * (Entry + PointBytes * BossPlan.Capacity);
     internal BossFrame Current { get; private set; } = new();
     private BossFrame incoming = new();
     private uint sent, received;
@@ -115,6 +117,13 @@ internal sealed class NavigationProtocol(int master, Guid session, string scope)
                 BinaryPrimitives.WriteSingleLittleEndian(bytes[(pos + 8)..], plan.Points[j].z);
             }
         }
+        int sightings = (wanted & PursuitInfo.Target) != 0 ? frame.Seen.Count : 0;
+        bytes[pos++] = checked((byte)sightings);
+        for (int i = 0; i < sightings; i++, pos += 16)
+        {
+            BinaryPrimitives.WriteUInt64LittleEndian(bytes[pos..], frame.Seen[i].Boss);
+            BinaryPrimitives.WriteUInt64LittleEndian(bytes[(pos + 8)..], frame.Seen[i].Player);
+        }
         return bytes[..pos].ToArray();
     }
 
@@ -151,7 +160,16 @@ internal sealed class NavigationProtocol(int master, Guid session, string scope)
                 plan.Points[plan.Count++] = point;
             }
         }
-        if (pos != bytes.Length) return false;
+        if (pos >= bytes.Length) return false;
+        int sightings = bytes[pos++];
+        if (sightings > BossFrame.MaxSeen || pos + sightings * 16 != bytes.Length) return false;
+        for (int i = 0; i < sightings; i++, pos += 16)
+        {
+            ulong boss = BinaryPrimitives.ReadUInt64LittleEndian(bytes[pos..]);
+            ulong player = BinaryPrimitives.ReadUInt64LittleEndian(bytes[(pos + 8)..]);
+            if (boss == 0 || player == 0 || boss == player || incoming.Seen.Contains((boss, player))) return false;
+            incoming.Seen.Add((boss, player));
+        }
         (Current, incoming) = (incoming, Current);
         received = sequence;
         updated = now;
@@ -164,6 +182,6 @@ internal sealed class NavigationChannel() : SnapshotChannel<NavigationProtocol>(
     179, NavigationProtocol.MaxBytes, static (actor, session, scope) => new(actor, session, scope))
 {
     internal void Send(BossFrame frame, PursuitInfo permitted, float now) =>
-        Send((frame, permitted), frame.Count == 0 || permitted == 0, now,
+        Send((frame, permitted), frame.Count == 0 && frame.Seen.Count == 0 || permitted == 0, now,
             static (protocol, data, mask) => protocol.Encode(data.frame, (PursuitInfo)mask & data.permitted));
 }

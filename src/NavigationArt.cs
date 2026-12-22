@@ -10,7 +10,7 @@ internal enum Glyph
 {
     Skull, Horns, Person, Cross, InvertedPentagram, Key, Satchel, Star,
     Chevron, Warning, Bloodstain, Drop, Player, Tick, Pointer,
-    Smudge, Streak, Shade, Rim, RangeArc, Claws, Reticle, RouteStroke, SearchGoal
+    Smudge, Streak, Shade, Rim, RangeArc, Eye, Reticle, RouteStroke, SearchGoal
 }
 
 // Small alpha masks. Symbols remain distinguishable in monochrome and use
@@ -151,17 +151,9 @@ internal sealed class NavigationArt : IDisposable
             case Glyph.Star:
                 float b = Abs(y + .08f * x);
                 return Min(Abs(x - .05f * y) + .34f * b - .325f, b + .43f * a - .355f);
-            case Glyph.Claws:
-                // Three tapered cuts on each side, leaving the eye sockets clear.
-                float claw = 1;
-                for (int i = 0; i < 3; i++)
-                {
-                    float t = (a - .46f) * 2;
-                    float cut = y + .49f - i * .32f - t * (.23f + .06f * i + .13f * t);
-                    float thickness = .094f - .24f * (t - .39f) * (t - .39f);
-                    claw = Min(claw, Max(Abs(cut) - thickness, Abs(t - .5f) - (i == 1 ? .49f : .41f)));
-                }
-                return claw;
+            case Glyph.Eye:
+                float lid = Abs(Abs(y) + .64f * a * a - .6f) - .093f;
+                return Min(Max(lid, a - .98f), Disk(x, y, .29f));
             case Glyph.Reticle:
                 float ticks = Min(Box(a - .73f, y, .25f, .068f), Box(x, Abs(y) - .73f, .068f, .25f));
                 return Min(ticks, Abs(Disk(x, y, .703f)) - .066f);

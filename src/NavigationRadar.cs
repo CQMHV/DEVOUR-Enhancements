@@ -58,7 +58,7 @@ internal sealed partial class NavigationHud
         layout.Radar(tracker.Radar, radius, range, north);
         DrawRoutes(radius, range, north, alpha, now);
         radar.Image(Glyph.Player, 0, 0, 20, 20, white, north ? -tracker.Yaw : 0);
-        // Paint priority markers last. Danger art belongs exclusively to the compass.
+        // Paint priority markers last.
         for (int i = layout.Markers.Count - 1; i >= 0; i--)
         {
             var item = layout.Markers[i];
@@ -66,14 +66,15 @@ internal sealed partial class NavigationHud
             var color = MarkerColor(marker, style, now);
             var tint = new Color(color.r, color.g, color.b, color.a * alpha);
             float size = NavigationArt.MarkerSize(marker, 15, unit, style[Detail.Scale]);
-            radar.Image(NavigationArt.For(marker), item.X, item.Y, size, size, tint);
-            if (marker.Targeted) Reticle(radar, item.X, item.Y, size, tint.a);
-            if (style[Detail.Arrows] && marker.Arrow != 0)
-                radar.Image(Glyph.Chevron, item.X, item.Y + (marker.Targeted ? Math.Max(14, size * .8f + 4) :
-                    Math.Max(10, size * .5f + 3)) * marker.Arrow, 11, 10, tint,
+            float side = item.X > 0 ? -1 : 1;
+            // Keep the alert and its entire drip trail clear of the player arrow.
+            if (item.Y is > -24 and < 46 && Math.Abs(item.X) < 56) side = -side;
+            Symbol(radar, marker, item.X, item.Y, size, tint, side, .8f, now);
+            if (marker.Arrow != 0)
+                radar.Image(Glyph.Chevron, item.X, item.Y + (size * .5f + 7) * marker.Arrow, 11, 10, tint,
                     marker.Arrow > 0 ? 0 : 180);
-            if (style[Detail.Counts] && item.Count > 1)
-                radar.Label(Numbers[Math.Min(item.Count, 359)], item.X + 10, item.Y + 7, 20, 11, white);
+            if (item.Count > 1)
+                radar.Label(Numbers[Math.Min(item.Count, 359)], item.X + 22 * side, item.Y + 2, 20, 11, white);
         }
         radar.End();
     }

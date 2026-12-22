@@ -70,6 +70,14 @@ internal static class PursuitNetworkTests
         check(guest.Receive(1, server.Encode(frame, 0), 2) && guest.Current.Count == 0 && !guest.Receive(1, next, 2.1f),
             "withdrawal clears immediately and reordered chase data cannot bring it back");
         Directed(frame, check);
+        frame.Clear();
+        frame.Seen.Add((21, 33));
+        check(guest.Receive(1, server.Encode(frame, PursuitInfo.Target), 3) &&
+            guest.Current.Seen.Contains((21, 33)) && guest.Current.Count == 0, "sighting without chase");
+        check(guest.Receive(1, server.Encode(frame, PursuitInfo.ChasePath), 3.1f) &&
+            guest.Current.Seen.Count == 0, "path subscription alone gets no sightings");
+        frame.Seen.Add((21, 33));
+        check(!guest.Receive(1, server.Encode(frame, PursuitInfo.Target), 3.2f), "reject duplicate sighting");
     }
 
     private static void Directed(BossFrame frame, Action<bool, string> check)
@@ -138,7 +146,7 @@ internal static class PursuitNetworkTests
             var compact = host.Sent.Single(s => s.Targets[0] == 2 && s.Event.Code == 179).Event;
             var detail = host.Sent.Single(s => s.Targets[0] == 3).Event;
             var progress = host.Sent.Single(s => s.Event.Code == 178).Event;
-            check(compact.Data.Length == 43 && detail.Data.Length > compact.Data.Length, "compass sends no path coordinates");
+            check(compact.Data.Length == 44 && detail.Data.Length > compact.Data.Length, "compass sends no path coordinates");
             Select(2, 1.1f);
             SnapshotEvents.OnEvent(poller, progress);
             SnapshotEvents.OnEvent(poller, compact with { Sender = 3 });
@@ -163,7 +171,7 @@ internal static class PursuitNetworkTests
             int sent = host.Sent.Count;
             publish.Send(frame, PursuitInfo.None, 1.8f);
             check(host.Sent.Count == sent + 1 && host.Sent[^1].Targets.SequenceEqual([2]) &&
-                host.Sent[^1].Event.Data.Length == 25, "withdrawal rechecked just before send, full restriction clears locks");
+                host.Sent[^1].Event.Data.Length == 26, "withdrawal rechecked just before send, full restriction clears locks");
             Select(2, 1.9f);
             compass.Poll(1.9f, (byte)PursuitInfo.Target);
             SnapshotEvents.OnEvent(poller, host.Sent[^1].Event);

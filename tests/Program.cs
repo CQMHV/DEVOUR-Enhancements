@@ -49,7 +49,7 @@ LocalizationApi.Publish("chinese");
 Check(config.Saves == 2 && mod.Title.Value == "辅助功能" && settings[Key.Sprint] == 2.5f &&
     sprint.Description.Description.Contains("奔跑速度") && sprint.Description.AcceptableValues == rangeBefore,
     "change language without touching settings or limits");
-Check(config.Entries.Count == 274 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
+Check(config.Entries.Count == 252 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
     "all configurations described");
 Check(config.Entries[("Highlights", "HighlightDistance")].Description.Description == "高亮显示的最大距离，单位为米。",
     "distance description applies to both highlight modes");
@@ -74,7 +74,6 @@ Page IndicatorPage(Option option)
     var page = option.Page == 7 ? ((SubpageSetting)mod.Pages[3].Items[2]).Child : compassPage;
     if (option.HudMode) return page.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.entities").Child;
     if (option.Pursuit) return page.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.pursuit").Child;
-    if (option.Key == Key.CompassWarnings) return page.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.danger").Child;
     return page;
 }
 var colors = ((SubpageSetting)mod.Pages[3].Items.Last()).Child;

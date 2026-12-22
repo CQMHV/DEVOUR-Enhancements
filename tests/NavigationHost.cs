@@ -106,3 +106,19 @@ namespace BehaviorDesigner.Runtime.Tasks.Movement.AstarPathfindingProject
         public AttributeValue<Vector3> targetPosition = new();
     }
 }
+
+namespace BehaviorDesigner.Runtime.Tasks.Movement
+{
+    internal class CanSeePlayer
+    {
+        public nint Pointer { get; set; }
+        public GameObject gameObject { get; set; }
+        public AttributeValue<GameObject> returnedObject = new();
+    }
+    internal class CanSeeOtherSurvivalPlayer
+    {
+        public nint Pointer { get; set; }
+        public GameObject gameObject { get; set; }
+        public AttributeValue<GameObject> otherPlayerToChase = new();
+    }
+}

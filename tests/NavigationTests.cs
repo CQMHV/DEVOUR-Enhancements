@@ -8,7 +8,7 @@ internal static class NavigationTests
     internal static void Run(Action<bool, string> check)
     {
         var all = new IndicatorModes().Set(Key.Bosses, IndicatorMode.Unobstructed);
-        var top = new ViewLimits(all, 20, 2.4f, true);
+        var top = new ViewLimits(all, 20, 2.4f);
         var wall = top with { Modes = all.Set(Key.Bosses, IndicatorMode.ThroughWalls) };
         var screen = top with { Modes = all.Set(Key.Bosses, IndicatorMode.InView) };
         var stairs = Bearing.From(default, new Vector3(0, 2.4f, -3.2f), 0);
@@ -63,7 +63,7 @@ internal static class NavigationTests
 
         foreach (var (distance, expected) in new[] { (0f, Danger.Immediate), (5f, Danger.Immediate),
             (5.001f, Danger.Near), (10f, Danger.Near), (10.001f, Danger.None) })
-            check((stairs with { Distance = distance }).Threat == expected, "warning boundary " + distance);
+            check((stairs with { Distance = distance }).Threat(top) == expected, "warning boundary " + distance);
         var previous = stairs.Weight();
         for (int i = 0; i <= 1000; i++)
         {
@@ -114,8 +114,8 @@ internal static class NavigationTests
         check(tracker.Rays == 9 && tracker.Compass.Count == 0 && tracker.Radar.Count == 0, "one shared nine-point scan");
         Physics.Rays = null;
         tracker.Read(index, owner, camera, top, top, true, .1f);
-        check(tracker.Compass.Count == 1 && tracker.Radar.Single().Warning == Danger.None &&
-            tracker.Compass.Single().Warning == Danger.Immediate && tracker.Rays == 1, "one clear ray and no radar warning");
+        check(tracker.Compass.Count == 1 && tracker.Radar.Single().Warning == Danger.Immediate &&
+            tracker.Compass.Single().Warning == Danger.Immediate && tracker.Rays == 1, "one clear ray for both alerts");
         tracker.Read(index, owner, camera, top, top, true, .11f);
         check(tracker.Rays == 0, "short cache hit");
         camera.transform.position = new(5, 0, -4);

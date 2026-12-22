@@ -29,7 +29,7 @@ internal readonly record struct IndicatorModes(int Bits)
     }
 }
 
-internal readonly record struct ViewLimits(IndicatorModes Modes, float Range, float Height, bool Warnings = false)
+internal readonly record struct ViewLimits(IndicatorModes Modes, float Range, float Height, float WarningRange = 10, float BloodRange = 5)
 {
     internal bool Enabled => Range > 0;
     internal IndicatorMode Mode(Key key) => Enabled ? Modes.For(key) : IndicatorMode.Off;
@@ -48,7 +48,7 @@ internal readonly record struct Bearing(float Yaw, float Angle, float Distance, 
     }
 
     internal int Arrow(float threshold) => Math.Abs(Rise) + .00001f < threshold ? 0 : Math.Sign(Rise);
-    internal Danger Threat => Distance <= 5 ? Danger.Immediate : Distance <= 10 ? Danger.Near : Danger.None;
+    internal Danger Threat(ViewLimits view) => Distance <= view.BloodRange ? Danger.Immediate : Distance <= view.WarningRange ? Danger.Near : Danger.None;
 
     // Linear interpolation through the distance landmarks, clamped at either end.
     internal (float Scale, float Alpha) Weight()
@@ -95,6 +95,7 @@ internal readonly record struct Marker(int Id, Key Kind, bool Down, Bearing Bear
     internal ulong ActorId { get; init; }
     internal BossPlan Route { get; init; }
     internal bool ChasingMe { get; init; }
+    internal bool Watching { get; init; }
     internal bool Targeted { get; init; }
     internal string ChasedName { get; init; }
     // A boss label of 5 m or 10 m must never appear before the player
@@ -125,15 +126,15 @@ internal readonly record struct Marker(int Id, Key Kind, bool Down, Bearing Bear
 // the wall timer. A high target's warning has its own timer in through-wall mode.
 internal struct IndicatorState
 {
-    private OcclusionGate compass, radar, warning;
+    private OcclusionGate compass, radar, warning, radarWarning, centerWarning;
     internal bool Compass, Radar;
-    internal Danger Warning;
+    internal Danger Warning, MapWarning, CenterWarning;
 
     internal static bool NeedsSight(IndicatorMode mode, bool eligible) =>
         eligible && mode is IndicatorMode.InView or IndicatorMode.Unobstructed;
 
     internal void Decide(Key kind, Bearing bearing, ViewLimits top, ViewLimits map,
-        bool onScreen, bool rear, Sight sight, float now)
+        bool onScreen, bool rear, Sight sight, float now, bool center = false)
     {
         var c = top.Mode(kind);
         var r = map.Mode(kind);
@@ -141,9 +142,16 @@ internal struct IndicatorState
             (c != IndicatorMode.InView || onScreen), sight, now);
         Radar = radar.Show(r, bearing.Radius <= map.Range && (r != IndicatorMode.InView || onScreen), sight, now);
 
-        bool enabled = Compass && kind == Key.Bosses && top.Warnings && bearing.Threat != Danger.None;
-        bool high = bearing.Arrow(top.Height) != 0;
-        Warning = warning.Show(IndicatorMode.Unobstructed, enabled, high ? sight : Sight.Clear, now)
-            ? bearing.Threat : Danger.None;
+        Warning = Alert(ref warning, Compass, top);
+        MapWarning = Alert(ref radarWarning, Radar, map);
+        CenterWarning = Alert(ref centerWarning, center, top);
+
+        Danger Alert(ref OcclusionGate gate, bool shown, ViewLimits view)
+        {
+            var danger = bearing.Threat(view);
+            bool enabled = shown && kind == Key.Bosses && danger != Danger.None;
+            return gate.Show(IndicatorMode.Unobstructed, enabled, bearing.Arrow(view.Height) != 0 ? sight : Sight.Clear, now)
+                ? danger : Danger.None;
+        }
     }
 }

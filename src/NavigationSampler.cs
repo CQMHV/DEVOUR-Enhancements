@@ -93,6 +93,7 @@ internal sealed class NavigationSampler
                 if (actor) ReadPlan(frame, wanted, actor, kind, 0, actor.GetComponent<RichAI>());
             }
         }
+        if ((wanted & PursuitInfo.Target) != 0) NavigationVision.Read(frame);
         foreach (ulong id in destinations.Keys)
             if (frame.Find(id) == null) destinations.Remove(id);
     }

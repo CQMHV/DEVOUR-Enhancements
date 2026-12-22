@@ -14,10 +14,10 @@ internal enum Key
     Items, Keys, Collectables, Offerings, Teammates, Bosses, Minions, HighlightDistance,
     BossOutlineWidth, MinionOutlineWidth, TeammateOutlineWidth,
     SelfProgress, TeammateProgress, BossProgress, MinionProgress, ObstacleProgress, CalmHint, Drain, Immunity, Stack, Slots, DropOnSwitch, Rescue,
-    Compass, CompassDistance, CompassWarnings, CompassBosses, CompassMinions, CompassTeammates,
-    CompassOfferings, CompassKeys, CompassItems, CompassCollectables, CompassPursuit, CompassReticle, CompassCenterWarning,
+    Compass, CompassDistance, CompassBosses, CompassMinions, CompassTeammates,
+    CompassOfferings, CompassKeys, CompassItems, CompassCollectables,
     Radar, RadarDistance, RadarBosses, RadarMinions, RadarTeammates, RadarOfferings, RadarKeys, RadarItems, RadarCollectables,
-    RadarReticle, RadarPursuitRoute, RadarWanderRoute, RadarSearchPoint,
+    RadarPursuitRoute, RadarWanderRoute, RadarSearchPoint,
     SceneMode, SceneDistance, ScenePursuitRoute, SceneWanderRoute, SceneSearchPoint, SceneArrows, ScenePulse
 }
 
@@ -25,10 +25,9 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
 {
     private const int LastMode = (int)HighlightMode.ThroughWalls;
     public bool Progress => Key is >= Key.SelfProgress and <= Key.ObstacleProgress;
-    public bool Toggle => Key is Key.Immunity or Key.DropOnSwitch or Key.Rescue or Key.Compass or Key.CompassWarnings or Key.Radar ||
+    public bool Toggle => Key is Key.Immunity or Key.DropOnSwitch or Key.Rescue or Key.Compass or Key.Radar ||
         Progress || Pursuit || Key is >= Key.Grain and <= Key.RadialBlur or >= Key.ScenePursuitRoute and <= Key.ScenePulse;
-    public bool Pursuit => Key is >= Key.CompassPursuit and <= Key.CompassCenterWarning or
-        >= Key.RadarReticle and <= Key.RadarSearchPoint;
+    public bool Pursuit => Key is >= Key.RadarPursuitRoute and <= Key.RadarSearchPoint;
     public bool Indicator => Key >= Key.Compass;
     public bool CompassMode => Key is >= Key.CompassBosses and <= Key.CompassCollectables;
     public bool RadarMode => Key is >= Key.RadarBosses and <= Key.RadarCollectables;
@@ -37,7 +36,6 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
     public bool Cappable => Highlight || HudMode || Distance || Key is Key.SceneMode or Key.Slots;
     public string Label => Key switch
     {
-        Key.CompassReticle or Key.RadarReticle => "option.ChasedTeammate",
         Key.RadarPursuitRoute or Key.ScenePursuitRoute => "option.PursuitRoute",
         Key.RadarWanderRoute or Key.SceneWanderRoute => "option.WanderRoute",
         Key.RadarSearchPoint or Key.SceneSearchPoint => "option.SearchPoint",
@@ -56,7 +54,7 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
         >= Key.ScenePursuitRoute and <= Key.ScenePulse => 1,
         _ when Pursuit => 1,
         _ when Distance => 20,
-        Key.Compass or Key.CompassWarnings => 1,
+        Key.Compass => 1,
         >= Key.CompassBosses and <= Key.CompassTeammates => (int)IndicatorMode.Unobstructed,
         >= Key.RadarBosses and <= Key.RadarKeys => (int)IndicatorMode.Unobstructed,
         _ when HudMode => (int)IndicatorMode.Off,
@@ -121,7 +119,6 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
         new(Key.Rescue),
         new(Key.Compass),
         new(Key.CompassDistance, 5, 100, 5),
-        new(Key.CompassWarnings),
         new(Key.CompassBosses, Max: 3),
         new(Key.CompassMinions, Max: 3),
         new(Key.CompassTeammates, Max: 3),
@@ -129,9 +126,6 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
         new(Key.CompassKeys, Max: 3),
         new(Key.CompassItems, Max: 3),
         new(Key.CompassCollectables, Max: 3),
-        new(Key.CompassPursuit),
-        new(Key.CompassReticle),
-        new(Key.CompassCenterWarning),
         new(Key.Radar),
         new(Key.RadarDistance, 5, 100, 5),
         new(Key.RadarBosses, Max: 3),
@@ -141,7 +135,6 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
         new(Key.RadarKeys, Max: 3),
         new(Key.RadarItems, Max: 3),
         new(Key.RadarCollectables, Max: 3),
-        new(Key.RadarReticle),
         new(Key.RadarPursuitRoute),
         new(Key.RadarWanderRoute),
         new(Key.RadarSearchPoint),

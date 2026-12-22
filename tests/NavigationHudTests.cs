@@ -26,14 +26,14 @@ internal static class NavigationHudTests
         var row = new List<Marker> { Point(1, Key.Teammates, down: true), Point(2, Key.Bosses),
             Point(3, Key.Minions), Point(4, Key.Teammates), Point(5, Key.Keys) };
         row.Sort(Marker.Compare);
-        layout.Compass(row, 640, true, true);
+        layout.Compass(row, 640, true);
         check(row.Select(m => m.Id).SequenceEqual([2, 3, 1, 4, 5]) &&
             layout.Markers.Select(m => m.Marker.Id).SequenceEqual([2, 3]), "both monsters over a downed ally");
-        layout.Compass([Point(1, Key.Items), Point(2, Key.Items, 3), Point(3, Key.Items, 4, height: 3, arrow: 1)], 640, true, true);
+        layout.Compass([Point(1, Key.Items), Point(2, Key.Items, 3), Point(3, Key.Items, 4, height: 3, arrow: 1)], 640, true);
         check(layout.Markers.Count == 2 && layout.Markers[0].Count == 2 && layout.Markers[1].Count == 1, "floor-aware grouping");
         foreach (int angle in new[] { -179, -91, -90, 0, 90, 91, 179 })
         {
-            layout.Compass([Point(1, Key.Bosses, angle)], 640, false, true);
+            layout.Compass([Point(1, Key.Bosses, angle)], 640, false);
             check(layout.Markers.Single().Edge == (Math.Abs(angle) > 90 ? Math.Sign(angle) : 0),
                 "unique rear cue " + angle);
         }
@@ -41,12 +41,10 @@ internal static class NavigationHudTests
         var beside = Point(2, Key.Minions, 15, arrow: 1);
         foreach (bool labels in new[] { false, true })
         {
-            layout.Compass([close, beside], 640, labels, true);
+            layout.Compass([close, beside], 640, labels);
             check(layout.Markers[1].Y <= -60, "room for blood trail and a neighbour's height arrow");
-            layout.Compass([close, beside], 640, labels, false);
-            check(layout.Markers[1].Y == 0, "disabled blood needs no extra space");
-            layout.Compass([close with { Warning = Danger.Near }, beside], 640, labels, true);
-            check(layout.Markers[1].Y == 0, "ordinary warning keeps normal row spacing");
+            layout.Compass([close with { Warning = Danger.Near }, beside], 640, labels);
+            check(layout.Markers[1].Y < 0, "ordinary warning keeps the adjacent marker clear");
         }
         var star = NavigationArt.For(Point(1, Key.Offerings));
         bool Ink(float x, float y) => NavigationArt.Shape(star, x, y) < 0;
@@ -107,9 +105,9 @@ internal static class NavigationHudTests
         }
         threshold.Reset();
         var danger = page.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.danger").Child;
-        var blood = (ToggleSetting)danger.Items.Single(s => s.Label.Key == "view.Blood");
-        var pulses = (ToggleSetting)danger.Items.Single(s => s.Label.Key == "view.Pulse");
-        var exclamation = (ToggleSetting)danger.Items.Single(s => s.Label.Key == "view.Exclamation");
+        var markRange = (SliderSetting)danger.Items.Single(s => s.Label.Key == "view.warningRange");
+        var dripRange = (SliderSetting)danger.Items.Single(s => s.Label.Key == "view.bloodRange");
+        check(danger.Items.Count == 2 && settings.WarningRange == 10 && settings.BloodRange == 5, "only thresholds");
 
         GameObject Rect(string name) => new(name, typeof(RectTransform));
         var canvas = Rect("test canvas");
@@ -191,20 +189,14 @@ internal static class NavigationHudTests
         }
         check(first - last > 21 && widest >= 14 && primary.sprite == secondary.sprite,
             "distinct, elongated drops with a shared texture and sufficient travel");
-        exclamation.Advance();
+        dripRange.Change(2);
         Tick();
-        check(Icons().Count() == 7 && Icons().Contains(stain) && stain.color.a == 1,
-            "blood remains visible without exclamation");
-        blood.Advance();
+        check(Icons().Count() == 5, "shorter drip range leaves exclamation");
+        markRange.Change(1);
         Tick();
-        check(Icons().Count() == 4, "no remnants when both alert components are off");
-        exclamation.Reset();
-        pulses.Advance();
-        Tick();
-        check(Icons().Count() == 5 && Icons().ElementAt(2).rectTransform.sizeDelta.y == 22 &&
-            Icons().ElementAt(2).color.g < .2f,
-            "disable blood and pulse independently of warning");
-        blood.Reset();
+        check(Icons().Count() == 4 && settings.BloodRange == 2, "blood cannot start outside alert range");
+        markRange.Reset();
+        dripRange.Reset();
         boss.transform.position = new(0, 0, 10.01f);
         Tick();
         check(Icons().Count() == 4 && Active("Label").Any(o => o.GetComponent<Text>().text == "11 米"),
@@ -226,12 +218,9 @@ internal static class NavigationHudTests
             Tick();
             var skull = Icons().ElementAt(1).rectTransform.anchoredPosition;
             var mark = Icons().Single(i => i.rectTransform.sizeDelta.x == 30).rectTransform.anchoredPosition;
-            check((skull.x - mark.x) * direction == 26, "rear stain faces inward " + direction);
+            check((skull.x - mark.x) * direction == 40, "rear stain faces inward " + direction);
         }
         boss.transform.position = new(0, 0, 5);
-        Set(Key.CompassWarnings, 0);
-        Tick();
-        check(Icons().Count() == 4, "warnings disabled but marker remains");
         Set(Key.CompassBosses, 0);
         Tick();
         check(Icons().Count() == 3, "disabled category removes marker in same frame");
@@ -303,9 +292,8 @@ internal static class NavigationHudTests
                 "radar category default " + key);
         var radar = mod.Pages[3].Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.radar").Child;
         var mapBasic = radar.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.basic").Child;
-        check(radar.Items.All(s => s.Label.Key != "page.danger") &&
-            mapBasic.Items.All(s => s.Label.Key is not ("view.Blood" or "view.Exclamation" or "view.Pulse")),
-            "no radar warning options");
+        check(radar.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.danger").Child.Items.Count == 2,
+            "radar shares the two alert thresholds");
         var mapThreshold = (SliderSetting)mapBasic.Items.Single(s => s.Label.Key == "view.height");
         mapThreshold.Change(32);
         check(settings.CompassView.Height == 2.4f && settings.RadarView.Height == 3.7f, "independent height settings");
@@ -318,10 +306,10 @@ internal static class NavigationHudTests
         var map = GameObject.Widgets.Single(g => g.Name == "Radar");
         IEnumerable<Image> MapIcons() => GameObject.Widgets.Where(o => o.Name == "Symbol" && o.activeInHierarchy &&
             o.transform.IsChildOf(map.transform) && o.transform.Parent.gameObject.Name == "Markers").Select(o => o.GetComponent<Image>());
-        check(top.activeInHierarchy && map.activeInHierarchy && MapIcons().Count() == 2 &&
+        check(top.activeInHierarchy && map.activeInHierarchy && MapIcons().Count() == 6 &&
             MapIcons().First().rectTransform.anchoredPosition.x > 0 && MapIcons().First().rectTransform.anchoredPosition.y > 0 &&
-            MapIcons().Last().rectTransform.anchoredPosition.y - MapIcons().First().rectTransform.anchoredPosition.y == 25,
-            "radar has only center and target, no extra threat effects");
+            MapIcons().ElementAt(1).rectTransform.anchoredPosition.y - MapIcons().First().rectTransform.anchoredPosition.y == 25,
+            "radar includes proximity alerts");
         var originalRadar = MapIcons().First().rectTransform.anchoredPosition;
         var supplyUI = SupplyTests.Interface();
         supplyUI.heldItemCanvasGroup.transform.SetParent(bounds, false);
@@ -359,7 +347,7 @@ internal static class NavigationHudTests
         var rings = mapBasic.Items.OfType<ToggleSetting>().Single(s => s.Label.Key == "view.Rings");
         rings.Advance();
         Tick();
-        check(Backdrop().SequenceEqual(backdrop.Take(2)) && MapIcons().Count() == 2,
+        check(Backdrop().SequenceEqual(backdrop.Take(2)) && MapIcons().Count() == 6,
             "toggling measurement rings leaves the rim, player and target");
         rings.Reset();
         Set(Key.Compass, 0);
@@ -399,9 +387,9 @@ internal static class NavigationHudTests
         check(settings.Position == Settings.Corner.TopRight, "reset returns the radar to the upper right");
         north.Advance();
         Tick();
-        check(!top.activeInHierarchy && map.activeInHierarchy && MapIcons().Count() == 2 &&
+        check(!top.activeInHierarchy && map.activeInHierarchy && MapIcons().Count() == 6 &&
             MapIcons().First().rectTransform.localEulerAngles.z == -90 &&
-            MapIcons().Last().rectTransform.anchoredPosition.x - MapIcons().First().rectTransform.anchoredPosition.x == 25 &&
+            MapIcons().ElementAt(1).rectTransform.anchoredPosition.x - MapIcons().First().rectTransform.anchoredPosition.x == 25 &&
             MapIcons().First().rectTransform.anchoredPosition.x > 0, "radar only, north up, upper right");
         boss.transform.position = new(20.1f, 0, 0);
         Tick();
