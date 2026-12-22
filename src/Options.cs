@@ -58,7 +58,7 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
         _ when Distance => 20,
         Key.Compass => 1,
         >= Key.CompassBosses and <= Key.CompassTeammates => (int)IndicatorMode.Unobstructed,
-        >= Key.RadarBosses and <= Key.RadarKeys => (int)IndicatorMode.Unobstructed,
+        >= Key.RadarBosses and <= Key.RadarItems => (int)IndicatorMode.Unobstructed,
         _ when HudMode => (int)IndicatorMode.Off,
         Key.Collectables => (int)HighlightMode.GameDefault,
         Key.BossOutlineWidth => 6,

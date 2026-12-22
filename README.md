@@ -60,7 +60,7 @@ Open **Entity indicators**. Highlights, Tactical compass and Radar minimap each 
 | Teammates, including downed allies | Visible only | Clear line of sight | Clear line of sight | `#40E0FF` |
 | Offerings | Visible only | Off | Clear line of sight | `#D080FF` |
 | Keys | Visible only | Off | Clear line of sight | `#FFD040` |
-| Regular items | Visible only | Off | Off | `#FFFFFF` |
+| Regular items | Visible only | Off | Clear line of sight | `#FFFFFF` |
 | Collectables | Game default | Off | Off | `#60FF80` |
 
 **Indicator colors** changes one category across all three displays. Choose a preset, use the RGB sliders or paste `#RRGGBB`. Confirm with **Apply**. Back discards the draft. Flashlight RGB multipliers remain separate.

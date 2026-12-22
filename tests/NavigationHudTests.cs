@@ -288,7 +288,7 @@ internal static class NavigationHudTests
         mod.Reset();
         Set(Key.Radar, 1);
         foreach (var key in Settings.Categories)
-            check(settings.RadarView.Mode(key) == (key is Key.Items or Key.Collectables ? IndicatorMode.Off : IndicatorMode.Unobstructed),
+            check(settings.RadarView.Mode(key) == (key == Key.Collectables ? IndicatorMode.Off : IndicatorMode.Unobstructed),
                 "radar category default " + key);
         var radar = mod.Pages[3].Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.radar").Child;
         var mapBasic = radar.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.basic").Child;
