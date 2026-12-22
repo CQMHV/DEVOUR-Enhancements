@@ -24,7 +24,7 @@ foreach (var o in Option.All)
     Check(domain.IsValid(Policy.Cap) == o.Cappable && domain.IsValid(Policy.Fixed) && !domain.IsValid((Policy)19) &&
         domain.ToDescriptionString().Contains("Cap") == o.Cappable && (Policy)domain.Clamp((Policy)19) == policy.Value,
         "valid configuration rules " + o.Key);
-    Check(policy.Value == (o.Key is Key.Immunity or Key.Rescue ? Policy.Follow : Policy.Free), "fresh rule " + o.Key);
+    Check(policy.Value == Policy.Free, "fresh rule " + o.Key);
     if (o.Highlight) Check(settings.Mode(o.Key) == (o.Key == Key.Collectables ? HighlightMode.GameDefault : HighlightMode.VisibleOnly), "fresh mode " + o.Key);
 }
 Check(settings[Key.HighlightDistance] == 20, "fresh highlight range");

@@ -48,18 +48,7 @@ internal static class RuleTests
             check(child.Title.Key == (o.Indicator ? o.ViewPage : o.Page == 3 ? "page.highlights" : mod.Pages[o.Page].Title.Key), "category title " + o.Key);
             var mode = child.Items.OfType<ChoiceSetting>().Single(it => it.Label.Key == o.Label);
             var fixedRow = child.Items.SkipWhile(it => it != mode).Skip(1).First();
-            if (o.Key is Key.Immunity or Key.Rescue)
-            {
-                check(mode.Display() == "跟随房主" && guest[o.Key] == 0 && host.Allowed(o.Key, 1) == 0,
-                    "default follows disabled host " + o.Key);
-                host.Set(o, 1);
-                Sync();
-                check(guest[o.Key] == 1 && host.Allowed(o.Key, 0) == 1, "follow enabled host " + o.Key);
-                host.Set(o, 0);
-                mode.Advance();
-                mode.Advance();
-                Sync();
-            }
+            check(host.Allowed(o.Key, o.Max) == o.Normalize(o.Max), "free host accepts guest max " + o.Key);
             check(mode.Visible && mode.Display() == "房客自定", "category " + o.Key);
             check(!fixedRow.Visible && guest[o.Key] == o.Max, "guest default " + o.Key);
             mode.Advance();
@@ -245,7 +234,7 @@ internal static class RuleTests
         foreach (var o in Option.All)
         {
             var row = groups[o.Page].Child.Items.OfType<ChoiceSetting>().Single(it => it.Label.Key == o.Label);
-            check(row.Display() == (o.Key is Key.Immunity or Key.Rescue ? "跟随房主" : "房客自定"), "reset policy " + o.Key);
+            check(row.Display() == "房客自定", "reset policy " + o.Key);
         }
     }
 }

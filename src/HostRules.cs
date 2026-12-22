@@ -47,14 +47,14 @@ internal sealed partial class Settings
         };
     }
 
-    private static Policy DefaultPolicy(Key key) => key is Key.Immunity or Key.Rescue ? Policy.Follow : Policy.Free;
+    private const Policy DefaultPolicy = Policy.Free;
 
     // Manual edits must follow the same domain as the menu and receiver.
     private sealed class PolicyRange(Option option) : AcceptableValueBase(typeof(Policy))
     {
         public override bool IsValid(object value) => value is Policy mode && mode >= Policy.Free &&
             mode <= (option.Cappable ? Policy.Cap : Policy.Fixed);
-        public override object Clamp(object value) => IsValid(value) ? value : DefaultPolicy(option.Key);
+        public override object Clamp(object value) => IsValid(value) ? value : DefaultPolicy;
         public override string ToDescriptionString() =>
             "# " + string.Join(", ", Enum.GetValues<Policy>().Where(mode => IsValid(mode)));
     }
@@ -68,7 +68,7 @@ internal sealed partial class Settings
             int i = (int)o.Key;
             var name = o.Key.ToString();
             var label = o.HudMode || o.Pursuit || o.Page == 8 ? Text.Bind("config.indicator", Text[o.ViewPage], Text[o.Label]) : Text[o.Label];
-            policies[i] = config.Bind("HostRules", name, DefaultPolicy(o.Key),
+            policies[i] = config.Bind("HostRules", name, DefaultPolicy,
                 new ConfigDescription(string.Empty, new PolicyRange(o)));
             fixedValues[i] = config.Bind("HostValues", name, o.Default,
                 new ConfigDescription(string.Empty, new AcceptableValueRange<float>(o.Min, o.Max)));
@@ -111,7 +111,7 @@ internal sealed partial class Settings
                 ? [free, off, follow, Text["rule.fixed"], Text["rule.cap"]]
                 : [free, off, follow, Text["rule.fixed"]];
             child.AddChoice(label, choices,
-                (int)DefaultPolicy(o.Key), () => (int)ModeForRow(),
+                (int)DefaultPolicy, () => (int)ModeForRow(),
                 index => { if (Editable()) policies[i].Value = (Policy)index; });
             child.ConfigureLast(null, Editable, locked);
             AddValue(child, o, Text.Bind("rule.value", label), () => remote?[i].Value ?? o.Normalize(fixedValues[i].Value),

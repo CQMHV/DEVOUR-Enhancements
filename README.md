@@ -148,7 +148,7 @@ Configure **Multiplayer rules → All settings** before hosting. Choose **Per se
 
 | Policy | Guest experience |
 | --- | --- |
-| Guest choice | Use personal settings. This is the default except for non-lethal damage immunity and self-revive, which default to **Match host**. |
+| Guest choice | Use personal settings. This is the default for every individual rule. The host can leave a feature off and still allow guests to use it. Existing saved rules are preserved. |
 | Disable | Restore ordinary game behavior or disable the extra indicator. Disabling width alone locks the default width. |
 | Match host | Follow changes to the host's personal value. |
 | Fixed value | Set a separate locked value for participating guests. |

@@ -175,7 +175,7 @@ internal static partial class SupplyTests
         other.entity.IsAttached = true;
         other.state.CarryObjectName = "";
         other.Crawling = true;
-        host.Set(Option.All[(int)Key.Rescue], 1);
+        check(!host.Flag(Key.Rescue) && host.Allowed(Key.Rescue, 1) == 1, "guest rescue independent of host toggle");
         for (int i = 0; i < 20; i++)
         {
             Tick(owner);
