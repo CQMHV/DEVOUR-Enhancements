@@ -114,7 +114,7 @@ internal static class ProgressTests
         var target = new ProgressTarget(root, root, shape, new(ProgressKind.Burn, .3f));
         var layout = new ProgressLayout();
         layout.Begin(1280, 720, true);
-        bool At(Vector3 point) => target.Project(camera, 1, bodies, out var v) && v == point &&
+        bool At(Vector3 point) => target.Project(camera, 1, bodies, out var v, out _) && v == point &&
             layout.Place(v, out var position, target.Monster) && position == new Vector2(point.x * 1280, point.y * 720);
         check(At(skin.bounds.center), "flying enemy tracks mesh instead of ground collider");
         skin.bounds = new(new(.4f, .3f, 1), Vector3.one);
@@ -146,7 +146,7 @@ internal static class ProgressTests
         Time.unscaledTime += .6f;
         check(At(chest.position), "VRM chest on original rig");
         avatar.enabled = false;
-        check(!target.Project(camera, 1, bodies, out _), "no captive or ground marker");
+        check(!target.Project(camera, 1, bodies, out _, out _), "no captive or ground marker");
         skin.forceRenderingOff = false;
         check(At(bone.position), "native restored");
         foreach (int width in new[] { 800, 1280, 1920, 3440 })
@@ -225,7 +225,7 @@ internal static class ProgressTests
         boss.transform.position = new(.5f, .5f, 2);
         Physics.Obstacle = _ => new Collider();
         Skin(boss.transform, boss.transform.position);
-        check(!target.Project(new Camera(), 1, new ProgressBodies(), out _) && Plugin.Messages.Last().Contains("hud=occluded"), "occlusion logged");
+        check(!target.Project(new Camera(), 1, new ProgressBodies(), out _, out _) && Plugin.Messages.Last().Contains("hud=occluded"), "occlusion logged");
         Physics.Obstacle = null;
         Time.unscaledTime += .51f;
         Read();
@@ -347,13 +347,13 @@ internal static class ProgressTests
         check(Active().Length == 0, "only gameplay camera");
         Tick();
         var bars = Active();
-        check(bars.Length == 2 && Label(bars[0], "Action").text == "倒地风险" && Label(bars[0], "Amount").text == "36%" &&
-            Label(bars[1], "Amount").text == "25%", "two rings in native canvas");
+        check(bars.Length == 2 && Label(bars[1], "Action").text == "倒地风险" && Label(bars[1], "Amount").text == "36%" &&
+            Label(bars[0], "Amount").text == "25%", "two rings in native canvas");
         check(fill.fillAmount == .38f && bg.fillAmount == 0 && fill.raycastTarget &&
             !GameObject.Widgets.Where(o => o.Name == "Image copy").Any(o => o.GetComponent<Image>().raycastTarget) &&
-            !Label(bars[0], "Amount").raycastTarget, "native fill and input unaffected");
-        var self = (RectTransform)bars[0].transform;
-        var world = (RectTransform)bars[1].transform;
+            !Label(bars[1], "Amount").raycastTarget, "native fill and input unaffected");
+        var self = (RectTransform)bars[1].transform;
+        var world = (RectTransform)bars[0].transform;
         var p = world.anchoredPosition;
         player.Camera.transform.position = new(.1f, 0, 0);
         Tick();
@@ -370,7 +370,7 @@ internal static class ProgressTests
         var special = LocalizationApi.LanguageFont = new Font();
         LocalizationApi.Publish("english", true);
         Tick();
-        check(Label(bars[0], "Action").text == "Knockout risk" && Label(bars[1], "Action").font == special,
+        check(Label(bars[1], "Action").text == "Knockout risk" && Label(bars[0], "Action").font == special,
             "live HUD translation and font change");
         LocalizationApi.LanguageFont = null;
         LocalizationApi.Publish("chinese", true);
@@ -380,7 +380,7 @@ internal static class ProgressTests
         ui.Open = false;
         Tick();
         check(Active().Length == 2 && GameObject.Widgets.Count == allocated &&
-            Label(bars[1], "Action").font == nativeText.font, "pool and native font restored");
+            Label(bars[0], "Action").font == nativeText.font, "pool and native font restored");
         web.entity.IsAttached = false;
         owner.poisonAttribute.Value = 0;
         Tick();
@@ -414,6 +414,26 @@ internal static class ProgressTests
         Tick();
         check(RingAt("75%") == new Vector2(.51f * 1280, 360) && RingAt("25%") == new Vector2(.49f * 1280, 360),
             "crossing minions retain their own percentages after a change in draw order");
+        var layer = Active()[0].transform.parent;
+        check(layer.GetSiblingIndex() == 0, "progress behind other HUD siblings");
+        layer.SetSiblingIndex(5);
+        left.bounds = new(new(.5f, .5f, 3), Vector3.one);
+        right.bounds = new(new(.5f, .5f, .5f), Vector3.one);
+        owner.poisonAttribute.Value = 36;
+        Tick();
+        string[] Order() => Active().Select(o => Label(o, "Amount").text).ToArray();
+        check(layer.GetSiblingIndex() == 0 && Order().SequenceEqual(new[] { "75%", "无需镇静", "25%", "36%" }),
+            "far to near then self, even after another HUD moves the layer");
+        BehaviorManager.instance.BehaviorTrees.Reverse();
+        Tick();
+        check(Order().SequenceEqual(new[] { "75%", "无需镇静", "25%", "36%" }), "discovery order ignored");
+        (left.bounds, right.bounds) = (right.bounds, left.bounds);
+        Camera.onPreRender.Invoke(player.Camera);
+        check(Order().SequenceEqual(new[] { "25%", "无需镇静", "75%", "36%" }), "change depth between samples");
+        owner.poisonAttribute.Value = 0;
+        left.bounds = new(new(.51f, .5f, 1), Vector3.one);
+        right.bounds = new(new(.49f, .5f, 1), Vector3.one);
+        Tick();
         player.Camera.transform.position = new(.25f, .25f, 0);
         Camera.onPreRender.Invoke(player.Camera);
         check(RingAt("无需镇静") == new Vector2(320, 180) &&

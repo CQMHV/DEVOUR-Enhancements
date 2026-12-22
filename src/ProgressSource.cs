@@ -12,9 +12,10 @@ internal readonly record struct ProgressTarget(Transform Root, Transform Anchor,
 {
     internal bool Monster => Value.Hint || Value.Kind is ProgressKind.Burn or ProgressKind.Calm;
 
-    internal bool Project(Camera camera, int obstacles, ProgressBodies bodies, out Vector3 viewport)
+    internal bool Project(Camera camera, int obstacles, ProgressBodies bodies, out Vector3 viewport, out float distanceSquared)
     {
         viewport = default;
+        distanceSquared = 0;
         if (!Root || !Root.gameObject.activeInHierarchy || !Anchor) { Trace?.Hud("inactive"); return false; }
         if (AimRange > 0)
         {
@@ -30,6 +31,7 @@ internal readonly record struct ProgressTarget(Transform Root, Transform Anchor,
             if (!bodies.Center(Root, camera.cullingMask, out center)) { Trace?.Hud("no-body"); return false; }
         }
         else center = Shape && Shape.enabled && Shape.gameObject.activeInHierarchy ? Shape.bounds.center : Anchor.position;
+        distanceSquared = (center - camera.transform.position).sqrMagnitude;
         viewport = camera.WorldToViewportPoint(center);
         if (viewport.z <= 0 || viewport.x < 0 || viewport.x > 1 || viewport.y < 0 || viewport.y > 1)
         {

@@ -20,6 +20,9 @@ internal sealed class ProgressHud : IDisposable
     private readonly ProgressLayout layout = new();
     private readonly ProgressBodies bodies = new();
     private readonly List<Ring> rings = new();
+    private readonly List<Pending> pending = new();
+    private enum Layer { Monster, Other, Self }
+    private readonly record struct Pending(Vector2 Position, ProgressValue Value, Layer Layer, float DistanceSquared, int Id);
     private readonly Callback render;
     private SurvivalMessageMonitor monitor;
     private RectTransform root;
@@ -102,28 +105,44 @@ internal sealed class ProgressHud : IDisposable
                 rings.Clear();
                 used = 0;
                 root = Rect(monitor.transform.parent, "Action progress");
-                root.SetSiblingIndex(monitor.transform.GetSiblingIndex());
                 root.anchorMin = Vector2.zero;
                 root.anchorMax = Vector2.one;
                 root.sizeDelta = root.anchoredPosition = Vector2.zero;
             }
+            // Keep all rings behind the native HUD and navigation, even after UI rebuilds.
+            if (root.GetSiblingIndex() != 0) root.SetSiblingIndex(0);
             lastRender = Time.frameCount;
             var rect = root.rect;
             if (rect.width < 2 * ProgressLayout.Width || rect.height < 3 * ProgressLayout.Height) { Hidden("canvas-too-small"); return; }
             bool action = monitor.m_LongInteractIcon.fillAmount > 0 ||
                 (ui.m_beingRevivedIcon && ui.m_beingRevivedIcon.fillAmount > 0);
             layout.Begin(rect.width, rect.height, action);
-            int count = 0;
+            pending.Clear();
             for (int i = 0; i < source.Self.Count; i++)
-                Show(count++, layout.Self(i, source.Self.Count), source.Self[i], true);
+                pending.Add(new(layout.Self(i, source.Self.Count), source.Self[i], Layer.Self, 0, i));
             foreach (var target in source.Targets)
             {
-                if (!target.Project(camera, Owner.obstaclesLayerMask, bodies, out var viewport)) continue;
+                if (!target.Project(camera, Owner.obstaclesLayerMask, bodies, out var viewport, out float distanceSquared)) continue;
                 if (!layout.Place(viewport, out var position, target.Monster)) { target.Trace?.Hud("no-space"); continue; }
-                Show(count++, position, target.Value, false);
+                pending.Add(new(position, target.Value, target.Monster ? Layer.Monster : Layer.Other,
+                    distanceSquared, target.Root.GetInstanceID()));
                 target.Trace?.Hud("shown");
             }
-            Hide(count);
+            // Pool order is canvas order. Draw distant monsters first, then nearby
+            // monsters, teammates/obstacles and finally the local player.
+            pending.Sort(static (a, b) =>
+            {
+                int layer = (int)a.Layer - (int)b.Layer;
+                if (layer != 0) return layer;
+                int distance = b.DistanceSquared.CompareTo(a.DistanceSquared);
+                return distance != 0 ? distance : a.Id.CompareTo(b.Id);
+            });
+            for (int i = 0; i < pending.Count; i++)
+            {
+                var item = pending[i];
+                Show(i, item.Position, item.Value, item.Layer == Layer.Self);
+            }
+            Hide(pending.Count);
         }
         catch (Exception ex)
         {

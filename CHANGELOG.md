@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Draw progress rings below the HUD, with nearer monsters above distant ones and personal progress above all target rings.
 - Center progress rings on their monsters, including during crowded UV encounters and near the screen edges.
 - Keep valid boss chase routes visible during continuous replanning. Resolve child targets to their player and discard paths belonging to the previous target.
 - Add up to ten carry slots with independent stack limits. Switch with the mouse wheel or number row and store one offering with its original state. Show all items and counts below the original held item, including a quarter-size icon for the selected item.
