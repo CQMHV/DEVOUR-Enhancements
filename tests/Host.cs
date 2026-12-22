@@ -464,7 +464,8 @@ internal partial class CharacterLoader : MonoBehaviour
 }
 internal partial class NolanBehaviour : UnityEngine.Object
 {
-    public bool Crawling, Knockout;
+    public bool Crawling, Knockout, InVent;
+    public bool IsInVent() => InVent;
     public State purgatoryState = new();
     public bool IsCrawling() => Crawling;
     public bool IsBeingKnockedOut() => Knockout;

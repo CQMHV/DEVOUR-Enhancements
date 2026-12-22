@@ -120,7 +120,8 @@ internal class Emote
 internal class DevourInput : MonoBehaviour
 {
     public bool Held { get; set; }
-    public bool GetButton(string key) => key == "Action" && Held;
+    public bool SprintHeld { get; set; }
+    public bool GetButton(string key) => key == "Change Speeds" ? SprintHeld : key == "Action" && Held;
 }
 
 internal partial class NolanBehaviour

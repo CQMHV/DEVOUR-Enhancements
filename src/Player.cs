@@ -79,11 +79,8 @@ internal sealed class Player(Settings settings)
             var owner = p.Owner;
             if (!owner || !owner.isActiveAndEnabled || !Local(p.binding) ||
                 p.binding.behaviour != owner || owner.locomotion != __instance) return;
-            var crouch = owner.heightChangeAbility;
-            var sprint = owner.speedChangeAbility;
-            var mode = Rules.Ground(crouch != null && crouch.IsActive, sprint != null && sprint.IsActive);
-            var ground = p.Multiplier(mode);
-            var air = p.Multiplier(Key.Air);
+            var ground = p.GroundMultiplier(owner);
+            var air = p.AirMultiplier;
             if (ground == 1 && air == 1) return;
             p.applying = true;
             __state.Player = p;
@@ -107,7 +104,31 @@ internal sealed class Player(Settings settings)
         }
     }
 
-    private float Multiplier(Key key) => settings[key];
+    private float AirMultiplier => settings[Key.Air];
+
+    private float GroundMultiplier(NolanBehaviour owner)
+    {
+        if (owner.purgatoryState?.Active != true)
+        {
+            if (owner.IsCrawling()) return HeldSpeed(owner, Key.CrawlSpeed, Key.CrawlSprint);
+            if (owner.IsInVent()) return HeldSpeed(owner, Key.VentSpeed, Key.VentSprint);
+        }
+        if (owner.heightChangeAbility?.IsActive == true) return HeldSpeed(owner, Key.Crouch, Key.CrouchSprint);
+        // SpeedChange already doubles movement input. Apply only the relative correction.
+        float speed = settings[Key.StandingWalk];
+        return owner.speedChangeAbility?.IsActive == true
+            ? speed * (settings[Key.StandingSprint] / Rules.NativeSprintFactor) : speed;
+    }
+
+    // These postures disable the native SpeedChange ability. Read the bound
+    // action directly without enabling the ability or changing the posture.
+    private float HeldSpeed(NolanBehaviour owner, Key movement, Key sprint)
+    {
+        float speed = settings[movement];
+        float factor = settings[sprint];
+        return factor != 1 && owner.devourInput && owner.devourInput.GetButton("Change Speeds")
+            ? speed * factor : speed;
+    }
 
     // Harmony finalizer also runs when the original calculation throws.
     internal static void AfterMotor(CharacterLocomotion __instance, ref MotorState __state)

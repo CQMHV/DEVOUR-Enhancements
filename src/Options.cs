@@ -9,7 +9,7 @@ internal enum CalmHintMode { Off, UV, Aim }
 internal enum Key
 {
     Brightness, Range, Angle, Red, Green, Blue, UV,
-    Walk, Sprint, Crouch, Air, Jump,
+    StandingWalk, StandingSprint, Crouch, CrouchSprint, VentSpeed, VentSprint, CrawlSpeed, CrawlSprint, Air, Jump,
     Grain, Aberration, Depth, Distortion, Vignette, Bloom, MotionBlur, RadialBlur, ShadowLift, HighlightCompression,
     Items, Keys, Collectables, Offerings, Teammates, Bosses, Minions, HighlightDistance,
     BossOutlineWidth, MinionOutlineWidth, TeammateOutlineWidth,
@@ -46,10 +46,11 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
     public bool HasRule => !OutlineWidth;
     public bool OutlineWidth => Key is Key.BossOutlineWidth or Key.MinionOutlineWidth or Key.TeammateOutlineWidth;
     public int Page => Key >= Key.SceneMode ? 8 : Key >= Key.Radar ? 7 : Indicator ? 6 : Key == Key.Drain ? 0 : Key >= Key.Immunity ? 5 :
-        Progress || Key == Key.CalmHint ? 4 : Key >= Key.Items ? 3 : Key >= Key.Grain ? 2 : Key >= Key.Walk ? 1 : 0;
+        Progress || Key == Key.CalmHint ? 4 : Key >= Key.Items ? 3 : Key >= Key.Grain ? 2 : Key >= Key.StandingWalk ? 1 : 0;
     public float Default => Key switch
     {
         Key.ShadowLift or Key.HighlightCompression or Key.Slots => 0,
+        Key.StandingSprint => Rules.NativeSprintFactor,
         Key.CalmHint => (int)CalmHintMode.Aim,
         Key.SceneMode => (int)RouteMode.Off,
         >= Key.ScenePursuitRoute and <= Key.ScenePulse => 1,
@@ -80,9 +81,14 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
         new(Key.Green, 0, 2, .05f),
         new(Key.Blue, 0, 2, .05f),
         new(Key.UV, .1f, 5, .1f),
-        new(Key.Walk, .1f, 5, .1f),
-        new(Key.Sprint, .1f, 5, .1f),
+        new(Key.StandingWalk, .1f, 5, .1f),
+        new(Key.StandingSprint, 1, 10, .1f),
         new(Key.Crouch, .1f, 5, .1f),
+        new(Key.CrouchSprint, 1, 10, .1f),
+        new(Key.VentSpeed, .1f, 5, .1f),
+        new(Key.VentSprint, 1, 10, .1f),
+        new(Key.CrawlSpeed, .1f, 5, .1f),
+        new(Key.CrawlSprint, 1, 10, .1f),
         new(Key.Air, .1f, 5, .1f),
         new(Key.Jump, .1f, 10, .1f),
         new(Key.Grain),
@@ -151,7 +157,7 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
 
 internal static class Rules
 {
-    public static Key Ground(bool crouch, bool sprint) => crouch ? Key.Crouch : sprint ? Key.Sprint : Key.Walk;
+    public const float NativeSprintFactor = 2f;
     public static bool Local(bool hasControl, bool owner, bool controlled) => hasControl || (owner && !controlled);
     public static float Cone(float angle, float multiple) => multiple == 1 ? angle : Math.Clamp(angle * multiple, 1, 179);
 }

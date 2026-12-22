@@ -186,8 +186,8 @@ internal static class RuleTests
             string valid = policies[property];
             string prefix = valid[..(valid.LastIndexOf('-') + 1)];
             byte[] payload = Convert.FromBase64String(valid[prefix.Length..]);
-            check(payload.Length == 5 + 2 * governed.Length && prefix.StartsWith("9-"), "current rule schema");
-            foreach (var invalid in new[] { "5-" + valid[2..], valid + "!", valid[..^4], prefix + "%%%" })
+            check(payload.Length == 5 + 2 * governed.Length && prefix.StartsWith("12-"), "current rule schema");
+            foreach (var invalid in new[] { "invalid-" + valid[(valid.IndexOf('-') + 1)..], valid + "!", valid[..^4], prefix + "%%%" })
             {
                 policies[property] = invalid;
                 Poll(false);
@@ -196,7 +196,7 @@ internal static class RuleTests
                 Poll(false);
             }
             int Index(Key key) => Array.FindIndex(governed, o => o.Key == key);
-            foreach (var (slot, value) in new[] { (1 + 2 * Index(Key.Walk), (byte)Policy.Cap),
+            foreach (var (slot, value) in new[] { (1 + 2 * Index(Key.StandingWalk), (byte)Policy.Cap),
                 (1 + 2 * Index(Key.CompassBosses), (byte)99), (2 + 2 * Index(Key.CompassBosses), (byte)4),
                 (2 + 2 * Index(Key.CompassDistance), (byte)20) })
             {
@@ -240,7 +240,7 @@ internal static class RuleTests
         check(host.Allowed(Key.Stack, 21) == 1 && host.Allowed(Key.Rescue, 1) == 0, "server enforces disabled");
         check(rows.Count(r => r.Visible) == 1 && !guest.AnyProgress && !guest.AnyItems && !guest.AnyActors &&
             !guest.CompassView.Enabled && !guest.RadarView.Enabled && !guest.SceneEnabled &&
-            !guest.AnyEffects && !guest.AnyLight && guest[Key.Sprint] == 1, "all disabled");
+            !guest.AnyEffects && !guest.AnyLight && guest[Key.StandingSprint] == 2 && guest[Key.StandingWalk] == 1 && guest[Key.VentSpeed] == 1 && guest[Key.CrawlSpeed] == 1, "all disabled");
         check(Option.All.Where(o => o.OutlineWidth).All(o => guest[o.Key] == o.Max), "disable all preserves local widths");
         var props = room.Players[1].CustomProperties;
         string key = props.Keys.Single();

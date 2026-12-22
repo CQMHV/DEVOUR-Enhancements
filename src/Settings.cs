@@ -76,7 +76,7 @@ internal sealed partial class Settings : IDisposable
                 entries.Add((values[i], option switch
                 {
                     { Key: Key.HighlightDistance } => Text["config.distance"],
-                    { Key: Key.Stack or Key.Slots or Key.ShadowLift or Key.HighlightCompression } => label,
+                    { Key: Key.StandingSprint or Key.CrouchSprint or Key.VentSprint or Key.CrawlSprint or Key.Stack or Key.Slots or Key.ShadowLift or Key.HighlightCompression } => label,
                     { OutlineWidth: true } => Text.Bind("config.outlineWidth", label),
                     _ => Text.Bind("config.multiplier", label)
                 }));

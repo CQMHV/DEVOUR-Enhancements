@@ -38,14 +38,14 @@ Missing a dependency prevents the plugin from loading. The settings follow the g
 | Category | Controls |
 | --- | --- |
 | Flashlight | Brightness, range, angle, red, green, blue, UV brightness and UV drain |
-| Movement and jump | Walk, sprint, crouch, air control and jump force |
+| Movement and jump | Separate movement and sprint multipliers for standing, crouching, vents and downed crawling, plus air control and jump force |
 | Visual effects | Adjust shadow lift and highlight compression independently (0–100%, both off by default). Disable grain, chromatic aberration, depth of field, distortion, vignette, bloom, motion blur or radial blur individually |
 | Entity indicators | Highlights, tactical compass, radar minimap, world routes and seven shared colors |
 | Action progress | Personal and teammate injuries and restraints, boss calming, UV damage to minions, obstacle destruction and calm status |
 | Survival | Gradual damage protection, stack limit, backpack slots, co-op self-revive and keyless doors |
 | Environment settings | Separate boss and minion movement speeds |
 
-A multiplier of 1 preserves the game value. Ground movement uses crouch, sprint or walk in that order. The plugin scales acceleration during each motor calculation. Collisions, inertia and network corrections still affect speed. Light adjustments apply during local camera rendering. UV brightness leaves range and battery use unchanged. **UV drain** separately ranges from no drain to 2× and never replenishes spent energy.
+Each sprint multiplier ranges from 1× to 10× in 0.1× steps and applies to the corresponding movement speed. Standing sprint uses the native sprint action and defaults to 2× including the game’s boost. Hold the mapped sprint button while crouching, moving through vents or crawling when downed. These three multipliers default to 1× for unchanged speed. Downed movement takes priority over vents, then crouching and standing. Purgatory ignores crawl and vent flags. The plugin scales acceleration during each motor calculation. Collisions, inertia and network corrections still affect speed. Light adjustments apply during local camera rendering. UV brightness leaves range and battery use unchanged. **UV drain** separately ranges from no drain to 2× and never replenishes spent energy.
 
 ### Entity indicators
 

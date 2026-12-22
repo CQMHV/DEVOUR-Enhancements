@@ -44,18 +44,18 @@ Check(!hold.Advance(11, 10.1f) && !hold.Advance(0, 11), "no duplicate");
 Check(config.Saves == 0, "no language published yet");
 using var handle = settings.Register("devour.enhancements");
 var mod = SettingsMenu.Mods.Single();
-var sprint = config.Entries[("Movement", "Sprint")];
+var sprint = config.Entries[("Movement", "StandingSprint")];
 var rangeBefore = sprint.Description.AcceptableValues;
 LocalizationApi.Publish("english");
 SupplyTests.Run(Check);
 Check(config.Saves == 1 && mod.Title.Value == "DEVOUR Enhancements" &&
-    sprint.Description.Description.Contains("Sprint speed"), "batch English configuration");
-settings.Set(Option.All[(int)Key.Sprint], 2.5f);
+    sprint.Description.Description.Contains("Standing sprint multiplier"), "batch English configuration");
+settings.Set(Option.All[(int)Key.StandingSprint], 2.5f);
 LocalizationApi.Publish("chinese");
-Check(config.Saves == 2 && mod.Title.Value == "辅助功能" && settings[Key.Sprint] == 2.5f &&
-    sprint.Description.Description.Contains("奔跑速度") && sprint.Description.AcceptableValues == rangeBefore,
+Check(config.Saves == 2 && mod.Title.Value == "辅助功能" && settings[Key.StandingSprint] == 2.5f &&
+    sprint.Description.Description.Contains("直立奔跑倍率") && sprint.Description.AcceptableValues == rangeBefore,
     "change language without touching settings or limits");
-Check(config.Entries.Count == 252 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
+Check(config.Entries.Count == 267 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
     "all configurations described");
 Check(config.Entries[("Highlights", "HighlightDistance")].Description.Description == "高亮显示的最大距离，单位为米。",
     "distance description applies to both highlight modes");
@@ -63,9 +63,9 @@ LocalizationApi.Publish("chinese");
 Check(config.Saves == 2, "same language does not write configuration");
 config.SaveOnConfigSet = false;
 LocalizationApi.Publish("english");
-Check(config.Saves == 2 && sprint.Description.Description.Contains("Sprint speed"), "manual save honored");
+Check(config.Saves == 2 && sprint.Description.Description.Contains("Standing sprint multiplier"), "manual save honored");
 mod.Reset();
-Check(mod.Pages.Select(p => p.Items.Count).SequenceEqual(new[] { 8, 5, 10, 6, 6, 7, 7, 2 }), "menu sections");
+Check(mod.Pages.Select(p => p.Items.Count).SequenceEqual(new[] { 8, 10, 10, 6, 6, 7, 7, 2 }), "menu sections");
 var environment = mod.Pages.Single(page => page.Title.Key == "page.environment");
 Check(environment.Title.Value == "Environment settings" &&
     environment.Items.Select(row => row.Label.Key).SequenceEqual(new[] { "match.boss", "match.minion" }) &&
@@ -216,6 +216,7 @@ foreach (var option in Option.All)
             Key.BossOutlineWidth => "6",
             Key.MinionOutlineWidth => "5",
             Key.TeammateOutlineWidth => "3",
+            Key.StandingSprint => "2x",
             _ => "1x"
         };
         if (option.Key == Key.Stack) Check(slider.Display(slider.Count) == "∞", "stack endpoint");
@@ -327,8 +328,8 @@ var jump = new Jump { Force = 3 };
 motor.Abilities = [new Ability(), jump];
 var original = motor.MotorAcceleration = new Vector3(2, 0, 3);
 motor.MotorAirborneAcceleration = new Vector3(1, 0, 1);
-Set(Key.Walk, 2);
-Set(Key.Sprint, 3);
+Set(Key.StandingWalk, 2);
+Set(Key.StandingSprint, 3);
 Set(Key.Crouch, 4);
 Set(Key.Jump, 2);
 Set(Key.Air, 3);
@@ -369,6 +370,44 @@ for (int i = 0; i < 500; i++)
 Check(motor.MotorAcceleration == original && jump.Force == 6 && motor.MotorAirborneAcceleration.x == 1, "no stacking");
 owner.speedChangeAbility.IsActive = true;
 Sample(3, 3, "sprint without Update");
+Set(Key.StandingWalk, 1.2f);
+Set(Key.StandingSprint, 4);
+Sample(2.4f, 3, "base times sprint divided by native factor");
+Set(Key.StandingSprint, 2);
+Sample(1.2f, 3, "native sprint retains base scaling");
+Set(Key.StandingWalk, 1);
+Sample(1, 3, "native sprint is unchanged at defaults");
+Set(Key.VentSpeed, 1.5f);
+Set(Key.CrawlSpeed, 2.5f);
+owner.InVent = true;
+owner.heightChangeAbility.IsActive = true;
+Sample(1.5f, 3, "vent overrides crouch");
+owner.Crawling = true;
+Sample(2.5f, 3, "downed in a vent");
+owner.heightChangeAbility.IsActive = false;
+owner.purgatoryState.Active = true;
+Sample(1, 3, "purgatory ignores stale crawl and vent flags");
+owner.purgatoryState.Active = false;
+owner.InVent = false;
+Sample(2.5f, 3, "return downed");
+owner.speedChangeAbility.IsActive = false;
+owner.devourInput.SprintHeld = true;
+Sample(2.5f, 3, "downed sprint defaults to normal crawl");
+Set(Key.CrawlSprint, 2);
+Set(Key.VentSprint, 3);
+Set(Key.CrouchSprint, 1.5f);
+owner.InVent = true;
+owner.heightChangeAbility.IsActive = true;
+Sample(5, 3, "downed sprint overrides vent and crouch");
+owner.Crawling = false;
+Sample(4.5f, 3, "vent sprint overrides crouch");
+owner.InVent = false;
+Sample(6, 3, "crouch sprint without native speed change");
+owner.devourInput.SprintHeld = false;
+Sample(4, 3, "release sprint restores crouch speed");
+owner.speedChangeAbility.IsActive = true;
+Set(Key.StandingWalk, 2);
+Set(Key.StandingSprint, 3);
 owner.heightChangeAbility.IsActive = true;
 Sample(4, 3, "crouch priority");
 Set(Key.Crouch, 1);
