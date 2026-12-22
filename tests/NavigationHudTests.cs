@@ -310,6 +310,68 @@ internal static class NavigationHudTests
             MapIcons().First().rectTransform.anchoredPosition.x > 0 && MapIcons().First().rectTransform.anchoredPosition.y > 0 &&
             MapIcons().ElementAt(1).rectTransform.anchoredPosition.y - MapIcons().First().rectTransform.anchoredPosition.y == 25,
             "radar includes proximity alerts");
+        var pingPage = mod.Pages[3].Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.pings").Child;
+        ToggleSetting PingToggle(string key) => pingPage.Items.OfType<ToggleSetting>().Single(t => t.Label.Key == "ping." + key);
+        var pingDuration = pingPage.Items.OfType<SliderSetting>().Single(x => x.Label.Key == "ping.duration");
+        check(settings.PingDuration == 15 && pingDuration.Count == 119 && pingDuration.Display(14) == "15 s",
+            "ping duration defaults and slider scale");
+        pingDuration.Change(119);
+        check(settings.PingDuration == 120, "two minute maximum");
+        pingDuration.Change(0);
+        check(settings.PingDuration == 1, "one second minimum");
+        pingDuration.Reset();
+        check(settings.PingDuration == 15, "restore ping duration");
+        var surface = new Collider();
+        var self = new Collider();
+        self.transform.Parent = owner.transform;
+        var location = player.Camera.transform.position + new Vector3(.45f, .5f, 8);
+        var savedRays = Physics.Rays;
+        Physics.Rays = _ => [
+            new() { collider = self, point = default, distance = .1f },
+            new() { collider = surface, point = location + Vector3.up, distance = 9 },
+            new() { collider = surface, point = location, distance = 8.03f }];
+        void Click()
+        {
+            Input.Digit = KeyCode.Mouse2;
+            Tick();
+            Input.Digit = KeyCode.None;
+        }
+        bool World() => GameObject.Widgets.Any(g => g.Name == "World pings" && g && g.activeInHierarchy);
+        int priorCompass = Icons().Count(), priorRadar = MapIcons().Count();
+        ui.Open = true;
+        Click();
+        ui.Open = false;
+        Tick();
+        check(!World(), "middle mouse ignored over menus");
+        Click();
+        check(World() && Icons().Count() == priorCompass + 1 && MapIcons().Count() == priorRadar + 1,
+            "center ray ping appears in all views");
+        PingToggle("radar").Advance();
+        Tick();
+        check(World() && Icons().Count() == priorCompass + 1 && MapIcons().Count() == priorRadar, "independent radar ping");
+        PingToggle("compass").Advance();
+        Tick();
+        check(World() && Icons().Count() == priorCompass, "independent compass ping");
+        PingToggle("walls").Advance();
+        var wall = new Collider();
+        Physics.Rays = _ => [new() { collider = wall, distance = 2, point = new(0, 0, 2) }];
+        Tick();
+        check(!World(), "solid wall hides ping");
+        PingToggle("walls").Reset();
+        Tick();
+        check(World(), "wall setting applies to an existing ping");
+        Set(Key.Compass, 0);
+        Set(Key.Radar, 0);
+        Click();
+        check(World(), "world ping independent of both navigation layers");
+        Click();
+        check(!World(), "second click cancels ping");
+        Set(Key.Compass, 1);
+        Set(Key.Radar, 1);
+        PingToggle("compass").Reset();
+        PingToggle("radar").Reset();
+        Physics.Rays = savedRays;
+        Tick();
         var originalRadar = MapIcons().First().rectTransform.anchoredPosition;
         var supplyUI = SupplyTests.Interface();
         supplyUI.heldItemCanvasGroup.transform.SetParent(bounds, false);

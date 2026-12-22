@@ -87,6 +87,7 @@ internal sealed partial class Settings : IDisposable
         CompassStyle = new ViewStyle(config, entries, "Compass");
         RadarStyle = new ViewStyle(config, entries, "Radar");
         BindRadar(config, entries);
+        BindPings(config, entries);
         BindRoutes(config, entries);
         BindRules(config, entries);
         descriptions = ConfigDescriptions.Bind(entries.ToArray());
@@ -183,6 +184,7 @@ internal sealed partial class Settings : IDisposable
             page.AddSubpage(Text["page.compass"], child => AddCompass(child, row, personal));
             page.AddSubpage(Text["page.radar"], child => AddRadar(child, row, personal));
             page.AddSubpage(Text["page.routes"], child => AddRoutes(child, row, personal));
+            if (personal) page.AddSubpage(Text["page.pings"], AddPings);
             if (personal) page.AddSubpage(Text["page.colors"], AddColors);
         });
         add(Text["page.progress"], page => Rows(page, 4));

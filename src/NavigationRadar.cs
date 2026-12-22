@@ -76,6 +76,15 @@ internal sealed partial class NavigationHud
             if (item.Count > 1)
                 radar.Label(Numbers[Math.Min(item.Count, 359)], item.X + 22 * side, item.Y + 2, 20, 11, white);
         }
+        if (settings.PingRadar)
+            foreach (var ping in pings.Visible)
+            {
+                var b = Bearing.From(player.Owner.transform.position, ping.Point, tracker.Yaw);
+                if (b.Radius > range) continue;
+                var (px, py) = NavigationLayout.Polar(north ? b.Yaw : b.Angle, radius * b.Radius / range);
+                var tint = ping.Color;
+                radar.Image(Glyph.Ping, px, py + 7, 13, 16, new Color(tint.r, tint.g, tint.b, alpha));
+            }
         radar.End();
     }
 }

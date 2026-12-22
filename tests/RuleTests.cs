@@ -49,7 +49,7 @@ internal static class RuleTests
             page.Items.OfType<SubpageSetting>().Single(it => it.Label.Key == name).Child;
         var indicators = groups[3].Child;
         check(indicators.Items.Select(s => s.Label.Key).SequenceEqual(
-            mod.Pages[3].Items.Where(s => s.Label.Key != "page.colors").Select(s => s.Label.Key)),
+            mod.Pages[3].Items.Where(s => s.Label.Key is not ("page.colors" or "page.pings")).Select(s => s.Label.Key)),
             "indicator subpages preserve home order without colors");
         var compass = Sub(indicators, "page.compass");
         var radar = Sub(indicators, "page.radar");

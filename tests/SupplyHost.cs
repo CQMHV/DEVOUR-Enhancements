@@ -22,7 +22,8 @@ namespace HarmonyLib
 
 namespace UnityEngine
 {
-    internal enum KeyCode { None, Alpha0 = 48, Alpha1, Alpha2, Alpha3, Alpha4, Alpha5, Alpha6, Alpha7, Alpha8, Alpha9 }
+    internal enum KeyCode { None, Mouse2, Alpha0 = 48, Alpha1, Alpha2, Alpha3, Alpha4, Alpha5, Alpha6, Alpha7, Alpha8, Alpha9 }
+    internal static class Application { public static bool isFocused { get; set; } = true; }
     internal static class Input
     {
         public static Vector2 mouseScrollDelta { get; set; }

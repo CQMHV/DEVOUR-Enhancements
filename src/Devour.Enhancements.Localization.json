@@ -1,5 +1,12 @@
 {
     "english": {
+        "ping.duration": "Ping duration",
+        "unit.seconds": " s",
+        "page.pings": "Pings",
+        "ping.enable": "Middle mouse ping",
+        "ping.walls": "Show through walls",
+        "ping.compass": "Show on compass",
+        "ping.radar": "Show on radar",
         "page.environment": "Environment settings",
         "match.doors": "Unlock doors without keys",
         "match.boss": "Boss speed",
@@ -152,6 +159,13 @@
         "rule.effective": "{0} · Active {1}"
     },
     "japanese": {
+        "ping.duration": "ピンの表示時間",
+        "unit.seconds": "秒",
+        "page.pings": "ピン",
+        "ping.enable": "マウス中ボタンでピンを立てる",
+        "ping.walls": "壁越しに表示",
+        "ping.compass": "コンパスに表示",
+        "ping.radar": "レーダーに表示",
         "page.environment": "環境設定",
         "match.doors": "鍵なしでドアを解錠",
         "match.boss": "ボスの移動速度",
@@ -304,6 +318,13 @@
         "view.opacity": "不透明度"
     },
     "chinese": {
+        "ping.duration": "标点持续时长",
+        "unit.seconds": " 秒",
+        "page.pings": "标点",
+        "ping.enable": "鼠标中键标点",
+        "ping.walls": "穿墙显示",
+        "ping.compass": "在罗盘上显示",
+        "ping.radar": "在雷达上显示",
         "page.environment": "环境设置",
         "match.doors": "无钥匙开门",
         "match.boss": "主怪移速",
@@ -456,6 +477,13 @@
         "rule.effective": "{0} · 生效 {1}"
     },
     "russian": {
+        "ping.duration": "Длительность метки",
+        "unit.seconds": " с",
+        "page.pings": "Метки",
+        "ping.enable": "Метка средней кнопкой мыши",
+        "ping.walls": "Показывать сквозь стены",
+        "ping.compass": "Показывать на компасе",
+        "ping.radar": "Показывать на радаре",
         "page.environment": "Настройки окружения",
         "match.doors": "Открывать замки без ключей",
         "match.boss": "Скорость босса",
@@ -608,6 +636,13 @@
         "view.opacity": "Непрозрачность"
     },
     "polish": {
+        "ping.duration": "Czas wyświetlania znacznika",
+        "unit.seconds": " s",
+        "page.pings": "Znaczniki",
+        "ping.enable": "Oznacz środkowym przyciskiem myszy",
+        "ping.walls": "Pokazuj przez ściany",
+        "ping.compass": "Pokazuj na kompasie",
+        "ping.radar": "Pokazuj na radarze",
         "page.environment": "Ustawienia otoczenia",
         "match.doors": "Odblokuj wszystkie drzwi",
         "match.boss": "Prędkość bossa",
@@ -760,6 +795,13 @@
         "view.opacity": "Krycie"
     },
     "german": {
+        "ping.duration": "Anzeigedauer der Markierung",
+        "unit.seconds": " s",
+        "page.pings": "Markierungen",
+        "ping.enable": "Mit mittlerer Maustaste markieren",
+        "ping.walls": "Durch Wände anzeigen",
+        "ping.compass": "Auf dem Kompass anzeigen",
+        "ping.radar": "Auf dem Radar anzeigen",
         "page.environment": "Umgebungseinstellungen",
         "match.doors": "Alle Türen entriegeln",
         "match.boss": "Tempo des Bosses",
@@ -912,6 +954,13 @@
         "view.opacity": "Deckkraft"
     },
     "spanish-sp": {
+        "ping.duration": "Duración del marcador",
+        "unit.seconds": " s",
+        "page.pings": "Marcadores",
+        "ping.enable": "Marcar con el botón central del ratón",
+        "ping.walls": "Mostrar a través de paredes",
+        "ping.compass": "Mostrar en la brújula",
+        "ping.radar": "Mostrar en el radar",
         "page.environment": "Ajustes del entorno",
         "match.doors": "Desbloquear todas las puertas",
         "match.boss": "Velocidad del jefe",
@@ -1064,6 +1113,13 @@
         "view.opacity": "Opacidad"
     },
     "french": {
+        "ping.duration": "Durée du marqueur",
+        "unit.seconds": " s",
+        "page.pings": "Marqueurs",
+        "ping.enable": "Marquer avec le bouton central",
+        "ping.walls": "Afficher à travers les murs",
+        "ping.compass": "Afficher sur la boussole",
+        "ping.radar": "Afficher sur le radar",
         "page.environment": "Paramètres de l’environnement",
         "match.doors": "Déverrouiller toutes les portes",
         "match.boss": "Vitesse du boss",
@@ -1216,6 +1272,13 @@
         "view.opacity": "Opacité"
     },
     "italian": {
+        "ping.duration": "Durata del segnalino",
+        "unit.seconds": " s",
+        "page.pings": "Segnalini",
+        "ping.enable": "Segna con il tasto centrale del mouse",
+        "ping.walls": "Mostra attraverso i muri",
+        "ping.compass": "Mostra sulla bussola",
+        "ping.radar": "Mostra sul radar",
         "page.environment": "Impostazioni ambiente",
         "match.doors": "Sblocca tutte le porte",
         "match.boss": "Velocità del boss",
@@ -1368,6 +1431,13 @@
         "view.opacity": "Opacità"
     },
     "korean": {
+        "ping.duration": "핑 유지 시간",
+        "unit.seconds": "초",
+        "page.pings": "핑",
+        "ping.enable": "마우스 가운데 버튼으로 핑 찍기",
+        "ping.walls": "벽 너머 표시",
+        "ping.compass": "나침반에 표시",
+        "ping.radar": "레이더에 표시",
         "page.environment": "환경 설정",
         "match.doors": "모든 문 잠금 해제",
         "match.boss": "보스 이동 속도",
@@ -1520,6 +1590,13 @@
         "view.opacity": "불투명도"
     },
     "turkish": {
+        "ping.duration": "İşaret süresi",
+        "unit.seconds": " sn",
+        "page.pings": "İşaretler",
+        "ping.enable": "Orta fare tuşuyla işaretle",
+        "ping.walls": "Duvarların arkasında göster",
+        "ping.compass": "Pusulada göster",
+        "ping.radar": "Radarda göster",
         "page.environment": "Ortam ayarları",
         "match.doors": "Tüm kapıların kilidini aç",
         "match.boss": "Baş düşman hızı",
@@ -1672,6 +1749,13 @@
         "view.opacity": "Opaklık"
     },
     "spanish-la": {
+        "ping.duration": "Duración del marcador",
+        "unit.seconds": " s",
+        "page.pings": "Marcadores",
+        "ping.enable": "Marcar con el botón central del mouse",
+        "ping.walls": "Mostrar a través de paredes",
+        "ping.compass": "Mostrar en la brújula",
+        "ping.radar": "Mostrar en el radar",
         "page.environment": "Configuración del entorno",
         "match.doors": "Desbloquear todas las puertas",
         "match.boss": "Velocidad del jefe",
@@ -1824,6 +1908,13 @@
         "view.opacity": "Opacidad"
     },
     "portuguese": {
+        "ping.duration": "Duração do marcador",
+        "unit.seconds": " s",
+        "page.pings": "Marcadores",
+        "ping.enable": "Marcar com o botão central do rato",
+        "ping.walls": "Mostrar através das paredes",
+        "ping.compass": "Mostrar na bússola",
+        "ping.radar": "Mostrar no radar",
         "page.environment": "Definições do ambiente",
         "match.doors": "Destrancar todas as portas",
         "match.boss": "Velocidade do chefe",
@@ -1976,6 +2067,13 @@
         "view.opacity": "Opacidade"
     },
     "thai": {
+        "ping.duration": "ระยะเวลาแสดงหมุด",
+        "unit.seconds": " วินาที",
+        "page.pings": "หมุด",
+        "ping.enable": "ปักหมุดด้วยปุ่มกลางเมาส์",
+        "ping.walls": "แสดงทะลุกำแพง",
+        "ping.compass": "แสดงบนเข็มทิศ",
+        "ping.radar": "แสดงบนเรดาร์",
         "page.environment": "การตั้งค่าสภาพแวดล้อม",
         "match.doors": "ปลดล็อกประตูทุกบาน",
         "match.boss": "ความเร็วบอส",
@@ -2128,6 +2226,13 @@
         "view.opacity": "ความทึบ"
     },
     "czech": {
+        "ping.duration": "Doba zobrazení značky",
+        "unit.seconds": " s",
+        "page.pings": "Značky",
+        "ping.enable": "Označit prostředním tlačítkem myši",
+        "ping.walls": "Zobrazit skrz zdi",
+        "ping.compass": "Zobrazit na kompasu",
+        "ping.radar": "Zobrazit na radaru",
         "page.environment": "Nastavení prostředí",
         "match.doors": "Odemknout všechny dveře",
         "match.boss": "Rychlost bosse",
@@ -2280,6 +2385,13 @@
         "view.opacity": "Krytí"
     },
     "hungary": {
+        "ping.duration": "Jelölés időtartama",
+        "unit.seconds": " mp",
+        "page.pings": "Jelölések",
+        "ping.enable": "Jelölés a középső egérgombbal",
+        "ping.walls": "Látható a falakon át",
+        "ping.compass": "Mutatás az iránytűn",
+        "ping.radar": "Mutatás a radaron",
         "page.environment": "Környezeti beállítások",
         "match.doors": "Minden ajtó feloldása",
         "match.boss": "Főellenség sebessége",
@@ -2432,6 +2544,13 @@
         "view.opacity": "Átlátszatlanság"
     },
     "Romanian": {
+        "ping.duration": "Durata marcajului",
+        "unit.seconds": " s",
+        "page.pings": "Marcaje",
+        "ping.enable": "Marchează cu butonul din mijloc al mouse-ului",
+        "ping.walls": "Arată prin pereți",
+        "ping.compass": "Arată pe busolă",
+        "ping.radar": "Arată pe radar",
         "page.environment": "Setări de mediu",
         "match.doors": "Deblochează toate ușile",
         "match.boss": "Viteza șefului",
@@ -2584,6 +2703,13 @@
         "view.opacity": "Opacitate"
     },
     "slovak": {
+        "ping.duration": "Trvanie značky",
+        "unit.seconds": " s",
+        "page.pings": "Značky",
+        "ping.enable": "Označiť stredným tlačidlom myši",
+        "ping.walls": "Zobraziť cez steny",
+        "ping.compass": "Zobraziť na kompase",
+        "ping.radar": "Zobraziť na radare",
         "page.environment": "Nastavenia prostredia",
         "match.doors": "Odomknúť všetky dvere",
         "match.boss": "Rýchlosť bossa",
@@ -2736,6 +2862,13 @@
         "view.opacity": "Krytie"
     },
     "dutch": {
+        "ping.duration": "Duur van markering",
+        "unit.seconds": " s",
+        "page.pings": "Markeringen",
+        "ping.enable": "Markeren met middelste muisknop",
+        "ping.walls": "Door muren tonen",
+        "ping.compass": "Op kompas tonen",
+        "ping.radar": "Op radar tonen",
         "page.environment": "Omgevingsinstellingen",
         "match.doors": "Alle deuren ontgrendelen",
         "match.boss": "Snelheid van de baas",
@@ -2888,6 +3021,13 @@
         "view.opacity": "Dekking"
     },
     "norwegian": {
+        "ping.duration": "Varighet for markør",
+        "unit.seconds": " s",
+        "page.pings": "Markører",
+        "ping.enable": "Marker med midtre museknapp",
+        "ping.walls": "Vis gjennom vegger",
+        "ping.compass": "Vis på kompasset",
+        "ping.radar": "Vis på radaren",
         "page.environment": "Miljøinnstillinger",
         "match.doors": "Lås opp alle dører",
         "match.boss": "Sjefens hastighet",
@@ -3040,6 +3180,13 @@
         "view.opacity": "Ugjennomsiktighet"
     },
     "portuguese-br": {
+        "ping.duration": "Duração do marcador",
+        "unit.seconds": " s",
+        "page.pings": "Marcadores",
+        "ping.enable": "Marcar com o botão do meio do mouse",
+        "ping.walls": "Mostrar através de paredes",
+        "ping.compass": "Mostrar na bússola",
+        "ping.radar": "Mostrar no radar",
         "page.environment": "Configurações do ambiente",
         "match.doors": "Destrancar todas as portas",
         "match.boss": "Velocidade do chefe",
@@ -3192,6 +3339,13 @@
         "view.opacity": "Opacidade"
     },
     "indonesian": {
+        "ping.duration": "Durasi penanda",
+        "unit.seconds": " dtk",
+        "page.pings": "Penanda",
+        "ping.enable": "Tandai dengan tombol tengah mouse",
+        "ping.walls": "Tampilkan menembus dinding",
+        "ping.compass": "Tampilkan di kompas",
+        "ping.radar": "Tampilkan di radar",
         "page.environment": "Pengaturan lingkungan",
         "match.doors": "Buka kunci semua pintu",
         "match.boss": "Kecepatan bos",
@@ -3344,6 +3498,13 @@
         "view.opacity": "Opasitas"
     },
     "finnish": {
+        "ping.duration": "Merkin kesto",
+        "unit.seconds": " s",
+        "page.pings": "Merkit",
+        "ping.enable": "Merkitse hiiren keskipainikkeella",
+        "ping.walls": "Näytä seinien läpi",
+        "ping.compass": "Näytä kompassissa",
+        "ping.radar": "Näytä tutkassa",
         "page.environment": "Ympäristöasetukset",
         "match.doors": "Avaa kaikkien ovien lukot",
         "match.boss": "Päävihollisen nopeus",
@@ -3496,6 +3657,13 @@
         "view.opacity": "Peittävyys"
     },
     "ukrainian": {
+        "ping.duration": "Тривалість позначки",
+        "unit.seconds": " с",
+        "page.pings": "Позначки",
+        "ping.enable": "Позначити середньою кнопкою миші",
+        "ping.walls": "Показувати крізь стіни",
+        "ping.compass": "Показувати на компасі",
+        "ping.radar": "Показувати на радарі",
         "page.environment": "Налаштування середовища",
         "match.doors": "Відімкнути всі двері",
         "match.boss": "Швидкість боса",

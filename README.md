@@ -67,6 +67,14 @@ Open **Entity indicators**. Highlights, Tactical compass and Radar minimap each 
 
 An **inverted pentagram inside a circle** marks all offerings on the compass and radar. These include goats, rats, spider eggs, ritual books, pigs, wandering and cleaned heads, Carnival dolls with or without heads, and loose doll heads. Bait and ordinary supplies stay under Regular items. Collectables such as Inn petals use a four-pointed star. A newly dropped object can take about 0.75 seconds to appear. Picking up, consuming or losing a tracked object removes its marker when the local game reports the change.
 
+#### Pings
+
+Aim within 100 m and press the middle mouse button. A gold pin follows a player or monster you hit. Other hits mark a fixed position, even on an object that moves. Ping the same character again or mark within 0.75 m of a fixed pin to cancel it. A new ping replaces your previous one. A miss leaves it intact.
+
+Set **Ping duration** from 1 to 120 seconds in one-second steps. The default is 15 seconds. Your choice applies to new pings.
+
+Under **Entity indicators → Pings**, independently toggle middle mouse pings, visibility through walls, compass markers and radar markers. All four switches start on. Turning off through-wall display hides obstructed pins on all three views. The radar uses its configured radius. Disabling the compass or radar leaves world pins available.
+
 #### Read the compass and radar
 
 The compass moves down while the offering counter is visible. The central chase warning stays in place.

@@ -23,7 +23,8 @@ internal sealed partial class NavigationHud : IDisposable
     private readonly string[] metres = new string[101];
     private static readonly string[] Numbers = Enumerable.Range(0, 360).Select(i => i.ToString()).ToArray();
     private static readonly string[] Degrees = Numbers.Select(n => n + "°").ToArray();
-    private NavigationLayer compass, radar;
+    private readonly NavigationPings pings = new();
+    private NavigationLayer compass, radar, pins;
     private SurvivalMessageMonitor monitor;
     private int lastRender, language = -1;
     private bool failed;
@@ -58,9 +59,10 @@ internal sealed partial class NavigationHud : IDisposable
 
     internal void Tick()
     {
-        bool hud = !failed && (settings.CenterAllowed || settings.Flag(Key.Compass) || settings.Flag(Key.Radar));
+        bool hud = !failed && (settings.Pings || settings.CenterAllowed || settings.Flag(Key.Compass) || settings.Flag(Key.Radar));
         bool scene = settings.SceneEnabled;
         bool visible = (hud || scene) && Ready();
+        pings.Tick(settings.Pings, visible, player.Owner);
         pursuit.Diagnostics.Begin(player.Owner, scene && settings.Flag(Key.ScenePursuitRoute), visible);
         pursuit.Tick(visible, Time.unscaledTime);
         if (scene && visible)
@@ -96,17 +98,21 @@ internal sealed partial class NavigationHud : IDisposable
             ulong me = NavigationSampler.Id(player.Owner.entity);
             ulong pursuer = pursuit.Pursuer(me);
             bool drawTop = top.Enabled || pursuer != 0;
-            if (!drawTop && !map.Enabled) { Hide(); return; }
+            pings.Read(camera, player.Owner, settings.PingWalls, settings.PingDuration);
+            bool drawPins = pings.Visible.Count > 0;
+            if (!drawTop && !map.Enabled && !drawPins) { Hide(); return; }
             if (!top.Enabled) top = new(default, 0, settings.CompassStyle.Height, settings.WarningRange, settings.BloodRange);
             var parent = monitor.transform.parent;
             if (compass != null && (!compass.Root || compass.Root.parent != parent) ||
-                radar != null && (!radar.Root || radar.Root.parent != parent)) ReleaseLayers();
+                radar != null && (!radar.Root || radar.Root.parent != parent) ||
+                pins != null && (!pins.Root || pins.Root.parent != parent)) ReleaseLayers();
+            if (drawPins && pins == null) pins = new NavigationLayer(parent, art, "World pings");
             if (drawTop && compass == null)
                 compass = new NavigationLayer(parent, art, "Tactical compass");
             if (map.Enabled && radar == null)
                 radar = new NavigationLayer(parent, art, "Radar");
             lastRender = Time.frameCount;
-            var rect = (drawTop ? compass : radar).Root.rect;
+            var rect = (drawTop ? compass : map.Enabled ? radar : pins).Root.rect;
             if (rect.width < 320 || rect.height < 200) { Hide(); return; }
             if (language != LocalizationApi.Revision)
             {
@@ -126,6 +132,8 @@ internal sealed partial class NavigationHud : IDisposable
             pursuit.Mark(tracker.Compass, player.Owner, true);
             pursuit.Mark(tracker.Radar, player.Owner, false);
             float unit = Math.Clamp(Math.Min(rect.width / 1280, rect.height / 720), .65f, 1.55f);
+            if (drawPins) DrawPins(face, rect.width, rect.height, unit);
+            else pins?.Hide();
             if (top.Enabled || tracker.Center.HasValue) DrawCompass(face, rect.width, rect.height, unit, now);
             else compass?.Hide();
             if (map.Enabled) DrawRadar(face, rect.width, rect.height, unit, now, map.Range, top.Enabled);
@@ -223,6 +231,16 @@ internal sealed partial class NavigationHud : IDisposable
                 compass.Image(Glyph.Chevron, -46, -origin / unit + 2 * center.Arrow,
                     12, 10, color, center.Arrow > 0 ? 0 : 180);
         }
+        if (settings.PingCompass && settings.Flag(Key.Compass))
+            foreach (var ping in pings.Visible)
+            {
+                var b = Bearing.From(player.Owner.transform.position, ping.Point, tracker.Yaw);
+                float x = Math.Clamp(b.Angle / 180, -.5f, .5f) * span;
+                compass.Image(Glyph.Ping, x, -9, 14, 17, ping.Color);
+                if (Math.Abs(b.Angle) > 90)
+                    compass.Image(Glyph.Chevron, x + Math.Sign(b.Angle) * 12, -9, 9, 9,
+                        ping.Color, -90 * Math.Sign(b.Angle));
+            }
         compass.End();
     }
 
@@ -282,8 +300,26 @@ internal sealed partial class NavigationHud : IDisposable
         layer.Image(Glyph.Drop, x, center, width, height, new Color(1, .055f, .07f, alpha));
     }
 
+    private void DrawPins(Font face, float width, float height, float unit)
+    {
+        pins.Begin(face, monitor.m_Text.fontStyle, 0, 0, unit);
+        foreach (var ping in pings.Visible)
+        {
+            var screen = player.Camera.WorldToViewportPoint(ping.Point);
+            if (screen.z <= 0 || screen.x is < 0 or > 1 || screen.y is < 0 or > 1) continue;
+            float x = (screen.x - .5f) * width / unit;
+            float y = (screen.y - .5f) * height / unit;
+            pins.Image(Glyph.Ping, x, y + 14, 24, 29, ping.Color);
+            int distance = (int)MathF.Round(MathF.Sqrt((ping.Point - player.Owner.transform.position).sqrMagnitude));
+            pins.Label(distance is >= 0 and <= 100 ? metres[distance] : distance + Settings.Metres,
+                x, y + 39, 80, 14, ping.Color);
+        }
+        pins.End();
+    }
+
     private void Hide()
     {
+        pins?.Hide();
         compass?.Hide();
         radar?.Hide();
         tracker.Clear();
@@ -291,6 +327,8 @@ internal sealed partial class NavigationHud : IDisposable
 
     private void ReleaseLayers()
     {
+        pins?.Dispose();
+        pins = null;
         compass?.Dispose();
         radar?.Dispose();
         radar = null;
@@ -303,6 +341,7 @@ internal sealed partial class NavigationHud : IDisposable
         Camera.onPreRender = Delegate.Remove(Camera.onPreRender, render)?.Cast<Callback>();
         world?.Dispose();
         world = null;
+        pings.Dispose();
         pursuit.Dispose();
         ReleaseLayers();
         art.Dispose();
