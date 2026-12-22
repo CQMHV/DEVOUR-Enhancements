@@ -2,9 +2,9 @@
 
 [简体中文](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Attribution](NOTICE.md)
 
-**Development build · Windows x64 · BepInEx 6 IL2CPP**
+**1.2.0 · Windows x64 · BepInEx 6 IL2CPP**
 
-The compass, radar, shared palette and multiplayer limits described here require matching development builds of Enhancements and Mod Settings Menu. The download links point to the latest published releases. For this build use the source instructions below.
+Update Mod Settings Menu to 1.1.0 first. Hosts and guests using multiplayer rules, shared routes or extra inventory slots need matching versions of Enhancements.
 
 Adjust flashlight behavior, movement, visual effects, entity indicators, action progress and survival settings in DEVOUR. Most features work locally. A participating host can set rules for guests and share progress data. VRM avatars are optional.
 
@@ -17,7 +17,7 @@ Install [BepInEx 6 Unity IL2CPP for Windows x64](https://builds.bepinex.dev/proj
 Install these prerequisites in order, skipping any already installed.
 
 1. Localization API ([GitHub Releases](https://github.com/CQMHV/DEVOUR-LocalizationAPI/releases/latest) or [Nexus Mods](https://www.nexusmods.com/devour/mods/30))
-2. Mod Settings Menu ([GitHub Releases](https://github.com/CQMHV/DEVOUR-ModSettingsMenu/releases/latest) or [Nexus Mods](https://www.nexusmods.com/devour/mods/31))
+2. Mod Settings Menu 1.1.0 ([GitHub Releases](https://github.com/CQMHV/DEVOUR-ModSettingsMenu/releases/latest) or [Nexus Mods](https://www.nexusmods.com/devour/mods/31))
 
 Merge the `BepInEx` folder from each ZIP into the folder containing `DEVOUR.exe`. Install this plugin last. Keep the folder structure intact and only one copy of each plugin.
 

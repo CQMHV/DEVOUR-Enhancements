@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
 
 - Allow individual players to interact with locked doors without a key. Door state changes still follow the normal game interaction.
 - Add separate boss and minion movement multipliers for solo players and hosts.

@@ -4,7 +4,7 @@
 
 Windows x64 桌面版 DEVOUR 的 BepInEx 6 IL2CPP 插件。依赖 [DEVOUR Localization API](https://github.com/CQMHV/DEVOUR-LocalizationAPI) 和 [DEVOUR Mod Settings Menu](https://github.com/CQMHV/DEVOUR-ModSettingsMenu)。默认由房客自行设置，非致死伤害免疫和自救跟随房主。联机堆叠与自救需要房主和使用者都安装新版。房主也安装时可同步怪物与受困进度。无需 VRM 模组。
 
-本文介绍当前开发版。新实体提示和限制上限需要配套构建的辅助模组与设置菜单。公开下载链接指向已发布版本。要体验本次功能，请按下文的构建说明同时更新这两个项目。
+**1.2.0** 请先更新至 Mod Settings Menu 1.1.0。联机规则、路线同步及多槽位物品栏需要房主和使用者安装相同版本的辅助模组。
 
 ## 玩家安装
 
@@ -15,7 +15,7 @@ Windows x64 桌面版 DEVOUR 的 BepInEx 6 IL2CPP 插件。依赖 [DEVOUR Locali
 按顺序安装以下前置模组，已安装的无需重复安装。
 
 1. Localization API（[GitHub Releases](https://github.com/CQMHV/DEVOUR-LocalizationAPI/releases/latest) 或 [Nexus Mods](https://www.nexusmods.com/devour/mods/30)）
-2. Mod Settings Menu（[GitHub Releases](https://github.com/CQMHV/DEVOUR-ModSettingsMenu/releases/latest) 或 [Nexus Mods](https://www.nexusmods.com/devour/mods/31)）
+2. Mod Settings Menu 1.1.0（[GitHub Releases](https://github.com/CQMHV/DEVOUR-ModSettingsMenu/releases/latest) 或 [Nexus Mods](https://www.nexusmods.com/devour/mods/31)）
 
 将每个压缩包里的 `BepInEx` 文件夹依次合并到 `DEVOUR.exe` 所在目录，最后安装本模组。保留压缩包内的目录结构，每个插件只保留一份。
 
