@@ -12,7 +12,7 @@ internal sealed partial class NavigationPings : IDisposable
     internal readonly List<Mark> Visible = new();
     private readonly Il2CppStructArray<RaycastHit> hits = new(64);
     private int scene, click = -1;
-    internal const float DefaultDuration = 15, MaxDuration = 120;
+    internal const float DefaultDuration = 15, MaxDuration = 120, Unlimited = MaxDuration + 1;
     private Pin? point;
 
     // Attached pins carry a vertical offset from the gameplay root. Changing
@@ -78,7 +78,7 @@ internal sealed partial class NavigationPings : IDisposable
             {
                 var next = Aim(hit);
                 point = point is { } old && old.Same(next) ? null : next;
-                expires = Time.unscaledTime + duration;
+                expires = duration == Unlimited ? float.PositiveInfinity : Time.unscaledTime + duration;
                 changed = true;
             }
         }

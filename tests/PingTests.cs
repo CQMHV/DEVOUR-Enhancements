@@ -124,11 +124,26 @@ internal static class PingTests
         Frame(a, 36);
         check(a.Visible.Single().Point.z == 9, "ordinary moving prop leaves fixed mark past default lifetime");
         UnityEngine.Object.Scene = scene;
-        Frame(b, 36.1f, 2, false);
+        Frame(a, 141);
+        check(a.Visible.Count == 0, "120 seconds remains finite");
+        Frame(a, 142, 6, duration: NavigationPings.Unlimited);
+        Frame(a, 3600);
+        Frame(b, 3600.01f);
+        SnapshotEvents.OnEvent(poller, first.Sent.Last().Event);
+        Frame(b, 3600.02f);
+        check(a.Visible.Count == 1 && b.Visible.Count == 1, "unlimited ping still shared after an hour");
+        Frame(a, 3601, 6);
+        Frame(a, 3601.2f);
+        Frame(b, 3601.3f);
+        SnapshotEvents.OnEvent(poller, first.Sent.Last().Event);
+        Frame(b, 3601.4f);
+        check(!a.Visible.Any() && !b.Visible.Any(), "cancel unlimited ping on both peers");
+        Frame(a, 3602, 7, duration: NavigationPings.Unlimited);
+        Frame(b, 3602.1f, 2, false);
         check(b.Visible.Count == 1 && two.CustomProperties.Values.All(string.IsNullOrEmpty),
             "local pings survive without sharing");
         first.CurrentRoom = new Room(79);
-        Frame(a, 36.2f);
+        Frame(a, 3602.2f);
         check(a.Visible.Count == 0, "room transition removes old pings");
         (BoltNetwork.IsRunning, BoltNetwork.IsSinglePlayer, PhotonPoller._instance,
             Time.unscaledTime, Time.frameCount, Physics.Rays, Input.Digit) = saved;

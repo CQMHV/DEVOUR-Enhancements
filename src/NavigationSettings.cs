@@ -87,7 +87,7 @@ internal sealed partial class Settings
     private ConfigEntry<bool> pings, pingWalls, pingCompass, pingRadar, sharePings;
     private ConfigEntry<float> pingDuration;
     internal float PingDuration => float.IsFinite(pingDuration.Value)
-        ? Math.Clamp(MathF.Round(pingDuration.Value), 1, NavigationPings.MaxDuration) : NavigationPings.DefaultDuration;
+        ? Math.Clamp(MathF.Round(pingDuration.Value), 1, NavigationPings.Unlimited) : NavigationPings.DefaultDuration;
     internal bool SharePings => sharePings.Value;
     internal bool Pings => pings.Value;
     internal bool PingWalls => pingWalls.Value;
@@ -105,7 +105,7 @@ internal sealed partial class Settings
         pings = Bind("Enabled", "ping.enable");
         sharePings = Bind("Shared", "ping.share");
         pingDuration = config.Bind("Pings", "DurationSeconds", NavigationPings.DefaultDuration,
-            new ConfigDescription(string.Empty, new AcceptableValueRange<float>(1, NavigationPings.MaxDuration)));
+            new ConfigDescription(string.Empty, new AcceptableValueRange<float>(1, NavigationPings.Unlimited)));
         entries.Add((pingDuration, Text["ping.duration"]));
         pingWalls = Bind("ThroughWalls", "ping.walls");
         pingCompass = Bind("Compass", "ping.compass");
@@ -118,8 +118,9 @@ internal sealed partial class Settings
             page.AddToggle(Text[key], true, () => entry.Value, value => entry.Value = value);
         Toggle("ping.enable", pings);
         Toggle("ping.share", sharePings);
-        page.AddSlider(Text["ping.duration"], 1, NavigationPings.MaxDuration, 1, NavigationPings.DefaultDuration,
-            () => PingDuration, value => pingDuration.Value = value, Text["unit.seconds"]);
+        page.AddFormattedSlider(Text["ping.duration"], 1, NavigationPings.Unlimited, 1, NavigationPings.DefaultDuration,
+            () => PingDuration, value => pingDuration.Value = value,
+            v => v == NavigationPings.Unlimited ? "∞" : $"{v:0}{Text.Get("unit.seconds")}");
         Toggle("ping.walls", pingWalls);
         Toggle("ping.compass", pingCompass);
         Toggle("ping.radar", pingRadar);

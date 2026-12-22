@@ -325,10 +325,12 @@ internal static class NavigationHudTests
         var pingPage = mod.Pages[3].Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.pings").Child;
         ToggleSetting PingToggle(string key) => pingPage.Items.OfType<ToggleSetting>().Single(t => t.Label.Key == "ping." + key);
         var pingDuration = pingPage.Items.OfType<SliderSetting>().Single(x => x.Label.Key == "ping.duration");
-        check(settings.PingDuration == 15 && pingDuration.Count == 119 && pingDuration.Display(14) == "15 s",
+        check(settings.PingDuration == 15 && pingDuration.Count == 120 && pingDuration.Display(14) == "15 s",
             "ping duration defaults and slider scale");
         pingDuration.Change(119);
-        check(settings.PingDuration == 120, "two minute maximum");
+        check(settings.PingDuration == 120 && pingDuration.Display(119) == "120 s", "two minute finite option");
+        pingDuration.Change(120);
+        check(settings.PingDuration == NavigationPings.Unlimited && pingDuration.Display(120) == "∞", "unlimited endpoint");
         pingDuration.Change(0);
         check(settings.PingDuration == 1, "one second minimum");
         pingDuration.Reset();
