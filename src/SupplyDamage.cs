@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using BehaviorDesigner.Runtime.Tasks.UltimateCharacterController;
 using HarmonyLib;
+using BehaviorDesigner.Runtime;
+using BehaviorDesigner.Runtime.Tasks.Unity.SharedVariables;
 using Photon.Bolt;
 using UnityEngine;
 using TaskStatus = BehaviorDesigner.Runtime.Tasks.TaskStatus;
@@ -22,7 +24,7 @@ internal static partial class SurvivalTools
     {
         void Before(Type type, string method, string name) =>
             hooks.Patch(AccessTools.DeclaredMethod(type, method), prefix: new HarmonyMethod(typeof(SurvivalTools), name));
-        Before(typeof(StartStopKnockoutAbility), "OnUpdate", nameof(BeforeGrab));
+        Before(typeof(CompareSharedBool), "OnUpdate", nameof(BeforeCatch));
         Before(typeof(StartStopDemonKnockoutAbility), "OnUpdate", nameof(BeforeDemonGrab));
         Before(typeof(HoldPlayerTrigger), "OnTriggerExit", nameof(ExitGrip));
         Before(typeof(Wait), "OnUpdate", nameof(CheckGripTimer));
@@ -108,10 +110,20 @@ internal static partial class SurvivalTools
     private static bool ProtectedTarget(GameObject target) =>
         target && ImmuneToInstant(target.GetComponentInParent<NolanBehaviour>());
 
-    // Both tasks set isBeingKnockedOut before TryStartAbility. Reject the
-    // start at the task boundary, leaving chase selection and stop tasks alone.
-    private static bool BeforeGrab(StartStopKnockoutAbility __instance, ref TaskStatus __result) =>
-        AllowGrab(__instance.m_Start?.Value == true, __instance.m_ChasedPlayer?.Value, ref __result);
+    // In all seven boss trees this check precedes PlayerCaught, movement
+    // suppression and interruption of the UV branch. Reject at the same point
+    // as losing sight, while the native chase cleanup can still run.
+    private static bool BeforeCatch(CompareSharedBool __instance, ref TaskStatus __result)
+    {
+        if (__instance.variable?.Name != "LineOfSightLostComplete" || !Simulating ||
+            __instance.compareTo?.Value != false) return true;
+        var owner = __instance.Owner;
+        if (!owner || !owner.GetComponent<SurvivalAzazelBehaviour>()) return true;
+        var target = owner.GetVariable("PlayerToChase")?.TryCast<SharedGameObject>()?.Value;
+        if (!ProtectedTarget(target)) return true;
+        __result = TaskStatus.Failure;
+        return false;
+    }
 
     // Check membership before DEVOUR removes the character from its own list.
     // The original trigger callback must still perform its bookkeeping.
@@ -161,13 +173,8 @@ internal static partial class SurvivalTools
             __result = TaskStatus.Failure;
             return false;
         }
-        return AllowGrab(true, target, ref __result);
-    }
-
-    private static bool AllowGrab(bool start, GameObject target, ref TaskStatus result)
-    {
-        if (!start || !ProtectedTarget(target)) return true;
-        result = TaskStatus.Failure;
+        if (!ImmuneToInstant(victim)) return true;
+        __result = TaskStatus.Failure;
         return false;
     }
 

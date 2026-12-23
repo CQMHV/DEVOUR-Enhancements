@@ -356,7 +356,11 @@ namespace BehaviorDesigner.Runtime
     internal class SharedIntList : UnityEngine.Object { public List<int> Value; }
     internal class SharedBool : UnityEngine.Object { public bool Value { get; set; } }
     internal class SharedFloat : UnityEngine.Object { public float Value; }
-    internal class Behavior : MonoBehaviour { public bool isPaused; public bool enabled = true; public int Group { get; set; } }
+    internal class SharedGameObject : UnityEngine.Object { public GameObject Value { get; set; } }
+    internal class Behavior : MonoBehaviour {
+        public Dictionary<string, UnityEngine.Object> Variables = new();
+        public UnityEngine.Object GetVariable(string name) => Variables.GetValueOrDefault(name);
+        public bool isPaused; public bool enabled = true; public int Group { get; set; } }
     internal class BehaviorManager : MonoBehaviour
     {
         public static BehaviorManager instance;
@@ -395,5 +399,14 @@ namespace BehaviorDesigner.Runtime.Tasks
         public AttributeValue<List<int>> staggersToCalmDown = new();
         public MapController mapController;
         public SurvivalObjectBurnController burnController;
+    }
+}
+
+namespace BehaviorDesigner.Runtime.Tasks.Unity.SharedVariables
+{
+    internal class CompareSharedBool : Task
+    {
+        public Behavior Owner = new();
+        public AttributeValue<bool> variable = new(), compareTo = new();
     }
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using System.Reflection;
+using BehaviorDesigner.Runtime.Tasks.Unity.SharedVariables;
 using BehaviorDesigner.Runtime.Tasks.UltimateCharacterController;
 using TaskStatus = BehaviorDesigner.Runtime.Tasks.TaskStatus;
 using BepInEx.Configuration;
@@ -178,7 +179,12 @@ internal static partial class SupplyTests
         Tick();
         check(!hooks.Hooks.ContainsKey("NolanBehaviour.OnPoisonDamage"), "damage toggle never skips native hit reactions");
         var write = Hook<AttributeWrite>("Attribute.set_Value");
-        var bossGrab = Hook<StartGrab<StartStopKnockoutAbility>>("StartStopKnockoutAbility.OnUpdate");
+        var bossGrab = Hook<StartGrab<CompareSharedBool>>("CompareSharedBool.OnUpdate");
+        var gate = new CompareSharedBool();
+        gate.Owner.Component = new SurvivalAzazelBehaviour();
+        var chased = new BehaviorDesigner.Runtime.SharedGameObject { Value = player.gameObject };
+        gate.Owner.Variables["PlayerToChase"] = chased;
+        gate.variable.Name = "LineOfSightLostComplete";
         var demonGrab = Hook<StartGrab<StartStopDemonKnockoutAbility>>("StartStopDemonKnockoutAbility.OnUpdate");
         var exitGrip = Hook<Action<HoldPlayerTrigger, Collider>>("HoldPlayerTrigger.OnTriggerExit");
         var timer = Hook<StartGrab<BehaviorDesigner.Runtime.Tasks.Wait>>("Wait.OnUpdate");
@@ -208,7 +214,7 @@ internal static partial class SupplyTests
             check(damage == (gradual ? 55 : 105) && healing == 20 && foreign == 100, "gradual damage independent of lethal hits and slow");
             var status = TaskStatus.Running;
             task.m_Start.Value = true;
-            check(bossGrab(task, ref status) == !instant && status == (instant ? TaskStatus.Failure : TaskStatus.Running),
+            check(bossGrab(gate, ref status) == !instant && status == (instant ? TaskStatus.Failure : TaskStatus.Running),
                 "reject the targeted boss grab before knockout begins");
             check(demonGrab(task, ref status) == !instant, "demon knockout follows instant toggle");
             var demon = new SurvivalDemonBehaviour { entity = new BoltEntity { IsAttached = true }, victim = player.entity };
@@ -242,7 +248,13 @@ internal static partial class SupplyTests
                 "do not release a different victim");
             task.m_CharacterLocomotion.Component = null;
             task.m_Start.Value = false;
-            check(bossGrab(task, ref status) && demonGrab(task, ref status), "never prevent stop tasks");
+            check(demonGrab(task, ref status), "never prevent stop tasks");
+            gate.variable.Name = "PlayerCaught";
+            check(bossGrab(gate, ref status), "unrelated boss tasks are not intercepted");
+            gate.variable.Name = "LineOfSightLostComplete";
+            chased.Value = stranger.gameObject;
+            check(bossGrab(gate, ref status), "boss can acquire an unprotected target after contact");
+            chased.Value = player.gameObject;
             check(boxHit(hitbox) == !instant && lumpHit(hitbox) == !instant, "trap and lump follow instant toggle");
             bomb.transform.position = player.transform.position;
             check(explosion(player, bomb) == !instant, "close explosion knockout");
