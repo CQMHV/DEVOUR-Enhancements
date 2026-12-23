@@ -369,8 +369,22 @@ internal static partial class SupplyTests
         Tick(other);
         check(SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var disable) &&
             disable.Action == SupplyRequest.Protection && disable.Item == 0, "guest cancels without a backpack");
+        guest.Set(Option.All[(int)Key.InstantImmunity], 1);
+        Tick(other);
+        int sentBeforeGap = server.Sent.Count;
         client.CurrentRoom = null;
         guest.PollRules(3);
+        guest.Set(Option.All[(int)Key.InstantImmunity], 0);
+        Tick(other);
+        check(server.Sent.Count == sentBeforeGap, "no messages during rules interruption");
+        client.CurrentRoom = room;
+        guest.PollRules(4);
+        Tick(other);
+        check(server.Sent.Count > sentBeforeGap && server.Sent.Skip(sentBeforeGap).Any(packet =>
+            SupplyRequest.TryRead(packet.Data.Data, out var cancel) && cancel.Action == SupplyRequest.Protection &&
+            cancel.Item == 0), "cancel outstanding protection after transient rule interruption");
+        client.CurrentRoom = null;
+        guest.PollRules(5);
         Tick(other);
         check(!guest.HasHostRules && SupplyBar.Bottom == 0, "clear inventory upon losing room");
         SurvivalTools.Reset();

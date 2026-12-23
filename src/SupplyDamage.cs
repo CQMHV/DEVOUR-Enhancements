@@ -11,6 +11,7 @@ namespace Devour.Enhancements;
 internal static partial class SurvivalTools
 {
     private static readonly Dictionary<ulong, (NolanBehaviour Player, BoltConnection Peer, float Until)> protection = new();
+    private static nint protectionServer;
     private static ulong protectedId;
     private static float nextProtection;
 
@@ -31,6 +32,7 @@ internal static partial class SurvivalTools
     private static void ResetProtection()
     {
         protection.Clear();
+        protectionServer = 0;
         protectedId = 0;
         nextProtection = 0;
     }
@@ -38,10 +40,18 @@ internal static partial class SurvivalTools
     // Report independently of backpack capacity, including when no inventory is enabled.
     private static void SyncProtection(NolanBehaviour player)
     {
-        if (Authority || !Settings.HasHostRules || channel == null || BoltNetwork.Server == null ||
+        var server = Authority ? null : BoltNetwork.Server;
+        if (server == null || server.Pointer != protectionServer)
+        {
+            protectionServer = server?.Pointer ?? IntPtr.Zero;
+            protectedId = 0;
+        }
+        // A camera transition or a missing rules snapshot can be temporary.
+        // Keep the outstanding grant for this connection so an opt-out still reaches the host.
+        if (server == null || !Settings.HasHostRules || channel == null ||
             !player || !OwnsPlayer(player.entity, null))
         {
-            protectedId = 0;
+            nextProtection = 0;
             return;
         }
         ulong id = player.entity.NetworkId.PackedValue;
