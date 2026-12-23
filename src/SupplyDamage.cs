@@ -47,10 +47,18 @@ internal static partial class SurvivalTools
     // Report independently of backpack capacity, including when no inventory is enabled.
     private static void SyncProtection(NolanBehaviour player)
     {
-        var server = Authority ? null : BoltNetwork.Server;
-        if (server == null || server.Pointer != protectionServer)
+        if (Authority)
         {
-            protectionServer = server?.Pointer ?? IntPtr.Zero;
+            foreach (var (entityId, grant) in protection)
+                if (Time.unscaledTime >= grant.Until || !grant.Player ||
+                    !OwnsPlayer(grant.Player.entity, grant.Peer) || grant.Player.entity.NetworkId.PackedValue != entityId)
+                    protection.Remove(entityId);
+            return;
+        }
+        var server = BoltNetwork.Server;
+        if (server != null && server.Pointer != protectionServer)
+        {
+            protectionServer = server.Pointer;
             protectedId = 0;
         }
         // A camera transition or a missing rules snapshot can be temporary.
@@ -89,8 +97,12 @@ internal static partial class SurvivalTools
         if (target == local) return Settings.Flag(key);
         var entity = target.entity;
         if (!entity || !entity.IsAttached || !protection.TryGetValue(entity.NetworkId.PackedValue, out var entry)) return false;
-        return entry.Player == target && Time.unscaledTime < entry.Until && OwnsPlayer(entity, entry.Peer) &&
-            (entry.Flags & flag) != 0 && Settings.Allowed(key, 1) != 0;
+        if (entry.Player != target || Time.unscaledTime >= entry.Until || !OwnsPlayer(entity, entry.Peer))
+        {
+            protection.Remove(entity.NetworkId.PackedValue);
+            return false;
+        }
+        return (entry.Flags & flag) != 0 && Settings.Allowed(key, 1) != 0;
     }
 
     private static bool ProtectedTarget(GameObject target) =>

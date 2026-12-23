@@ -100,6 +100,13 @@ internal static partial class SupplyTests
         other.entity.Source = stranger;
         check(!SurvivalTools.ImmuneToInstant(other), "protection cannot transfer to another peer");
         other.entity.Source = peer;
+        check(!SurvivalTools.ImmuneToInstant(other), "returning control cannot reactivate a revoked grant");
+        Send(protect);
+        other.entity.IsAttached = false;
+        Tick(owner);
+        other.entity.IsAttached = true;
+        check(!SurvivalTools.ImmuneToInstant(other), "reattaching the same entity requires a fresh protection request");
+        Send(protect);
         Send(protect with { Item = 0 });
         check(!SurvivalTools.ImmuneToInstant(other), "guest cancels immunity");
         Send(protect);
@@ -410,6 +417,9 @@ internal static partial class SupplyTests
         guest.Set(Option.All[(int)Key.InstantImmunity], 1);
         Tick(other);
         int sentBeforeGap = server.Sent.Count;
+        BoltNetwork.Server = null;
+        Tick(other);
+        BoltNetwork.Server = server;
         client.CurrentRoom = null;
         guest.PollRules(3);
         guest.Set(Option.All[(int)Key.InstantImmunity], 0);
