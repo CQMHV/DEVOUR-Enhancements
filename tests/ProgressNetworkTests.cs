@@ -16,11 +16,33 @@ internal static class ProgressNetworkTests
     internal static void Run(NolanBehaviour owner, Settings settings, Action<bool, string> check)
     {
         Frames(check);
+        check(RoomClock.TryAge(int.MaxValue - 79, int.MinValue + 20, out var age) && Near(age, .1f),
+            "room timestamp wraps across signed boundary");
+        check(!RoomClock.TryAge(100, 600, out _) && !RoomClock.TryAge(1000, 400, out _) &&
+            RoomClock.TryAge(1000, 948, out age) && age == 0, "late and future samples, bounded clock skew");
+        uint serial = uint.MaxValue;
+        check(RoomClock.Next(ref serial) == 1 && RoomClock.Newer(serial, uint.MaxValue) &&
+            !RoomClock.Newer(uint.MaxValue, serial) && !RoomClock.Newer(0, uint.MaxValue), "sequence rollover");
+
         var blend = default(ProgressBlend).Next(new(ProgressKind.Calm, .25f, 0, 2), 1);
         blend = blend.Next(new(ProgressKind.Calm, .45f, 0, 2), 1.1f);
         check(Near(blend.Display(1.15f).Fraction, .35f), "smooth calm progress");
         check(blend.Next(new(ProgressKind.Calm, .55f, 1, 2), 1.2f).Display(1.2f).Percent == 55,
             "new stagger switches immediately");
+        var transition = new ProgressHandoff();
+        var estimate = new ProgressValue(ProgressKind.Burn, .8f, Estimated: true);
+        var actual = new ProgressValue(ProgressKind.Burn, .2f);
+        transition.Show(estimate, 0);
+        transition.Show(actual, .01f);
+        var middle = transition.Show(actual, .06f);
+        var interrupted = transition.Show(estimate, .07f);
+        check(Near(middle.Fraction, .5f) && interrupted.Estimated && Near(interrupted.Fraction, middle.Fraction),
+            "a second source switch starts at the last displayed fraction");
+        check(Near(transition.Show(estimate, .18f).Fraction, .8f),
+            "an interrupted transition converges to the actual estimate");
+        transition.Show(actual, .19f);
+        check(transition.Show(actual with { Fraction = .05f }, .2f).Percent == 5,
+            "a confirmed timer reset still breaks a transition immediately");
         var master = new Actor(1);
         var watcher = new Actor(2);
         var vanilla = new Actor(3);

@@ -17,12 +17,45 @@ internal readonly record struct ProgressBlend(ProgressValue Value, float At, flo
     internal ProgressBlend Next(ProgressValue next, float now)
     {
         float gap = now - At;
-        bool continuous = gap is > 0 and < .5f && Value.Kind == next.Kind &&
+        bool continuous = gap is > 0 and < RoomClock.MaxAge && Value.Kind == next.Kind &&
             Value.Fraction is > 0 and < 1 && next.Fraction is > 0 and < 1 &&
             next.Staggers == Value.Staggers && next.Required == Value.Required &&
             (next.Fraction >= Value.Fraction || next.Kind is ProgressKind.Injury or ProgressKind.Break);
         return continuous ? new(next, now, Display(now).Fraction, Math.Min(.13f, gap)) :
             new(next, now, next.Fraction, 0);
+    }
+}
+
+// A live estimate can differ from a returning source. Ease that correction
+// once, without ever feeding the displayed value back into the actual timer.
+internal struct ProgressHandoff
+{
+    private ProgressValue prior;
+    private float at, from, switched, shown;
+
+    internal ProgressValue Show(ProgressValue value, float now)
+    {
+        if (now - at is < 0 or >= RoomClock.MaxAge || prior.Kind != value.Kind || prior.Required != value.Required ||
+            prior.Staggers != value.Staggers || value.Fraction is <= 0 or >= 1 || prior.Fraction <= 0)
+            from = 0;
+        else if (prior.Estimated != value.Estimated)
+        {
+            switched = now;
+            // A second source change can interrupt the first transition.
+            // Begin at the rendered position, without changing either timer.
+            from = shown;
+        }
+        else if (!value.Estimated && value.Fraction < prior.Fraction &&
+            value.Kind is ProgressKind.Burn or ProgressKind.Calm or ProgressKind.Restraint)
+            from = 0;
+        at = now;
+        prior = value;
+        shown = value.Fraction;
+        if (from == 0) return value;
+        float weight = 1 - (now - switched) / .1f;
+        if (weight <= 0) { from = 0; return value; }
+        shown += (from - shown) * weight;
+        return value with { Fraction = shown };
     }
 }
 

@@ -18,11 +18,11 @@ internal sealed class ProgressInjury : IDisposable
 {
     private const string Key = "devour.enhancements.injury";
     private const byte Code = 180;
-    private const int Size = 21;
+    private const int Size = 25;
     private static ProgressInjury listener;
-    private readonly Dictionary<int, (Guid Session, uint Sequence, ProgressBlend Blend)> samples = new();
+    private readonly Dictionary<int, (Guid Session, uint Sequence, float SampledAt, ProgressBlend Blend)> samples = new();
     private readonly List<int> recipients = new();
-    private readonly Dictionary<ulong, (float Damage, float Changed)> observed = new();
+    private readonly Dictionary<ulong, (float Damage, float Changed, ProgressHandoff Handoff)> observed = new();
     private Room room;
     private Actor local;
     private string prefix, marker;
@@ -70,7 +70,7 @@ internal sealed class ProgressInjury : IDisposable
                 local = me;
                 entity = player;
                 session = Guid.NewGuid();
-                prefix = "1-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(room.Name)).AsSpan(0, 8));
+                prefix = "2-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(room.Name)).AsSpan(0, 8));
             }
             if (marker == null || watching != watch)
             {
@@ -93,10 +93,11 @@ internal sealed class ProgressInjury : IDisposable
             recipients.Clear();
             foreach (var actor in room.Players.Values)
                 if (Peer(actor, out _, out _, out bool wants) && wants) recipients.Add(actor.ActorNumber);
-            if (recipients.Count == 0) return;
+            if (recipients.Count == 0 || !RoomClock.TryNow(client, out int stamp)) return;
             var data = new byte[Size];
             session.TryWriteBytes(data);
-            BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(16), ++sequence);
+            BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(16), RoomClock.Next(ref sequence));
+            BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(21), stamp);
             data[20] = percent;
             var options = new RaiseEventOptions { TargetActors = new Il2CppStructArray<int>(recipients.ToArray()) };
             if (client.OpRaiseEvent(Code, new Il2CppStructArray<byte>(data).Cast<Il2CppSystem.Object>(),
@@ -118,13 +119,15 @@ internal sealed class ProgressInjury : IDisposable
             if (raw == null || raw.Length != Size || raw[20] > 100) return;
             Span<byte> bytes = stackalloc byte[Size];
             for (int i = 0; i < Size; i++) bytes[i] = raw[i];
-            if (new Guid(bytes[..16]) != token) return;
+            if (new Guid(bytes[..16]) != token || !RoomClock.TryNow(poller.LoadBalancerClient, out int stamp) ||
+                !RoomClock.TryAge(BinaryPrimitives.ReadInt32LittleEndian(bytes[21..]), stamp, out float age)) return;
             uint seq = BinaryPrimitives.ReadUInt32LittleEndian(bytes[16..]);
-            if (seq == 0 || link.samples.TryGetValue(message.Sender, out var old) &&
-                old.Session == token && seq <= old.Sequence) return;
-            var blend = old.Session == token ? old.Blend : default;
-            link.samples[message.Sender] = (token, seq, blend.Next(
-                new(ProgressKind.Injury, Progress.Injury(bytes[20])), Time.unscaledTime));
+            link.samples.TryGetValue(message.Sender, out var old);
+            if (!RoomClock.Newer(seq, old.Session == token ? old.Sequence : 0)) return;
+            float now = Time.unscaledTime;
+            var blend = old.Session == token && now - old.SampledAt is >= 0 and < RoomClock.MaxAge ? old.Blend : default;
+            link.samples[message.Sender] = (token, seq, now - age, blend.Next(
+                new(ProgressKind.Injury, Progress.Injury(bytes[20])), now));
         }
         catch (Exception ex) { link.Report(ex); }
     }
@@ -135,14 +138,17 @@ internal sealed class ProgressInjury : IDisposable
         bool known = observed.TryGetValue(player, out var prior);
         float changed = !known ? float.NegativeInfinity : prior.Damage != damage ? now : prior.Changed;
         foreach (var (actor, sample) in samples)
-            if (now - sample.Blend.At is >= 0 and < .5f && Peer(room.GetPlayer(actor, false), out var id,
+            if (now - sample.SampledAt is >= 0 and < RoomClock.MaxAge && Peer(room.GetPlayer(actor, false), out var id,
                 out var token, out _) && id == player && token == sample.Session)
             {
-                observed[player] = (damage, float.NegativeInfinity);
-                return sample.Blend.Display(now);
+                var active = prior.Handoff.Show(sample.Blend.Display(now), now);
+                observed[player] = (damage, float.NegativeInfinity, prior.Handoff);
+                return active;
             }
-        observed[player] = (damage, changed);
-        return now - changed is >= 0 and < .5f ? new(ProgressKind.Injury, damage, Estimated: true) : default;
+        var estimate = prior.Handoff.Show(now - changed is >= 0 and < RoomClock.MaxAge
+            ? new(ProgressKind.Injury, damage, Estimated: true) : default, now);
+        observed[player] = (damage, changed, prior.Handoff);
+        return estimate;
     }
 
     private void Report(Exception ex)

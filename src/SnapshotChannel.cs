@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
 using ExitGames.Client.Photon;
@@ -10,6 +11,51 @@ using UnityEngine;
 using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace Devour.Enhancements;
+
+// Photon measures the game server's offset against its connection stopwatch.
+// Unity uptime is process-local and cannot be compared across players.
+internal static class RoomClock
+{
+    internal const int MaxAgeMs = 500;
+    internal const float MaxAge = MaxAgeMs * .001f;
+
+    internal static bool TryNow(LoadBalancingClient client, out int stamp)
+    {
+        var peer = client?.LoadBalancingPeer?.peerBase;
+        if (peer == null || !peer.serverTimeOffsetIsAvailable)
+        {
+            stamp = 0;
+            return false;
+        }
+        stamp = unchecked(peer.timeInt + peer.serverTimeOffset);
+        return true;
+    }
+
+    internal static bool TryNow(out int stamp)
+    {
+        var poller = PhotonPoller._instance;
+        return TryNow(poller ? poller.LoadBalancerClient : null, out stamp);
+    }
+
+    internal static bool TryAge(int stamp, int now, out float seconds, int windowMs = MaxAgeMs)
+    {
+        // Signed subtraction handles the millisecond counter wrapping.
+        // Tolerate small clock skew but never extend a sample's lifetime.
+        int elapsed = unchecked(now - stamp);
+        seconds = Math.Max(0, elapsed) * .001f;
+        return elapsed >= -100 && elapsed < windowMs;
+    }
+
+    internal static bool Newer(uint incoming, uint previous) =>
+        incoming != 0 && (previous == 0 || unchecked((int)(incoming - previous)) > 0);
+
+    internal static uint Next(ref uint sequence)
+    {
+        sequence = unchecked(sequence + 1);
+        if (sequence == 0) sequence = 1;
+        return sequence;
+    }
+}
 
 internal static class SnapshotEvents
 {

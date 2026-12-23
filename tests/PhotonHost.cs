@@ -56,8 +56,17 @@ namespace Photon.Realtime
     {
         public Il2CppStructArray<int> TargetActors;
     }
+    internal class TestPeer
+    {
+        public TestPeer peerBase => this;
+        public bool serverTimeOffsetIsAvailable = true;
+        public int serverTimeOffset { get; set; }
+        public int timeInt => (int)MathF.Round(UnityEngine.Time.unscaledTime * 1000);
+    }
+
     internal class LoadBalancingClient
     {
+        public TestPeer LoadBalancingPeer { get; } = new();
         public Player LocalPlayer;
         public Room CurrentRoom;
         public bool InRoom => CurrentRoom != null;
