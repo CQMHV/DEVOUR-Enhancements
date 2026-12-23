@@ -442,14 +442,21 @@ namespace Opsive.UltimateCharacterController.Camera
 }
 namespace Opsive.UltimateCharacterController.Character.Abilities
 {
-    internal class Ability : UnityEngine.Object { public bool IsActive; }
+    internal class Ability : UnityEngine.Object { public CharacterLocomotion m_CharacterLocomotion { get; set; } public bool IsActive; }
     internal class Jump : Ability { public float Force; }
 }
 namespace Opsive.UltimateCharacterController.Character
 {
     internal class CharacterLocomotion : UnityEngine.Component
     {
-        public Vector3 MoveDirection, MotorAcceleration, MotorAirborneAcceleration;
+        public Vector3 MoveDirection, MotorAcceleration, MotorAirborneAcceleration, MotorThrottle;
+        public bool Grounded = true, m_UseGravity = true, m_StickToGround = true,
+            m_DetectHorizontalCollisions = true, m_DetectVerticalCollisions = true;
+        public float MotorDamping = 1, GravityAmount, TimeScale = 1;
+        public TestLayers m_CharacterLayerManager = new();
+        public class TestLayers : UnityEngine.Object { public LayerMask SolidObjectLayers => new() { value = 1 }; }
+        public Vector3? Destination { get; private set; }
+        public void SetPosition(Vector3 point, bool immediate) => Destination = point;
     }
     internal class UltimateCharacterLocomotion : CharacterLocomotion
     {

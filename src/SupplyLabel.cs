@@ -7,7 +7,7 @@ using Opsive.UltimateCharacterController.UI;
 
 namespace Devour.Enhancements;
 
-internal sealed class SupplyLabel
+internal sealed class SupplyLabel(bool travel = false)
 {
     private Text text;
     internal void Clear()
@@ -24,13 +24,13 @@ internal sealed class SupplyLabel
         if (!text || text.transform.parent != canvas)
         {
             Clear();
-            var rect = new GameObject("Supplies", Il2CppType.Of<RectTransform>()).GetComponent<RectTransform>();
+            var rect = new GameObject(travel ? "Travel" : "Supplies", Il2CppType.Of<RectTransform>()).GetComponent<RectTransform>();
             rect.SetParent(canvas, false);
             HudOrder.Navigation.Attach(rect);
             rect.gameObject.layer = canvas.gameObject.layer;
-            rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
+            rect.anchorMin = rect.anchorMax = new Vector2(.5f, travel ? 0 : .5f);
             rect.sizeDelta = new Vector2(500, 42);
-            rect.anchoredPosition = new Vector2(0, -135);
+            rect.anchoredPosition = new Vector2(0, travel ? 45 : -135);
             text = rect.gameObject.AddComponent<Text>();
             text.raycastTarget = false;
             text.alignment = TextAnchor.MiddleCenter;

@@ -22,7 +22,7 @@ namespace HarmonyLib
 
 namespace UnityEngine
 {
-    internal enum KeyCode { None, Mouse2, LeftAlt, RightAlt, Alpha0 = 48, Alpha1, Alpha2, Alpha3, Alpha4, Alpha5, Alpha6, Alpha7, Alpha8, Alpha9 }
+    internal enum KeyCode { None, F6, F7, F8, Space, LeftControl, RightControl, Mouse2, LeftAlt, RightAlt, Alpha0 = 48, Alpha1, Alpha2, Alpha3, Alpha4, Alpha5, Alpha6, Alpha7, Alpha8, Alpha9 }
     internal static class Application { public static bool isFocused { get; set; } = true; }
     internal static class Input
     {
@@ -122,6 +122,8 @@ internal class DevourInput : MonoBehaviour
 {
     public bool Held { get; set; }
     public float GetButtonDownProgress(string key) => GetButton(key) ? .5f : 0;
+    public Vector2 Axis { get; set; }
+    public float GetAxisRaw(string name) => name == "Forward" ? Axis.y : Axis.x;
     public bool SprintHeld { get; set; }
     public bool GetButton(string key) => key == "Change Speeds" ? SprintHeld : key == "Action" && Held;
 }
@@ -176,6 +178,12 @@ internal partial class NolanBehaviour
     public float delayCarryObject { get; set; } = .1f;
     public Opsive.UltimateCharacterController.Character.Abilities.Ability dropObjectAbility = new();
     public DevourInput devourInput = new();
+    public TestHandler locomotionHandler = new();
+    public class TestHandler : UnityEngine.Object
+    {
+        public string ForwardInputName => "Forward";
+        public string HorizontalInputName => "Horizontal";
+    }
     public BoltEntity m_beingRevivedBy { get; set; }
     public Opsive.UltimateCharacterController.Traits.Attribute batteryAttribute = new();
 }

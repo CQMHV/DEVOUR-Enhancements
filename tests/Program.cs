@@ -61,7 +61,7 @@ LocalizationApi.Publish("chinese");
 Check(config.Saves == 2 && mod.Title.Value == "辅助功能" && settings[Key.StandingSprint] == 2.5f &&
     sprint.Description.Description.Contains("直立奔跑倍率") && sprint.Description.AcceptableValues == rangeBefore,
     "change language without touching settings or limits");
-Check(config.Entries.Count == 283 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
+Check(config.Entries.Count == 299 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
     "all configurations described");
 Check(config.Entries[("Highlights", "HighlightDistance")].Description.Description == "高亮显示的最大距离，单位为米。",
     "distance description applies to both highlight modes");
@@ -73,7 +73,7 @@ Check(config.Saves == 2 && sprint.Description.Description.Contains("Standing spr
 mod.Reset();
 Check(mod.Pages.Select(p => p.Title.Key).SequenceEqual(["page.effects", "page.flashlight", "page.indicators",
     "page.progress", "page.movement", "page.survival", "page.environment", "rule.title"]) &&
-    mod.Pages.Select(p => p.Items.Count).SequenceEqual([3, 5, 6, 6, 10, 11, 4, 7]), "menu sections");
+    mod.Pages.Select(p => p.Items.Count).SequenceEqual([3, 5, 6, 6, 11, 11, 4, 7]), "menu sections");
 var environment = mod.Pages.Single(page => page.Title.Key == "page.environment");
 Check(environment.Title.Value == "Environment settings" &&
     environment.Items.Select(row => row.Label.Key).SequenceEqual(new[] { "match.boss", "match.minion", "match.preventOfferingEscape", "match.freeOfferingPickup" }) &&
@@ -131,7 +131,7 @@ Check(settings.AnyLight && !settings.AnyEffects, "UV alone activates light contr
 mod.Reset();
 foreach (var option in Option.All)
 {
-    var item = (option.Indicator ? IndicatorPage(option) : option.Page == 3 ? outlines :
+    var item = (option.Travel ? mod.Pages[4].Items.OfType<SubpageSetting>().Single().Child : option.Indicator ? IndicatorPage(option) : option.Page == 3 ? outlines :
         option.Page == 2 ? visuals[option.Toggle ? 1 : 0] : mod.Pages.Single(p => p.Title.Key == TestCategory.Title(option))).Items.Single(it => it.Label.Key == option.Label);
     LocalizationApi.Publish("english");
     var english = item.Label.Value;
@@ -209,7 +209,7 @@ foreach (var option in Option.All)
         Check(!entry.Value && toggle.Display() == "Off" && mod.Pages[3].Title.Value == "Action progress",
             "progress translation and state " + option.Key);
     }
-    else if (option.Toggle && option.Page == 5)
+    else if (option.Toggle && (option.Page == 5 || option.Travel))
     {
         ((ToggleSetting)item).Advance();
         Check(settings.Flag(option.Key), "survival toggle");
@@ -236,10 +236,10 @@ foreach (var option in Option.All)
             Key.BossOutlineWidth => "6",
             Key.MinionOutlineWidth => "5",
             Key.TeammateOutlineWidth => "3",
-            Key.StandingSprint => "2×",
+            Key.StandingSprint or Key.FlySprint => "2×",
             _ => "1×"
         };
-        bool native = !option.Distance && !option.OutlineWidth;
+        bool native = !option.Travel && !option.Distance && !option.OutlineWidth;
         if (native) initial += "（原版）";
         if (option.Key is >= Key.ShadowLift and <= Key.DetailProtection)
             Check(slider.Count == 200 && slider.Display(100) == "100%" && slider.Display(200) == "200%",
@@ -334,6 +334,7 @@ Check(categories.All(o => settings.Mode(o.Key) == (o.Key == Key.Collectables ? H
 
 EntityTests.Run(settings, colors, Check);
 NavigationTests.Run(Check);
+TravelTests.Run(settings, Check);
 var owner = new NolanBehaviour();
 var entity = new Photon.Bolt.BoltEntity();
 var loader = new CharacterLoader { entity = entity, behaviour = owner };

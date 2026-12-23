@@ -74,6 +74,7 @@ internal static class RuleTests
             "only governed compass and radar branches are shown");
         Page RulePage(Option o)
         {
+            if (o.Travel) return Sub(groups[4].Child, "page.flight");
             if (o.Page == 2) return Sub(effects, o.Toggle ? "page.individualEffects" : "page.tone");
             if (!o.Indicator) return o.Page == 3 ? Sub(indicators, "page.highlights") : Sub(rules, TestCategory.Title(o));
             var view = Sub(indicators, o.ViewPage);
@@ -126,7 +127,7 @@ internal static class RuleTests
                     for (int step = 0; step < 4 && choice.Display() != expected; step++) choice.Advance();
                 }
                 Sync();
-                float max = o.Distance ? 20 : o.Key == Key.Slots ? 3 : o.Highlight || o.Key == Key.SceneMode ? 1 : 2;
+                float max = o.Travel ? o.Normalize(o.Min + 3 * o.Step) : o.Distance ? 20 : o.Key == Key.Slots ? 3 : o.Highlight || o.Key == Key.SceneMode ? 1 : 2;
                 check(guest[o.Key] == max && host.Allowed(o.Key, o.Max) == max, "cap applied " + o.Key);
                 guest.Set(o, o.Min);
                 check(guest[o.Key] == o.Min, "can lower " + o.Key);
@@ -213,7 +214,7 @@ internal static class RuleTests
             string valid = policies[property];
             string prefix = valid[..(valid.LastIndexOf('-') + 1)];
             byte[] payload = Convert.FromBase64String(valid[prefix.Length..]);
-            check(payload.Length == 6 + 2 * governed.Length && prefix.StartsWith("21-"), "current rule schema");
+            check(payload.Length == 6 + 2 * governed.Length && prefix.StartsWith("22-"), "current rule schema");
             foreach (var invalid in new[] { "invalid-" + valid[(valid.IndexOf('-') + 1)..], valid + "!", valid[..^4], prefix + "%%%" })
             {
                 policies[property] = invalid;

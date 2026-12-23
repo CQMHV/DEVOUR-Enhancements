@@ -44,7 +44,7 @@ internal static class MatchSpeed
     // Scale one step, leaving the next tick's throttle and gravity untouched.
     internal static void BeforeCollision(CharacterLocomotion __instance)
     {
-        if (!SurvivalTools.Simulating) return;
+        if (Player.ApplyFlight(__instance) || !SurvivalTools.Simulating) return;
         float scale = Factor(__instance);
         if (scale == 1) return;
         var step = __instance.MoveDirection;

@@ -2,6 +2,10 @@
 
 Run the Release builds and tests in the [build guide](README.md#build-and-test). The tests use simulated scenes and Photon peers. They do not exercise the native renderer, actual map colliders or a live lobby.
 
+## Flight and noclip
+
+Run the offline suite for local control, mode combinations, trip interruption, input, safe exit and room rules. In a private desktop session, check each mode on the host and guest. Compare 1× flight with steady forward walking on level ground. Check a locked door, steps, a low ceiling, a thick wall, a moving door and an open drop. Turn F7 off inside a wall and test F8 after moving over a void. Verify that a previously safe location cannot be reused after it becomes blocked. Check menu hover, grabs, crawling, realm changes, a new round and the host disabling both modes mid-flight. Confirm that the other player sees the same motion and note any position corrections.
+
 ## Network recovery
 
 - [x] Exercise all 15 progress subscriptions. With separate obstacle and minion subscribers, check the inactive group’s heartbeat rate and the immediate first update.

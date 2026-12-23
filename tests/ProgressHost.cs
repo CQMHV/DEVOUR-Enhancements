@@ -15,7 +15,7 @@ namespace UnityEngine
     internal static partial class Time
     {
         public static float time;
-        public static float timeScale = 1;
+        public static float timeScale = 1, deltaTime = .02f;
         public static int frameCount;
     }
     internal enum HumanBodyBones { Chest }
@@ -68,6 +68,15 @@ namespace UnityEngine
     internal static class Physics
     {
         internal static Func<Vector3, RaycastHit[]> Rays;
+        public static bool Floor { get; set; } = true;
+        public static bool Raycast(Vector3 p, Vector3 dir, float distance, int layer, QueryTriggerInteraction mode) => Floor;
+        internal static Func<Vector3, Collider> Solid { get; set; }
+        public static int OverlapCapsuleNonAlloc(Vector3 a, Vector3 b, float radius,
+            Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<Collider> hits, int mask, QueryTriggerInteraction mode)
+        {
+            hits[0] = Solid?.Invoke(a);
+            return hits[0] ? 1 : 0;
+        }
         internal static Func<Vector3, float, int, RaycastHit[]> GroundRays { get; set; }
         public static int RaycastNonAlloc(Vector3 origin, Vector3 direction,
             Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<RaycastHit> results,

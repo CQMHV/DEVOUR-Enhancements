@@ -9,7 +9,7 @@ using Controller = Opsive.UltimateCharacterController.Camera.CameraController;
 
 namespace Devour.Enhancements;
 
-internal sealed class Player(Settings settings)
+internal sealed partial class Player(Settings settings)
 {
     private UltimateCharacterLocomotion motor;
     private Jump jump;
@@ -115,6 +115,7 @@ internal sealed class Player(Settings settings)
         binding = loader;
         if (!motor) return;
         active = this;
+        UpdateTravel();
         bool ignoreSlow = settings.Flag(Key.SlowImmunity);
         SetSlowImmunity(ignoreSlow);
         SetGripMovement(ignoreSlow && player.m_numDemonsHoldingPlayer > 0 && player.IsBeingHeld()
@@ -230,6 +231,7 @@ internal sealed class Player(Settings settings)
 
     public void Release()
     {
+        EndTravel();
         if (active == this) active = null;
         SetGripMovement(null);
         SetSlowImmunity(false);

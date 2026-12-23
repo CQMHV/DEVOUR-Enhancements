@@ -10,6 +10,7 @@ internal enum Key
 {
     Brightness, Range, Angle, UV,
     StandingWalk, StandingSprint, Crouch, CrouchSprint, VentSpeed, VentSprint, CrawlSpeed, CrawlSprint, Air, Jump,
+    Flight, NoClip, FlySpeed, FlySprint, FlyVertical, FlyLook,
     Grain, Aberration, Depth, Distortion, Vignette, Bloom, RadialBlur, ShadowLift, HighlightCompression, LocalAdaptation, DetailProtection,
     Items, Keys, Collectables, Offerings, Teammates, Bosses, Minions, HighlightDistance,
     BossOutlineWidth, MinionOutlineWidth, TeammateOutlineWidth,
@@ -25,7 +26,8 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
 {
     private const int LastMode = (int)HighlightMode.ThroughWalls;
     public bool Progress => Key is >= Key.SelfProgress and <= Key.ObstacleProgress;
-    public bool Toggle => Key is Key.NonInstantImmunity or Key.InstantImmunity or Key.SlowImmunity or Key.DropOnSwitch or Key.KeepInventory or Key.Rescue or Key.AllUnlockedPerks or Key.Compass or Key.Radar ||
+    public bool Travel => Key is >= Key.Flight and <= Key.FlyLook;
+    public bool Toggle => Key is Key.Flight or Key.NoClip or Key.FlyLook or Key.NonInstantImmunity or Key.InstantImmunity or Key.SlowImmunity or Key.DropOnSwitch or Key.KeepInventory or Key.Rescue or Key.AllUnlockedPerks or Key.Compass or Key.Radar ||
         Progress || Pursuit || Key is >= Key.Grain and <= Key.RadialBlur or >= Key.ScenePursuitRoute and <= Key.ScenePulse;
     public bool Pursuit => Key is >= Key.RadarPursuitRoute and <= Key.RadarSearchPoint;
     public bool Indicator => Key >= Key.Compass;
@@ -33,7 +35,7 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
     public bool RadarMode => Key is >= Key.RadarBosses and <= Key.RadarCollectables;
     public bool HudMode => CompassMode || RadarMode;
     public bool Distance => Key is Key.HighlightDistance or Key.CompassDistance or Key.RadarDistance or Key.SceneDistance;
-    public bool Cappable => Highlight || HudMode || Distance || Key is Key.SceneMode or Key.Slots;
+    public bool Cappable => Highlight || HudMode || Distance || Key is Key.FlySpeed or Key.FlySprint or Key.FlyVertical or Key.SceneMode or Key.Slots;
     public string Label => Key switch
     {
         Key.RadarPursuitRoute or Key.ScenePursuitRoute => "option.PursuitRoute",
@@ -50,7 +52,7 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
     public float Default => Key switch
     {
         >= Key.ShadowLift and <= Key.DetailProtection or Key.Slots => 0,
-        Key.StandingSprint => Rules.NativeSprintFactor,
+        Key.StandingSprint or Key.FlySprint => Rules.NativeSprintFactor,
         Key.CalmHint => (int)CalmHintMode.Aim,
         Key.SceneMode => (int)RouteMode.Off,
         >= Key.ScenePursuitRoute and <= Key.ScenePulse => 1,
@@ -88,6 +90,9 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
         new(Key.CrawlSprint, 1, 10, .1f),
         new(Key.Air, .1f, 5, .1f),
         new(Key.Jump, .1f, 10, .1f),
+        new(Key.Flight), new(Key.NoClip),
+        new(Key.FlySpeed, .1f, 10, .1f), new(Key.FlySprint, 1, 10, .1f),
+        new(Key.FlyVertical, .1f, 10, .1f), new(Key.FlyLook),
         new(Key.Grain),
         new(Key.Aberration),
         new(Key.Depth),

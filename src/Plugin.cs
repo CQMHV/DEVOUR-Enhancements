@@ -32,6 +32,13 @@ public sealed class Plugin : BasePlugin
         Options = new Settings(Config);
         try
         {
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(CharacterLocomotion), "UpdatePosition", Type.EmptyTypes),
+                prefix: new HarmonyMethod(typeof(Player), nameof(Player.BeginTravelStep)),
+                finalizer: new HarmonyMethod(typeof(Player), nameof(Player.EndTravelStep)));
+            foreach (var ability in new[] { typeof(Opsive.UltimateCharacterController.Character.Abilities.Jump),
+                typeof(Opsive.UltimateCharacterController.Character.Abilities.HeightChange) })
+                harmony.Patch(AccessTools.DeclaredMethod(ability, "CanStartAbility", Type.EmptyTypes),
+                    prefix: new HarmonyMethod(typeof(Player), nameof(Player.AllowPosture)));
             harmony.Patch(AccessTools.DeclaredMethod(typeof(CharacterLocomotion), "UpdateMotorThrottle", Type.EmptyTypes),
                 prefix: new HarmonyMethod(typeof(Player), nameof(Player.BeforeMotor)),
                 finalizer: new HarmonyMethod(typeof(Player), nameof(Player.AfterMotor)));

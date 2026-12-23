@@ -43,13 +43,21 @@ Missing a dependency prevents the plugin from loading. The settings follow the g
 | Flashlight | Brightness, range, angle, UV brightness and UV drain |
 | Entity indicators | Highlights, tactical compass, radar minimap, world routes and seven shared colors |
 | Action progress | Personal and teammate injuries and restraints, boss calming, UV damage to minions, obstacle destruction and calm status |
-| Movement and jump | Separate movement and sprint multipliers for standing, crouching, vents and downed crawling, plus air control and jump force |
+| Movement settings | Separate movement and sprint multipliers for standing, crouching, vents and downed crawling, plus air control, jump force, flight and noclip |
 | Survival | All unlocked perks, non-instant damage immunity, instant knockout immunity, slowdown immunity, stack limit, backpack slots, inventory retention, co-op self-revive and keyless doors |
 | Environment settings | Boss and minion movement speeds, preventing ritual animals from fleeing, picking up offerings without bait |
 
 Each sprint multiplier ranges from 1× to 10× in 0.1× steps and applies to the corresponding movement speed. Standing sprint uses the native sprint action and defaults to 2× including the game’s boost. Hold the mapped sprint button while crouching, moving through vents or crawling when downed. These three multipliers default to 1× for unchanged speed. Downed movement takes priority over vents, then crouching and standing. Purgatory ignores crawl and vent flags. The plugin scales acceleration during each motor calculation. Collisions, inertia and network corrections still affect speed. Light adjustments apply during local camera rendering. UV brightness leaves range and battery use unchanged. **UV drain** separately ranges from no drain to 2× and never replenishes spent energy.
 
 Under **Visual effects → Post-processing by scene**, disable the game's volume effects separately for gameplay, the intro, grabs and executions, the downed view, victory, defeat, or purgatory and the dead realm. All seven default to the game's settings and apply locally. Individual effect switches still apply across scenes. Radial blur and the four tone controls remain independent. Gameplay preserves injury cues. Disable **Downed view** to remove the grey filter while crawling. Grabs and executions follow the staged camera. The downed view applies once crawl control returns, even when stationary.
+
+### Flight and noclip
+
+Open **Movement settings → Flight and noclip** during desktop play. Both modes start off. F6 toggles flight with collisions. F7 toggles passage through walls while keeping normal gravity and vertical collision checks on foot. Enable both to pass through floors and ceilings. F8 returns to the last recorded clear ground position if it is still safe. When leaving noclip inside a solid, the mod checks nearby positions before trying earlier clear positions.
+
+Use movement keys to fly horizontally, Space to rise, Ctrl to descend and the sprint action to accelerate. Turn on **Fly along view direction** to include camera pitch. Flight speed uses the native walking baseline, independent of the four posture sliders. Flight and vertical multipliers range from 0.1× to 10× and default to 1×. Sprint ranges from 1× to 10× and defaults to 2×. All three use 0.1× steps.
+
+Grabs, knockdowns and cinematic transitions cancel personal flight and noclip. Room rules can override both modes and limit the three multipliers. Use matching builds for rules. Position updates use the game’s existing movement channel. Check movement and corrections with a partner before relying on this in a session.
 
 ### Entity indicators
 

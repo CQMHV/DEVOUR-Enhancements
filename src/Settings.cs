@@ -24,6 +24,7 @@ internal sealed partial class Settings : IDisposable
         {
             int i = (int)option.Key;
             var label = Text[option.Label];
+            if (option.Key is Key.Flight or Key.NoClip) continue;
             if (option.Indicator)
             {
                 string section = option.Page == 8 ? "SceneRoutes" : option.Page == 7 ? "Radar" : "Compass";
@@ -60,9 +61,9 @@ internal sealed partial class Settings : IDisposable
                 modes[i] = config.Bind("Highlights", option.Key + "Mode", (HighlightMode)option.Default, string.Empty);
                 entries.Add((modes[i], Text.Bind("config.highlightMode", label)));
             }
-            else if (option.Progress || option.Page == 5 && option.Toggle)
+            else if (option.Progress || (option.Page == 5 || option.Travel) && option.Toggle)
             {
-                flags[i] = config.Bind(option.Progress ? "Progress" : "Survival", option.Key.ToString(), option.Default != 0, string.Empty);
+                flags[i] = config.Bind(option.Travel ? "Movement" : option.Progress ? "Progress" : "Survival", option.Key.ToString(), option.Default != 0, string.Empty);
                 entries.Add((flags[i], label));
             }
             else if (option.Toggle)
@@ -113,8 +114,15 @@ internal sealed partial class Settings : IDisposable
             return rule.Mode == Policy.Cap ? Math.Min(Personal(key), rule.Value.Value) : rule.Value.Value;
         }
     }
+    private bool flying, clipping;
+    internal void EndTravel() => flying = clipping = false;
+    internal static string TravelCaption(Key key) => Text.Get("option." + key);
+    internal void Flip(Key key) => Set(Option.All[(int)key], Flag(key) ? 0 : 1);
+
     private float Personal(Key key) => Option.All[(int)key] switch
     {
+        { Key: Key.Flight } => flying ? 1 : 0,
+        { Key: Key.NoClip } => clipping ? 1 : 0,
         { Key: Key.CalmHint } => (int)hint.Value,
         { Key: Key.SceneMode } => (int)routeMode.Value,
         { Highlight: true } => (int)modes[(int)key].Value,
@@ -159,7 +167,9 @@ internal sealed partial class Settings : IDisposable
     public void Set(Option o, float value)
     {
         if (Locked(o.Key)) return;
-        if (o.Key == Key.CalmHint) hint.Value = (CalmHintMode)(int)o.Normalize(value);
+        if (o.Key == Key.Flight) flying = value >= .5f;
+        else if (o.Key == Key.NoClip) clipping = value >= .5f;
+        else if (o.Key == Key.CalmHint) hint.Value = (CalmHintMode)(int)o.Normalize(value);
         else if (o.Key == Key.SceneMode) routeMode.Value = (RouteMode)(int)o.Normalize(value);
         else if (o.Highlight) modes[(int)o.Key].Value = (HighlightMode)(int)o.Normalize(value);
         else if (o.HudMode) indicators[(int)o.Key].Value = (IndicatorMode)(int)o.Normalize(value);
@@ -185,7 +195,7 @@ internal sealed partial class Settings : IDisposable
         void Rows(PageBuilder page, int section)
         {
             foreach (var option in Option.All)
-                if (option.Page == section && (personal || option.HasRule)) row(page, option);
+                if (option.Page == section && !option.Travel && (personal || option.HasRule)) row(page, option);
         }
 
         add(Text["page.effects"], page =>
@@ -222,7 +232,16 @@ internal sealed partial class Settings : IDisposable
             if (personal) page.AddSubpage(Text["page.colors"], AddColors);
         });
         add(Text["page.progress"], page => Rows(page, 4));
-        add(Text["page.movement"], page => Rows(page, 1));
+        add(Text["page.movement"], page =>
+        {
+            Rows(page, 1);
+            page.AddSubpage(Text["page.flight"], child =>
+            {
+                foreach (var option in Option.All)
+                    if (option.Travel) row(child, option);
+                if (personal) child.AddAction(Text["flight.return"], Player.ReturnToSafety, () => "", () => Player.CanReturn);
+            });
+        });
         add(Text["page.survival"], page =>
         {
             Rows(page, 5);
@@ -243,6 +262,7 @@ internal sealed partial class Settings : IDisposable
         if (!Capped(o.Key)) return string.Empty;
         string Format(float value)
         {
+            if (o.Travel) return MultiplierText(value);
             if (o.Key == Key.Slots) return WithOriginal(value.ToString("0"), value, 0);
             if (o.Distance) return FormattableString.Invariant($"{value:0}{Metres}");
             if (o.Key == Key.SceneMode) return Text.Get((RouteMode)(int)value switch
@@ -277,7 +297,7 @@ internal sealed partial class Settings : IDisposable
         else if (o.HudMode)
             page.AddChoice(label, new[] { Text["hint.off"], Text["view.screen"], Text["view.clear"], Text["view.walls"] },
                 (int)o.Default, () => (int)read(), i => write(i));
-        else if (o.Toggle && o.Indicator)
+        else if (o.Toggle && (o.Indicator || o.Travel))
             page.AddToggle(label, o.Default != 0, () => read() != 0, value => write(value ? 1 : 0));
         else if (o.Toggle)
             page.AddToggle(label, o.Default != 0, () => read() != 0, value => write(value ? 1 : 0),
