@@ -60,9 +60,12 @@ internal static class RuleTests
         var governed = Option.All.Where(o => o.HasRule).ToArray();
         static Page Sub(Page page, string name) =>
             page.Items.OfType<SubpageSetting>().Single(it => it.Label.Key == name).Child;
-        var indicators = groups[3].Child;
+        var effects = groups[0].Child;
+        check(effects.Items.Select(s => s.Label.Key).SequenceEqual(mod.Pages[0].Items.Take(2).Select(s => s.Label.Key)),
+            "visual rules follow personal groups without scene-only switches");
+        var indicators = groups[2].Child;
         check(indicators.Items.Select(s => s.Label.Key).SequenceEqual(
-            mod.Pages[3].Items.Where(s => s.Label.Key is not ("page.colors" or "page.pings")).Select(s => s.Label.Key)),
+            mod.Pages.Single(p => p.Title.Key == "page.indicators").Items.Where(s => s.Label.Key is not ("page.colors" or "page.pings")).Select(s => s.Label.Key)),
             "indicator subpages preserve home order without colors");
         var compass = Sub(indicators, "page.compass");
         var radar = Sub(indicators, "page.radar");
@@ -71,7 +74,8 @@ internal static class RuleTests
             "only governed compass and radar branches are shown");
         Page RulePage(Option o)
         {
-            if (!o.Indicator) return o.Page == 3 ? Sub(indicators, "page.highlights") : groups[o.Page].Child;
+            if (o.Page == 2) return Sub(effects, o.Toggle ? "page.individualEffects" : "page.tone");
+            if (!o.Indicator) return o.Page == 3 ? Sub(indicators, "page.highlights") : Sub(rules, TestCategory.Title(o));
             var view = Sub(indicators, o.ViewPage);
             return o.HudMode ? Sub(view, "page.entities") : o.Pursuit ? Sub(view, "page.pursuit") : view;
         }
@@ -136,7 +140,7 @@ internal static class RuleTests
         using (guest.Register("guest.profile"))
         {
             var guestMod = SettingsMenu.Mods.Single(m => m.Id == "guest.profile");
-            var guestTop = guestMod.Pages[3].Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.compass").Child;
+            var guestTop = guestMod.Pages.Single(p => p.Title.Key == "page.indicators").Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.compass").Child;
             var guestModes = guestTop.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.entities").Child;
             var distance = (SliderSetting)guestTop.Items.Single(s => s.Label.Key == "option.CompassDistance");
             var distanceLimit = guestTop.Items.OfType<ReadoutSetting>().Single();
@@ -174,11 +178,11 @@ internal static class RuleTests
             bossRow.Advance();
             bossRow.Advance();
             string snapshot = policies[property];
-            var colorPage = mod.Pages[3].Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.colors").Child;
+            var colorPage = mod.Pages.Single(p => p.Title.Key == "page.indicators").Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.colors").Child;
             var color = (ColorSetting)colorPage.Items[0];
             color.Save(new(10, 20, 30));
             host.RadarStyle.Threshold.Value = .8f;
-            var routes = mod.Pages[3].Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.routes").Child;
+            var routes = mod.Pages.Single(p => p.Title.Key == "page.indicators").Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.routes").Child;
             ((SliderSetting)routes.Items.Single(s => s.Label.Key == "route.width")).Change(17);
             ((SliderSetting)routes.Items.Single(s => s.Label.Key == "route.opacity")).Change(0);
             ((SliderSetting)routes.Items.Single(s => s.Label.Key == "route.wanderOpacity")).Change(18);
@@ -209,7 +213,7 @@ internal static class RuleTests
             string valid = policies[property];
             string prefix = valid[..(valid.LastIndexOf('-') + 1)];
             byte[] payload = Convert.FromBase64String(valid[prefix.Length..]);
-            check(payload.Length == 6 + 2 * governed.Length && prefix.StartsWith("15-"), "current rule schema");
+            check(payload.Length == 6 + 2 * governed.Length && prefix.StartsWith("17-"), "current rule schema");
             foreach (var invalid in new[] { "invalid-" + valid[(valid.IndexOf('-') + 1)..], valid + "!", valid[..^4], prefix + "%%%" })
             {
                 policies[property] = invalid;
@@ -289,4 +293,16 @@ internal static class RuleTests
             check(row.Display() == "房客自定", "reset policy " + o.Key);
         }
     }
+}
+
+internal static class TestCategory
+{
+    internal static string Title(Option option) => option.Page switch
+    {
+        0 => "page.flashlight",
+        1 => "page.movement",
+        4 => "page.progress",
+        5 => "page.survival",
+        _ => throw new ArgumentOutOfRangeException(nameof(option))
+    };
 }

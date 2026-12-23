@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+using Devour;
 using Devour.LocalizationAPI;
 using Devour.Enhancements;
 using Devour.ModSettingsMenu;
@@ -58,7 +59,7 @@ LocalizationApi.Publish("chinese");
 Check(config.Saves == 2 && mod.Title.Value == "辅助功能" && settings[Key.StandingSprint] == 2.5f &&
     sprint.Description.Description.Contains("直立奔跑倍率") && sprint.Description.AcceptableValues == rangeBefore,
     "change language without touching settings or limits");
-Check(config.Entries.Count == 276 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
+Check(config.Entries.Count == 286 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
     "all configurations described");
 Check(config.Entries[("Highlights", "HighlightDistance")].Description.Description == "高亮显示的最大距离，单位为米。",
     "distance description applies to both highlight modes");
@@ -68,25 +69,32 @@ config.SaveOnConfigSet = false;
 LocalizationApi.Publish("english");
 Check(config.Saves == 2 && sprint.Description.Description.Contains("Standing sprint multiplier"), "manual save honored");
 mod.Reset();
-Check(mod.Pages.Select(p => p.Items.Count).SequenceEqual(new[] { 8, 10, 10, 6, 6, 9, 7, 4 }), "menu sections");
+Check(mod.Pages.Select(p => p.Title.Key).SequenceEqual(["page.effects", "page.flashlight", "page.indicators",
+    "page.progress", "page.movement", "page.survival", "page.environment", "rule.title"]) &&
+    mod.Pages.Select(p => p.Items.Count).SequenceEqual([3, 8, 6, 6, 10, 9, 4, 7]), "menu sections");
 var environment = mod.Pages.Single(page => page.Title.Key == "page.environment");
 Check(environment.Title.Value == "Environment settings" &&
     environment.Items.Select(row => row.Label.Key).SequenceEqual(new[] { "match.boss", "match.minion", "match.preventOfferingEscape", "match.freeOfferingPickup" }) &&
     mod.Pages.Count(page => page.Title.Key == "rule.title") == 1, "environment and multiplayer rules are independent pages");
 MatchTests.Run(settings, (ToggleSetting)mod.Pages[5].Items.Last(), (SliderSetting)environment.Items[0],
     (SliderSetting)environment.Items[1], (ToggleSetting)environment.Items[2], (ToggleSetting)environment.Items[3], Check);
-var outlines = ((SubpageSetting)mod.Pages[3].Items[0]).Child;
-var compassPage = ((SubpageSetting)mod.Pages[3].Items[1]).Child;
+var visuals = mod.Pages[0].Items.Cast<SubpageSetting>().Select(s => s.Child).ToArray();
+Check(visuals.Select(p => p.Title.Key).SequenceEqual(["page.tone", "page.individualEffects", "shot.page"]) &&
+    visuals.Select(p => p.Items.Count).SequenceEqual([4, 7, 7]) &&
+    visuals[0].Items.All(s => s is SliderSetting) && visuals.Skip(1).All(p => p.Items.All(s => s is ToggleSetting)),
+    "visual subpages group tone sliders, individual toggles and scenes");
+var outlines = ((SubpageSetting)mod.Pages.Single(p => p.Title.Key == "page.indicators").Items[0]).Child;
+var compassPage = ((SubpageSetting)mod.Pages.Single(p => p.Title.Key == "page.indicators").Items[1]).Child;
 Page IndicatorPage(Option option)
 {
-    if (option.Page == 8) return ((SubpageSetting)mod.Pages[3].Items[3]).Child;
-    var page = option.Page == 7 ? ((SubpageSetting)mod.Pages[3].Items[2]).Child : compassPage;
+    if (option.Page == 8) return ((SubpageSetting)mod.Pages.Single(p => p.Title.Key == "page.indicators").Items[3]).Child;
+    var page = option.Page == 7 ? ((SubpageSetting)mod.Pages.Single(p => p.Title.Key == "page.indicators").Items[2]).Child : compassPage;
     if (option.HudMode) return page.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.entities").Child;
     if (option.Pursuit) return page.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.pursuit").Child;
     return page;
 }
-var colors = ((SubpageSetting)mod.Pages[3].Items.Last()).Child;
-var routePage = mod.Pages[3].Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.routes").Child;
+var colors = ((SubpageSetting)mod.Pages.Single(p => p.Title.Key == "page.indicators").Items.Last()).Child;
+var routePage = mod.Pages.Single(p => p.Title.Key == "page.indicators").Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.routes").Child;
 var routeWidth = (SliderSetting)routePage.Items.Single(o => o.Label.Key == "route.width");
 var routeOpacity = (SliderSetting)routePage.Items.Single(o => o.Label.Key == "route.opacity");
 Check(routeWidth.Tick == 5 && routeWidth.Count == 17 && routeOpacity.Tick == 12 && routeOpacity.Count == 18,
@@ -110,7 +118,7 @@ foreach (var key in Enum.GetValues<Key>())
 {
     var o = Option.All[(int)key];
     Check(o.Key == key && settings[key] == o.Default && o.Normalize(float.NaN) == o.Default, key + " default");
-    Check(o.Normalize(-100) == o.Min && o.Normalize(100) == o.Max, key + " bounds");
+    Check(o.Normalize(-100) == o.Min && o.Normalize(o.Max + 1) == o.Max, key + " bounds");
     Set(key, o.Max);
 }
 mod.Reset();
@@ -121,7 +129,8 @@ Check(settings.AnyLight && !settings.AnyEffects, "UV alone activates light contr
 mod.Reset();
 foreach (var option in Option.All)
 {
-    var item = (option.Indicator ? IndicatorPage(option) : option.Page == 3 ? outlines : mod.Pages[option.Page]).Items.Single(it => it.Label.Key == option.Label);
+    var item = (option.Indicator ? IndicatorPage(option) : option.Page == 3 ? outlines :
+        option.Page == 2 ? visuals[option.Toggle ? 1 : 0] : mod.Pages.Single(p => p.Title.Key == TestCategory.Title(option))).Items.Single(it => it.Label.Key == option.Label);
     LocalizationApi.Publish("english");
     var english = item.Label.Value;
     LocalizationApi.Publish("chinese");
@@ -195,7 +204,7 @@ foreach (var option in Option.All)
         Check(toggle.Display() == "开" && entry.Value, "progress starts on " + option.Key);
         toggle.Advance();
         LocalizationApi.Publish("english");
-        Check(!entry.Value && toggle.Display() == "Off" && mod.Pages[4].Title.Value == "Action progress",
+        Check(!entry.Value && toggle.Display() == "Off" && mod.Pages[3].Title.Value == "Action progress",
             "progress translation and state " + option.Key);
     }
     else if (option.Toggle && option.Page == 5)
@@ -219,7 +228,7 @@ foreach (var option in Option.All)
         var slider = (SliderSetting)item;
         string initial = option.Key switch
         {
-            Key.ShadowLift or Key.HighlightCompression => "0%",
+            >= Key.ShadowLift and <= Key.DetailProtection => "0%",
             Key.HighlightDistance or Key.CompassDistance or Key.RadarDistance or Key.SceneDistance => "20 米",
             Key.Stack => "1", Key.Slots => "0", Key.Drain => "1×",
             Key.BossOutlineWidth => "6",
@@ -230,6 +239,9 @@ foreach (var option in Option.All)
         };
         bool native = !option.Distance && !option.OutlineWidth;
         if (native) initial += "（原版）";
+        if (option.Key is >= Key.ShadowLift and <= Key.DetailProtection)
+            Check(slider.Count == 200 && slider.Display(100) == "100%" && slider.Display(200) == "200%",
+                "tone strength range " + option.Key);
         if (option.Key == Key.Stack) Check(slider.Display(slider.Count) == "∞", "stack endpoint");
         if (option.Key == Key.Slots) Check(slider.Display(slider.Count) == "10", "all ten number keys");
         if (option.Key == Key.Drain) Check(slider.Display(0) == "不消耗", "drain endpoint");
@@ -252,7 +264,7 @@ foreach (var option in Option.All)
 }
 
 var progress = Option.All.Where(o => o.Progress).ToArray();
-Check(progress.Length == 5 && settings.AnyProgress && mod.Pages[4].Items.OfType<ToggleSetting>().Count() == 5,
+Check(progress.Length == 5 && settings.AnyProgress && mod.Pages[3].Items.OfType<ToggleSetting>().Count() == 5,
     "five independent progress toggles");
 for (int bits = 0; bits < 32; bits++)
 {
@@ -506,7 +518,9 @@ RuleTests.Run(settings, mod, Check);
 ProgressTests.Run(player, settings, entity, Check);
 Check(Camera.onPreCull == null && Camera.onPostRender == null && Camera.onPreRender == null, "all render callbacks detached");
 
-UnityEngine.Rendering.CommandBuffer toneBuffer;
+const UnityEngine.Rendering.CameraEvent earlyTone = UnityEngine.Rendering.CameraEvent.AfterForwardAlpha;
+const UnityEngine.Rendering.CameraEvent lateTone = UnityEngine.Rendering.CameraEvent.AfterImageEffects;
+UnityEngine.Rendering.CommandBuffer toneBuffer, hdrBuffer;
 using (var tone = new TonePass(player, settings))
 {
     Camera.onPreCull.Invoke(camera);
@@ -516,21 +530,108 @@ using (var tone = new TonePass(player, settings))
     Camera.onPreCull.Invoke(new Camera());
     Check(!AssetBundle.Current, "ignore non-player camera");
     Camera.onPreCull.Invoke(camera);
-    toneBuffer = camera.Buffer;
+    toneBuffer = camera.Buffers[lateTone];
+    Check(camera.Buffers[earlyTone].Pass == 0 && toneBuffer.Pass == 1, "shadow lift alone spans both stages");
     var numbers = toneBuffer.Tone.Numbers;
     Check(numbers["_Shadows"] == .35f && numbers["_Highlights"] == 0, "shadow lift only");
     Camera.onPostRender.Invoke(camera);
     Check(camera.Buffer == null, "tone removed after render");
     Set(Key.HighlightCompression, 100);
     Camera.onPreCull.Invoke(camera);
-    Check(camera.Buffer == toneBuffer && numbers["_Shadows"] == .35f && numbers["_Highlights"] == 1, "combined live change");
+    hdrBuffer = camera.Buffers[earlyTone];
+    Check(camera.Buffers[lateTone] == toneBuffer && hdrBuffer != toneBuffer && numbers["_Shadows"] == .35f && numbers["_Highlights"] == 1, "combined live change");
     tone.Restore();
     Check(camera.Buffer == null, "missed post-render");
     Set(Key.ShadowLift, 0);
     Camera.onPreCull.Invoke(camera);
-    Check(numbers["_Shadows"] == 0 && numbers["_Highlights"] == 1, "compression alone");
+    Check(camera.Buffers[earlyTone] == hdrBuffer && camera.Buffers[lateTone] == toneBuffer && numbers["_Shadows"] == 0 && numbers["_Highlights"] == 1, "compression alone");
+    Set(Key.HighlightCompression, 0);
+    foreach (var (key, uniform) in new[] { (Key.ShadowLift, "_Shadows"), (Key.HighlightCompression, "_Highlights"),
+        (Key.LocalAdaptation, "_Local"), (Key.DetailProtection, "_Detail") })
+    {
+        Camera.onPostRender.Invoke(camera);
+        Set(key, 200);
+        Camera.onPreCull.Invoke(camera);
+        Check(settings.AnyTone && camera.Buffers[lateTone] == toneBuffer &&
+            camera.Buffers.ContainsKey(earlyTone) == (key is Key.ShadowLift or Key.HighlightCompression) && numbers[uniform] == 2 &&
+            numbers.Values.Count(v => v != 0) == 1, "independent 200% tone pass " + key);
+        Set(key, 0);
+    }
+    Check(!settings.AnyTone, "neutral skips all four controls");
+    Camera.onPostRender.Invoke(camera);
+    var savedScene = UnityEngine.Object.Scene;
+    var savedMatch = owner.m_Survival;
+    var savedTime = Time.unscaledTime;
+    var game = owner.m_Survival = new Survival
+    {
+        m_mainCamera = new Camera(), m_endingCamera = new Camera(), m_activeEnding = new GameObject("Ending")
+    };
+    UnityEngine.Object.Scene = [game];
+    Set(Key.ShadowLift, 120);
+    Set(Key.HighlightCompression, 90);
+    Set(Key.LocalAdaptation, 50);
+    Set(Key.DetailProtection, 30);
+    void Shot(Camera view, bool expected, string label)
+    {
+        Camera.onPreCull.Invoke(view);
+        Check(expected ? view.Buffers[earlyTone] == hdrBuffer && view.Buffers[lateTone] == toneBuffer && numbers["_Shadows"] == 1.2f && numbers["_Highlights"] == .9f &&
+            numbers["_Local"] == .5f && numbers["_Detail"] == .3f : view.Buffer == null, label);
+        Camera.onPostRender.Invoke(view);
+        Check(view.Buffer == null, label + " cleanup");
+    }
+    Camera SceneCamera(UnityEngine.Object parent)
+    {
+        var view = new Camera();
+        view.gameObject.Component = parent;
+        return view;
+    }
+    Shot(game.m_mainCamera, true, "match main camera");
+    Camera.main = null;
+    player.Tick();
+    Check(!player.Owner, "cinematic loses local player");
+    Shot(SceneCamera(new JumpScare()), true, "execution camera");
+    Shot(SceneCamera(new IntroDirectorController()), true, "intro camera");
+    Shot(game.m_endingCamera, true, "victory camera without player");
+    var endingShot = new Camera();
+    endingShot.transform.SetParent(game.m_activeEnding.transform, false);
+    Shot(endingShot, true, "defeat timeline child");
+    Shot(new Camera(), false, "unrelated scene camera");
+    game.ScarePlaying = true;
+    Shot(new Camera(), true, "detached execution timeline");
+    game.ScarePlaying = false;
+    game.m_endingPlaying = true;
+    Shot(new Camera(), true, "detached ending timeline");
+    Shot(new Camera { targetTexture = new UnityEngine.Object() }, false, "offscreen VRM preview");
+    Shot(new Camera { cameraType = CameraType.Reflection }, false, "reflection");
+    Shot(new Camera { cameraType = CameraType.Preview }, false, "preview");
+    Shot(new Camera { orthographic = true }, false, "orthographic UI");
+    Shot(new Camera { cullingMask = 1 << 5 }, false, "UI layer");
+    Shot(new Camera { clearFlags = CameraClearFlags.Depth }, false, "overlay");
+    Shot(SceneCamera(new Horror.Menu()), false, "menu");
+    Shot(SceneCamera(new OutfitPreviewLoader()), false, "outfit preview");
+    Shot(SceneCamera(new ManorMirrorController()), false, "manor mirror");
+    Shot(SceneCamera(new GameUI()), false, "game UI");
+    var otherScene = new Camera();
+    otherScene.gameObject.scene = new(77);
+    Shot(otherScene, false, "different scene during ending");
+    game.m_endingPlaying = false;
+    Camera.main = new Camera();
+    Shot(Camera.main, true, "replacement main camera");
+    game.Alive = false;
+    UnityEngine.Object.Scene = [];
+    Shot(Camera.main, false, "menu after match teardown");
+    Time.unscaledTime += 1;
+    UnityEngine.Object.Scene = [new Survival { m_endingCamera = endingShot }];
+    Shot(endingShot, true, "discover match without player");
+    UnityEngine.Object.Scene = savedScene;
+    owner.m_Survival = savedMatch;
+    Time.unscaledTime = savedTime;
+    Camera.main = camera;
+    player.Tick();
+    foreach (var key in new[] { Key.ShadowLift, Key.HighlightCompression, Key.LocalAdaptation, Key.DetailProtection })
+        Set(key, 0);
 }
-Check(camera.Buffer == null && toneBuffer.Released && !toneBuffer.Tone && !AssetBundle.Current, "dispose active tone");
+Check(camera.Buffer == null && toneBuffer.Released && hdrBuffer.Released && !toneBuffer.Tone && !AssetBundle.Current, "dispose active tone");
 Set(Key.HighlightCompression, 0);
 
 var light = owner.flashlightSpot;
@@ -558,34 +659,218 @@ using (var beam = new Beam(player, settings))
 Check(light.intensity == 2 && Camera.onPreCull == null && Camera.onPostRender == null, "missing post and disposal");
 
 PostProcessEffectSettings[] fx = [new Grain(), new ChromaticAberration(), new DepthOfField(),
-    new LensDistortion(), new Vignette(), new Bloom(), new MotionBlur()];
-var profile = new PostProcessProfile { settings = fx };
+    new LensDistortion(), new Vignette(), new Bloom()];
+var nativeBlur = new MotionBlur();
+var profile = new PostProcessProfile { settings = [.. fx, nativeBlur] };
 var blur = new RadialBlur { blurStrength = 2 };
 UnityEngine.Object.Scene = [new PostProcessVolume { profileRef = profile }, new PostProcessVolume { profileRef = profile }, blur];
-var effects = new Effects(settings);
+camera.gameObject.Children = [blur];
+using var effects = new Effects(player, settings);
 foreach (var o in Option.All.Where(o => o.Page == 2))
 {
     Set(o.Key, 1);
-    effects.Apply();
+    Camera.onPreCull.Invoke(camera);
     for (int i = 0; i < fx.Length; i++) Check(fx[i].active == (o.Key != Key.Grain + i), "isolated " + o.Key);
+    Check(nativeBlur.active, "native motion blur independent of " + o.Key);
     Check(blur.blurStrength == (o.Key == Key.RadialBlur ? 0 : 2), "radial isolation");
-    effects.Restore();
+    Camera.onPostRender.Invoke(camera);
     Check(fx.All(f => f.active) && blur.blurStrength == 2, "shared profile restore");
     Set(o.Key, 0);
 }
 fx[0].active = false;
 Set(Key.Grain, 1);
-effects.Apply();
-effects.Restore();
+Camera.onPreCull.Invoke(camera);
+Camera.onPostRender.Invoke(camera);
 Check(!fx[0].active, "preserve inactive effect");
 Set(Key.Bloom, 1);
 var newBloom = new Bloom();
 UnityEngine.Object.Scene = [new PostProcessVolume { profileRef = new() { settings = [newBloom] } }];
 Time.unscaledTime = 1;
-effects.Apply();
+Camera.onPreCull.Invoke(camera);
 Check(!newBloom.active && fx[5].active, "new scene replaces old volumes");
-effects.Restore();
+Camera.onPostRender.Invoke(camera);
 Check(newBloom.active, "restore new scene");
+Set(Key.Bloom, 0);
+Set(Key.Grain, 0);
+{
+    var scenePage = visuals[2];
+    var shots = scenePage.Items.Cast<ToggleSetting>().ToArray();
+    var grade = new ColorGrading();
+    fx[0].active = true;
+    profile.settings = [.. fx, grade, nativeBlur];
+    var matchFx = owner.m_Survival = new Survival
+    {
+        m_mainCamera = camera, m_endingCamera = new Camera(), m_winEnding = new("m_winEnding"), m_winEndingDialogue = new("m_winEndingDialogue"),
+        m_failEnding1 = new("m_failEnding1"), m_failEnding2 = new("m_failEnding2"), m_failEnding3 = new("m_failEnding3")
+    };
+    UnityEngine.Object.Scene = [matchFx, new PostProcessVolume { profileRef = profile }];
+    Time.unscaledTime += 2;
+    void SceneCheck(ShotKind shot, Camera view)
+    {
+        Check(!settings.AnyEffects, "default scene " + shot);
+        var toggle = shots[(int)shot];
+        toggle.Advance();
+        Check(settings.Suppress(shot) && settings.AnyEffects, "scene setting " + shot);
+        Camera.onPreCull.Invoke(view);
+        Check(!grade.active && !nativeBlur.active && fx.All(f => !f.active) && blur.blurStrength == 2, "scene filter " + shot);
+        Camera.onPostRender.Invoke(view);
+        Check(grade.active && nativeBlur.active && fx.All(f => f.active), "scene restore " + shot);
+        toggle.Advance();
+    }
+    SceneCheck(ShotKind.Gameplay, camera);
+    owner.crawlAbility.IsActive = true;
+    SceneCheck(ShotKind.Downed, camera);
+    owner.inputDisabledFromKnockout = true;
+    SceneCheck(ShotKind.Attack, camera);
+    owner.inputDisabledFromKnockout = false;
+    owner.crawlAbility.IsActive = false;
+    matchFx.m_IntroDirector = new() { state = UnityEngine.Playables.PlayState.Playing };
+    SceneCheck(ShotKind.Intro, camera);
+    matchFx.m_IntroDirector = null;
+    owner.Carried = true;
+    SceneCheck(ShotKind.Attack, camera);
+    owner.Carried = false;
+    matchFx.ScarePlaying = true;
+    SceneCheck(ShotKind.Attack, camera);
+    matchFx.ScarePlaying = false;
+    matchFx.m_endingPlaying = true;
+    shots[(int)ShotKind.Victory].Advance();
+    Camera.onPreCull.Invoke(matchFx.m_endingCamera);
+    Check(grade.active, "unknown result must not select victory");
+    Camera.onPostRender.Invoke(matchFx.m_endingCamera);
+    shots[(int)ShotKind.Defeat].Advance();
+    Camera.onPreCull.Invoke(matchFx.m_endingCamera);
+    Check(!grade.active, "both outcomes disabled before actor assignment");
+    Camera.onPostRender.Invoke(matchFx.m_endingCamera);
+    shots[(int)ShotKind.Defeat].Advance();
+    shots[(int)ShotKind.Victory].Advance();
+    matchFx.m_activeEnding = matchFx.m_winEnding;
+    SceneCheck(ShotKind.Victory, matchFx.m_endingCamera);
+    foreach (var fail in new[] { matchFx.m_failEnding1, matchFx.m_failEnding2, matchFx.m_failEnding3 })
+    {
+        matchFx.m_activeEnding = fail;
+        SceneCheck(ShotKind.Defeat, matchFx.m_endingCamera);
+        matchFx.m_activeEnding = new GameObject(fail.name + "(Clone)");
+        SceneCheck(ShotKind.Defeat, matchFx.m_endingCamera);
+    }
+    matchFx.m_endingPlaying = false;
+    matchFx.m_activeEnding = null;
+    owner.purgatoryState.Active = true;
+    SceneCheck(ShotKind.Otherworld, camera);
+    owner.purgatoryState.Active = false;
+    matchFx.ManorDeadRealmTrigger = new() { IsInDeadRealm = true };
+    SceneCheck(ShotKind.Otherworld, camera);
+    shots[0].Advance();
+    Camera.onPreCull.Invoke(camera);
+    Check(grade.active, "otherworld independent of gameplay");
+    Camera.onPostRender.Invoke(camera);
+    matchFx.ManorDeadRealmTrigger = null;
+    owner.inputDisabledFromKnockout = true;
+    owner.Carried = true;
+    Camera.onPreCull.Invoke(camera);
+    Check(grade.active, "native grab grading unaffected when scene suppression is off");
+    Camera.onPostRender.Invoke(camera);
+    shots[(int)ShotKind.Attack].Advance();
+    void CheckGrade(Camera view, bool active, string label)
+    {
+        Camera.onPreCull.Invoke(view);
+        Check(grade.active == active, label);
+        Camera.onPostRender.Invoke(view);
+        Check(grade.active, "restore shared grade after " + label);
+    }
+    CheckGrade(camera, false, "grab during knockout");
+    owner.Carried = false;
+    owner.Held = true;
+    Camera.main = null;
+    player.Tick();
+    CheckGrade(camera, false, "detached camera retains held state");
+    owner.Held = false;
+    CheckGrade(camera, false, "knockout before crawling remains an attack");
+    var layer = new PostProcessLayer { volumeLayer = new LayerMask { value = 123 } };
+    var shake = new Camera();
+    shake.gameObject.Component = new JumpScare();
+    shake.gameObject.Children = [layer];
+    Camera.onPreCull.Invoke(shake);
+    Check(layer.volumeLayer.value == 0 && grade.active, "isolate shake camera from dynamic volumes");
+    Camera.onPostRender.Invoke(shake);
+    Check(layer.volumeLayer.value == 123, "restore shake camera mask");
+    var ragdollShot = new Camera();
+    ragdollShot.gameObject.Component = new KnockoutRagdoll();
+    CheckGrade(ragdollShot, false, "untagged ragdoll overrides knockout status");
+    Camera.main = camera;
+    player.Tick();
+    matchFx.ScarePlaying = true;
+    owner.crawlAbility.IsActive = true;
+    owner.poisonAttribute.Value = 30;
+    CheckGrade(camera, false, "execution during injury and crawl");
+    matchFx.ScarePlaying = false;
+    var execution = new Camera();
+    execution.gameObject.Component = new JumpScare();
+    CheckGrade(execution, false, "detached execution camera during crawl");
+    owner.inputDisabledFromKnockout = false;
+    owner.poisonAttribute.Value = 0;
+    CheckGrade(camera, true, "same-frame return to downed gameplay");
+    var dropShot = new Camera();
+    matchFx.m_Azazel = new GameObject("boss") { Component = new AzazelNathanBehaviour { dropPlayerCamera = dropShot.gameObject } };
+    dropShot.gameObject.Children = [layer];
+    Camera.onPreCull.Invoke(dropShot);
+    Check(layer.volumeLayer.value == 0, "Nathan drop layer suppressed after scare with crawl active");
+    Camera.onPostRender.Invoke(dropShot);
+    Check(layer.volumeLayer.value == 123, "Nathan drop layer restored");
+    CheckGrade(camera, true, "simultaneous main camera remains downed");
+    matchFx.m_Azazel.Component = new SurvivalAzazelBehaviour { knockoutRagdoll = new() { ragdollCamera = dropShot.gameObject } };
+    Camera.onPreCull.Invoke(dropShot);
+    Check(layer.volumeLayer.value == 0, "detached carried camera uses attack suppression");
+    Camera.onPostRender.Invoke(dropShot);
+    Check(layer.volumeLayer.value == 123, "restore carried layer");
+    matchFx.m_Azazel = null;
+    dropShot.gameObject.Children = [];
+    CheckGrade(dropShot, true, "unowned camera excluded after boss removal");
+    dropShot.gameObject.Component = new SurvivalAzazelBehaviour();
+    CheckGrade(dropShot, false, "boss-owned execution camera without a jump scare");
+    CheckGrade(execution, false, "execution view remains isolated from stationary crawl");
+    CheckGrade(camera, true, "concurrent gameplay view retains its own grade");
+    var downed = shots[(int)ShotKind.Downed];
+    downed.Advance();
+    owner.poisonAttribute.Value = 20;
+    CheckGrade(camera, false, "disable downed grading even with residual damage");
+    owner.purgatoryState.Active = true;
+    CheckGrade(camera, true, "purgatory takes priority over downed view");
+    owner.purgatoryState.Active = false;
+    owner.poisonAttribute.Value = 0;
+    owner.colorGradingController = new() { colorGrading = grade, fadeExposureCo = new() };
+    CheckGrade(camera, true, "preserve fade while downed");
+    owner.colorGradingController = null;
+    owner.inputDisabledFromKnockout = true;
+    CheckGrade(camera, false, "knockout remains attack until crawl input returns");
+    owner.inputDisabledFromKnockout = false;
+    downed.Advance();
+    owner.crawlAbility.IsActive = false;
+    CheckGrade(camera, false, "revival returns to gameplay setting");
+    shots[(int)ShotKind.Attack].Advance();
+    foreach (var state in new[] { "hurt", "down", "knockout", "fade" })
+    {
+        owner.poisonAttribute.Value = state == "hurt" ? 20 : 0;
+        owner.crawlAbility.IsActive = state == "down";
+        owner.inputDisabledFromKnockout = state == "knockout";
+        owner.colorGradingController = state == "fade" ? new() { colorGrading = grade, fadeExposureCo = new() } : null;
+        Camera.onPreCull.Invoke(camera);
+        Check(grade.active && (state == "fade" || fx[1].active && fx[4].active) && fx[5].active == (state is "down" or "knockout"), "protected " + state);
+        Camera.onPostRender.Invoke(camera);
+    }
+    owner.colorGradingController = null;
+    var overlay = new Camera { cullingMask = 1 << 5 };
+    Camera.onPreCull.Invoke(overlay);
+    Check(fx.All(f => f.active) && grade.active, "UI unaffected");
+    Camera.onPostRender.Invoke(overlay);
+    Set(Key.RadialBlur, 1);
+    Camera.onPreCull.Invoke(camera);
+    Check(!grade.active && blur.blurStrength == 0, "combined independent controls");
+    shots[0].Advance();
+    Set(Key.RadialBlur, 0);
+    effects.Dispose();
+    Check(grade.active && fx.All(f => f.active) && blur.blurStrength == 2, "interrupted render after settings changed");
+}
 player.Release();
 var catalog = ModLocalizer.LoadFor(typeof(Settings).Assembly, "Devour.Enhancements.Localization.json");
 Check(catalog.Languages.Count == 24 && catalog.Languages.ToHashSet().SetEquals(SettingsMenu.Text.Languages),

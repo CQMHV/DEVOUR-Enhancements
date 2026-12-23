@@ -15,6 +15,8 @@ internal sealed partial class Settings : IDisposable
     private readonly ConfigEntry<HighlightMode>[] modes = new ConfigEntry<HighlightMode>[Option.All.Length];
     private readonly ConfigEntry<IndicatorMode>[] indicators = new ConfigEntry<IndicatorMode>[Option.All.Length];
     private readonly ConfigEntry<CalmHintMode> hint;
+    private readonly Dictionary<ShotKind, ConfigEntry<bool>> disabledShots = new();
+    internal bool Suppress(ShotKind shot) => disabledShots[shot].Value;
     public Settings(ConfigFile config)
     {
         var entries = new List<(ConfigEntryBase, LocalizedText)>();
@@ -76,13 +78,19 @@ internal sealed partial class Settings : IDisposable
                 entries.Add((values[i], option switch
                 {
                     { Key: Key.HighlightDistance } => Text["config.distance"],
-                    { Key: Key.StandingSprint or Key.CrouchSprint or Key.VentSprint or Key.CrawlSprint or Key.Stack or Key.Slots or Key.ShadowLift or Key.HighlightCompression } => label,
+                    { Key: Key.StandingSprint or Key.CrouchSprint or Key.VentSprint or Key.CrawlSprint or Key.Stack or Key.Slots or >= Key.ShadowLift and <= Key.DetailProtection } => label,
                     { OutlineWidth: true } => Text.Bind("config.outlineWidth", label),
                     _ => Text.Bind("config.multiplier", label)
                 }));
             }
         }
         BindMatch(config, entries);
+        foreach (var shot in Enum.GetValues<ShotKind>())
+        {
+            var entry = config.Bind("DisablePostProcessing", shot.ToString(), false, string.Empty);
+            disabledShots.Add(shot, entry);
+            entries.Add((entry, Text.Bind("config.disable", Text["shot." + shot])));
+        }
         BindColors(config, entries);
         CompassStyle = new ViewStyle(config, entries, "Compass");
         RadarStyle = new ViewStyle(config, entries, "Radar");
@@ -125,10 +133,15 @@ internal sealed partial class Settings : IDisposable
     internal static string CaptionForRescue => Text.Get("option.Rescue");
     internal static string Caption(string key) => Text.Get("progress." + key);
 
+    internal bool AnyTone => Flag(Key.ShadowLift) || Flag(Key.HighlightCompression) ||
+        Flag(Key.LocalAdaptation) || Flag(Key.DetailProtection);
+
     public bool AnyEffects
     {
         get
         {
+            foreach (var entry in disabledShots.Values)
+                if (entry.Value) return true;
             for (var key = Key.Grain; key <= Key.RadialBlur; key++)
                 if (Flag(key)) return true;
             return false;
@@ -158,8 +171,8 @@ internal sealed partial class Settings : IDisposable
         SettingsMenu.Register(id, Text["mod.name"], mod =>
         {
             AddCategories((title, build) => build(mod.AddPage(title)));
-            AddRules(mod.AddPage(Text["rule.title"]));
             AddEnvironment(mod.AddPage(Text["page.environment"]));
+            AddRules(mod.AddPage(Text["rule.title"]));
         });
 
     // Both menus walk the same tree. A rule page replaces each personal
@@ -175,9 +188,30 @@ internal sealed partial class Settings : IDisposable
                 if (option.Page == section && (personal || option.HasRule)) row(page, option);
         }
 
+        add(Text["page.effects"], page =>
+        {
+            void VisualGroup(string title, params Key[] keys)
+            {
+                page.AddSubpage(Text[title], child =>
+                {
+                    foreach (var key in keys)
+                    {
+                        var option = Option.All[(int)key];
+                        if (personal || option.HasRule) row(child, option);
+                    }
+                });
+            }
+            VisualGroup("page.tone", Key.ShadowLift, Key.HighlightCompression, Key.LocalAdaptation, Key.DetailProtection);
+            VisualGroup("page.individualEffects", Key.Grain, Key.Aberration, Key.Depth, Key.Distortion,
+                Key.Vignette, Key.Bloom, Key.RadialBlur);
+            if (personal) page.AddSubpage(Text["shot.page"], child =>
+            {
+                foreach (var (shot, entry) in disabledShots)
+                    child.AddToggle(Text["shot." + shot], false, () => entry.Value, v => entry.Value = v,
+                        Text["state.disabled"], Text["state.default"]);
+            });
+        });
         add(Text["page.flashlight"], page => Rows(page, 0));
-        add(Text["page.movement"], page => Rows(page, 1));
-        add(Text["page.effects"], page => Rows(page, 2));
         add(Text["page.indicators"], page =>
         {
             page.AddSubpage(Text["page.highlights"], child => Rows(child, 3));
@@ -188,6 +222,7 @@ internal sealed partial class Settings : IDisposable
             if (personal) page.AddSubpage(Text["page.colors"], AddColors);
         });
         add(Text["page.progress"], page => Rows(page, 4));
+        add(Text["page.movement"], page => Rows(page, 1));
         add(Text["page.survival"], page =>
         {
             Rows(page, 5);
@@ -255,7 +290,7 @@ internal sealed partial class Settings : IDisposable
             {
                 string value = o.Key switch
                 {
-                    Key.ShadowLift or Key.HighlightCompression => $"{v:0}%",
+                    >= Key.ShadowLift and <= Key.DetailProtection => $"{v:0}%",
                     Key.Stack when v == Supplies.Unlimited => "∞",
                     Key.Stack or Key.Slots => v.ToString("0"),
                     Key.Drain when v == 0 => Text.Get("state.noDrain"),
@@ -264,7 +299,7 @@ internal sealed partial class Settings : IDisposable
                 return o.Key switch
                 {
                     Key.StandingSprint => WithOriginal(value, v, Rules.NativeSprintFactor),
-                    Key.ShadowLift or Key.HighlightCompression or Key.Slots => WithOriginal(value, v, 0),
+                    >= Key.ShadowLift and <= Key.DetailProtection or Key.Slots => WithOriginal(value, v, 0),
                     >= Key.Brightness and <= Key.Jump or Key.Drain or Key.Stack => WithOriginal(value, v, 1),
                     _ => value
                 };

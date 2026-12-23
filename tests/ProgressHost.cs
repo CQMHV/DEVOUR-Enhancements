@@ -196,6 +196,7 @@ namespace Opsive.UltimateCharacterController.UI
 }
 internal partial class GameUI : MonoBehaviour
 {
+    public IntroDirectorController introDirectorController { get; set; }
     public CanvasGroup messageMonitorCanvasGroup;
     public CanvasGroup goatCountCanvasGroup { get; set; }
     public CanvasGroup introModalCanvasGroup { get; set; }
@@ -227,8 +228,34 @@ namespace Photon.Bolt
     internal class ObjectState { public bool On = true; public BoltEntity HoldingPlayer; }
 }
 internal partial class CharacterLoader { public PlayerState state = new(); }
+internal class KnockoutRagdoll : MonoBehaviour { public GameObject ragdollCamera; }
+internal class JumpScare : MonoBehaviour { }
+internal class IntroDirectorController : MonoBehaviour { public bool isPlaying { get; set; } }
+internal class OutfitPreviewLoader : MonoBehaviour { }
+internal class ManorMirrorController : MonoBehaviour { }
+namespace Horror { internal class Menu : MonoBehaviour { } }
+internal class ColorGradingController : UnityEngine.Object
+{
+    public object fadeExposureCo { get; set; }
+    public UnityEngine.Rendering.PostProcessing.ColorGrading colorGrading { get; set; }
+}
+internal class ManorDeadRealmTrigger : UnityEngine.Object { public bool IsInDeadRealm { get; set; } }
+namespace UnityEngine.Playables
+{
+    internal enum PlayState { Paused, Playing }
+    internal class PlayableDirector : Object { public PlayState state { get; set; } }
+}
+internal class AzazelNathanBehaviour : SurvivalAzazelBehaviour { public GameObject dropPlayerCamera; }
 internal class Survival : MonoBehaviour
 {
+    public GameObject m_Azazel;
+    public GameObject m_winEnding, m_failEnding1, m_failEnding2, m_failEnding3, m_winEndingDialogue;
+    public ManorDeadRealmTrigger ManorDeadRealmTrigger { get; set; }
+    public UnityEngine.Playables.PlayableDirector m_IntroDirector { get; set; }
+    public bool ScarePlaying;
+    public bool IsJumpScarePlaying() => ScarePlaying;
+    public Camera m_mainCamera, m_endingCamera;
+    public GameObject m_activeEnding;
     public readonly List<GameObject> Carried = [];
     public void onHayCarried(GameObject item) => Carried.Add(item);
     public void onHayDropped(GameObject item) => Carried.Remove(item);
@@ -240,9 +267,12 @@ internal partial class NolanBehaviour
     public Survival m_Survival { get; set; }
     public BoltEntity entity;
     public GameUI gameUI;
+    public ColorGradingController colorGradingController { get; set; }
     public Opsive.UltimateCharacterController.Traits.Attribute poisonAttribute = new();
     public bool annaEnraged { get; set; }
     public bool Carried, jumpScareActive;
+    public bool inputDisabledFromKnockout { get; set; }
+    public Opsive.UltimateCharacterController.Character.Abilities.Ability crawlAbility = new();
     public Transform transform = new GameObject("player").transform;
     public HashSet<Transform> Hits = [];
     public bool FocusHitAI(Transform other) => Hits.Contains(other);
@@ -257,6 +287,7 @@ internal partial class SurvivalDemonBehaviour
 }
 internal partial class SurvivalAzazelBehaviour
 {
+    public KnockoutRagdoll knockoutRagdoll;
     public BoltEntity entity;
     public Collider m_CapsuleCollider { get; set; }
     public bool m_IsEnraged { get; set; }

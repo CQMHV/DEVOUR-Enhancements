@@ -5,8 +5,9 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 namespace UnityEngine
 {
     internal record struct Vector4(float x, float y, float z, float w);
-    internal static class LayerMask
+    internal struct LayerMask
     {
+        public int value { get; set; }
         public static int NameToLayer(string layer) => layer switch
         {
             "Default" => 0, "Water" => 4, "DoorFrame" => 11, "TranslucentObstacle" => 12,

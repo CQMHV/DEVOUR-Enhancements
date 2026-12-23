@@ -16,7 +16,7 @@ internal static class ActorTests
         void Draw() => Camera.onPreCull.Invoke(camera);
         void End() => Camera.onPostRender.Invoke(camera);
         SliderSetting Slider(Key key) => (SliderSetting)Devour.ModSettingsMenu.SettingsMenu.Mods.Single()
-            .Pages[3].Items.OfType<Devour.ModSettingsMenu.SubpageSetting>().First().Child.Items.Single(item => item.Label.Key == "option." + key);
+            .Pages.Single(p => p.Title.Key == "page.indicators").Items.OfType<Devour.ModSettingsMenu.SubpageSetting>().First().Child.Items.Single(item => item.Label.Key == "option." + key);
         var scene = new List<Object>();
         BoltEntity Actor(MonoBehaviour behaviour)
         {
@@ -156,7 +156,7 @@ internal static class ActorTests
         End();
         bossBody.isVisible = false;
         Draw();
-        check(camera.Stage == CameraEvent.AfterForwardAlpha && !bossBody.isVisible &&
+        check(camera.Buffers.ContainsKey(CameraEvent.AfterForwardAlpha) && !bossBody.isVisible &&
             bossBody.Bakes == 3 && lod.Bakes == 0 && !bossBody.sharedMesh.isReadable &&
             calls[0].Matrix == bossBody.transform.localToWorldMatrix && calls[0].Mesh != bossBody.sharedMesh,
             "bake an occluded, non-readable boss before image effects with its scale applied once");

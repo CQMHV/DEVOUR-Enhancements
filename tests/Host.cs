@@ -106,6 +106,7 @@ namespace UnityEngine
         public static implicit operator bool(Object o) => o?.Alive == true;
         public bool isActiveAndEnabled = true;
         public static Object[] Scene = [];
+        public static T FindObjectOfType<T>() => FindObjectsOfType<T>().FirstOrDefault();
         public static T[] FindObjectsOfType<T>(bool includeInactive = false) => Scene.OfType<T>()
             .Where(item => includeInactive || item is not MonoBehaviour component || component.gameObject.activeInHierarchy)
             .ToArray();
@@ -144,6 +145,7 @@ namespace UnityEngine
     }
     internal partial class GameObject : Object
     {
+        public SceneManagement.Scene scene { get; set; }
         public static List<GameObject> Created = [];
         public T[] GetComponents<T>() => Children.OfType<T>().ToArray();
         public Transform transform = new();
@@ -191,23 +193,28 @@ namespace UnityEngine
             return null;
         }
     }
+    internal enum CameraType { Game, SceneView, Preview, Reflection }
+    internal enum CameraClearFlags { Skybox, SolidColor, Depth, Nothing }
     internal partial class Camera : MonoBehaviour
     {
+        public CameraType cameraType;
+        public CameraClearFlags clearFlags;
+        public Object targetTexture;
+        public bool orthographic;
         public static Camera main;
         public int cullingMask = -1;
         public Matrix4x4 projectionMatrix = new(1, default, default);
-        public Rendering.CameraEvent Stage;
-        public Rendering.CommandBuffer Buffer;
+        public readonly Dictionary<Rendering.CameraEvent, Rendering.CommandBuffer> Buffers = new();
+        public Rendering.CommandBuffer Buffer => Buffers.Values.SingleOrDefault();
         public void AddCommandBuffer(Rendering.CameraEvent stage, Rendering.CommandBuffer commands)
         {
-            if (Buffer != null) throw new Exception("duplicate command buffer");
-            Stage = stage;
-            Buffer = commands;
+            if (commands.Tone && commands.Pass != (stage == Rendering.CameraEvent.AfterForwardAlpha ? 0 : 1))
+                throw new Exception("tone shader pass in wrong stage");
+            Buffers.Add(stage, commands);
         }
         public void RemoveCommandBuffer(Rendering.CameraEvent stage, Rendering.CommandBuffer commands)
         {
-            if (Buffer != commands || Stage != stage) throw new Exception("wrong command buffer");
-            Buffer = null;
+            if (!Buffers.Remove(stage, out var value) || value != commands) throw new Exception("wrong command buffer");
         }
         public bool stereoEnabled { get; set; }
         public static CameraCallback onPreCull, onPostRender;
@@ -359,7 +366,7 @@ namespace UnityEngine.Rendering
 {
     internal enum ShadowCastingMode { Off, ShadowsOnly }
     internal enum CompareFunction { LessEqual = 4, Always = 8 }
-    internal enum CameraEvent { AfterForwardAlpha }
+    internal enum CameraEvent { AfterForwardAlpha, AfterImageEffects }
     internal enum BuiltinRenderTextureType { CameraTarget }
     internal record struct RenderTargetIdentifier(int Id)
     {
@@ -368,6 +375,7 @@ namespace UnityEngine.Rendering
     internal class CommandBuffer
     {
         public Material Tone;
+        public int Pass;
         private int temporary;
         private bool copied;
         public void GetTemporaryRT(int id, int width, int height, int depth, FilterMode filter, RenderTextureFormat format, RenderTextureReadWrite read)
@@ -378,7 +386,8 @@ namespace UnityEngine.Rendering
         public void Blit(RenderTargetIdentifier from, RenderTargetIdentifier to) => copied = from.Id == -1 && to.Id == temporary;
         public void Blit(RenderTargetIdentifier from, RenderTargetIdentifier to, Material material, int pass)
         {
-            if (!copied || from.Id != temporary || to.Id != -1 || pass != 0) throw new Exception("invalid tone pass");
+            if (!copied || from.Id != temporary || to.Id != -1 || pass is < 0 or > 1) throw new Exception("invalid tone pass");
+            Pass = pass;
             Tone = material;
         }
         public void ReleaseTemporaryRT(int id)
@@ -524,9 +533,11 @@ internal class CollectableInteractable : MonoBehaviour
 internal class RadialBlur : UnityEngine.Object { public float blurStrength; }
 namespace UnityEngine.Rendering.PostProcessing
 {
+    internal class PostProcessLayer : Object { public LayerMask volumeLayer; }
     internal class PostProcessVolume : Object { public PostProcessProfile profileRef; }
     internal class PostProcessProfile : Object { public PostProcessEffectSettings[] settings; }
     internal class PostProcessEffectSettings : Object { public bool active = true; }
+    internal class ColorGrading : PostProcessEffectSettings;
     internal class Grain : PostProcessEffectSettings;
     internal class ChromaticAberration : PostProcessEffectSettings;
     internal class DepthOfField : PostProcessEffectSettings;

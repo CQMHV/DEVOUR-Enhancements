@@ -9,8 +9,8 @@ Run Unity with a GPU and the following arguments.
 -batchmode -quit -projectPath <project> -buildTarget Win64 -executeMethod BuildTone.Run -logFile <log>
 ```
 
-Check for `Tone GPU checks passed: 9 x 1024` and exit code 0. Copy `Bundles/devour.tone` here before building the DLL.
-The test renders a linear HDR ramp through the bundled shader, checking monotonicity, unaffected ranges, hue and alpha.
+Check for `Tone GPU checks passed: 25 x 1024 + scene checks` and exit code 0. Copy `Bundles/devour.tone` here before building the DLL.
+The test renders a linear HDR ramp through the bundled shader, checking monotonicity, unaffected ranges, hue and alpha. It also tests flat HDR patches, dark-to-bright edges, texture contrast and 200% strength. Near-black pairs pass through a simulated black-level cut between stages. The test verifies retained texture, a fixed black point and moderate shadow gain. A tiled wall receives a simulated 25% exposure increase between passes. A 2D half-float test checks both sampling radii, grain attenuation, fine contrast and hard edges with the four controls at 100%. The camera test checks that late highlight compression leaves the white HUD sample unchanged.
 
 # World routes
 

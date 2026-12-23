@@ -96,7 +96,7 @@ internal static class NavigationHudTests
         }
         check(!settings.AnyItems && !settings.AnyActors && settings.CompassView.Enabled &&
             settings.CompassView.Range == 20 && settings.Discovery.Has(Key.Bosses), "compass without outlines");
-        var page = mod.Pages[3].Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.compass").Child;
+        var page = mod.Pages.Single(p => p.Title.Key == "page.indicators").Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.compass").Child;
         var basic = page.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.basic").Child;
         var threshold = basic.Items.OfType<SliderSetting>().Single();
         check(threshold.Count == 45 && threshold.Tick == 19 && settings.CompassStyle.Height == 2.4f, "height default");
@@ -300,7 +300,7 @@ internal static class NavigationHudTests
         foreach (var key in Settings.Categories)
             check(settings.RadarView.Mode(key) == (key == Key.Collectables ? IndicatorMode.Off : IndicatorMode.Unobstructed),
                 "radar category default " + key);
-        var radar = mod.Pages[3].Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.radar").Child;
+        var radar = mod.Pages.Single(p => p.Title.Key == "page.indicators").Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.radar").Child;
         var mapBasic = radar.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.basic").Child;
         check(radar.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.danger").Child.Items.Count == 2,
             "radar shares the two alert thresholds");
@@ -332,7 +332,7 @@ internal static class NavigationHudTests
                 check(top.activeInHierarchy && map.activeInHierarchy && Icons().Any() && MapIcons().Any(),
                     "compass and radar retain markers during " + state);
         }
-        var pingPage = mod.Pages[3].Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.pings").Child;
+        var pingPage = mod.Pages.Single(p => p.Title.Key == "page.indicators").Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.pings").Child;
         ToggleSetting PingToggle(string key) => pingPage.Items.OfType<ToggleSetting>().Single(t => t.Label.Key == "ping." + key);
         var pingDuration = pingPage.Items.OfType<SliderSetting>().Single(x => x.Label.Key == "ping.duration");
         check(settings.PingDuration == 15 && pingDuration.Count == 120 && pingDuration.Display(14) == "15 s",

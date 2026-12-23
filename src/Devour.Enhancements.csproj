@@ -8,7 +8,7 @@
         <DebugType>embedded</DebugType>
     </PropertyGroup>
     <ItemGroup>
-        <Interop Include="UnityEngine.InputLegacyModule"/>
+        <Interop Include="UnityEngine.InputLegacyModule;UnityEngine.DirectorModule"/>
         <Core Include="0Harmony;BepInEx.Core;BepInEx.Unity.IL2CPP;BepInEx.Unity.Common;Il2CppInterop.Runtime;Il2CppInterop.Common"/>
         <Interop Include="udpkit;udpkit.common;udpkit.platform.dotnet;Rewired_Core;PhotonRealtime;Photon3Unity3D;udpkit.platform.photon;Il2CppSystem.Core;BehaviorDesigner.Runtime;AstarPathfindingProject;UnityEngine.UIModule;UnityEngine.UI;UnityEngine.TextRenderingModule"/>
         <Interop Include="Assembly-CSharp;Vendor;UnityEngine.CoreModule;UnityEngine.AssetBundleModule;UnityEngine.AnimationModule;UnityEngine.PhysicsModule;Unity.Postprocessing.Runtime;Il2Cppmscorlib;PhotonBolt;bolt;bolt.user;Opsive.UltimateCharacterController;Opsive.Shared"/>

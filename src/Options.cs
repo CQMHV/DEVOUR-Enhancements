@@ -10,7 +10,7 @@ internal enum Key
 {
     Brightness, Range, Angle, Red, Green, Blue, UV,
     StandingWalk, StandingSprint, Crouch, CrouchSprint, VentSpeed, VentSprint, CrawlSpeed, CrawlSprint, Air, Jump,
-    Grain, Aberration, Depth, Distortion, Vignette, Bloom, MotionBlur, RadialBlur, ShadowLift, HighlightCompression,
+    Grain, Aberration, Depth, Distortion, Vignette, Bloom, RadialBlur, ShadowLift, HighlightCompression, LocalAdaptation, DetailProtection,
     Items, Keys, Collectables, Offerings, Teammates, Bosses, Minions, HighlightDistance,
     BossOutlineWidth, MinionOutlineWidth, TeammateOutlineWidth,
     SelfProgress, TeammateProgress, BossProgress, MinionProgress, ObstacleProgress, CalmHint, Drain, Immunity, SlowImmunity, Stack, Slots, DropOnSwitch, Rescue, AllUnlockedPerks,
@@ -49,7 +49,7 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
         Progress || Key == Key.CalmHint ? 4 : Key >= Key.Items ? 3 : Key >= Key.Grain ? 2 : Key >= Key.StandingWalk ? 1 : 0;
     public float Default => Key switch
     {
-        Key.ShadowLift or Key.HighlightCompression or Key.Slots => 0,
+        >= Key.ShadowLift and <= Key.DetailProtection or Key.Slots => 0,
         Key.StandingSprint => Rules.NativeSprintFactor,
         Key.CalmHint => (int)CalmHintMode.Aim,
         Key.SceneMode => (int)RouteMode.Off,
@@ -97,10 +97,11 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
         new(Key.Distortion),
         new(Key.Vignette),
         new(Key.Bloom),
-        new(Key.MotionBlur),
         new(Key.RadialBlur),
-        new(Key.ShadowLift, Max: 100),
-        new(Key.HighlightCompression, Max: 100),
+        new(Key.ShadowLift, Max: 200),
+        new(Key.HighlightCompression, Max: 200),
+        new(Key.LocalAdaptation, Max: 200),
+        new(Key.DetailProtection, Max: 200),
         new(Key.Items, Max: LastMode),
         new(Key.Keys, Max: LastMode),
         new(Key.Collectables, Max: LastMode),

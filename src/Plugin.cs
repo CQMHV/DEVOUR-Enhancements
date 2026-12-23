@@ -264,7 +264,7 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
         {
             try
             {
-                if (!playerFailed && player.Owner && (Plugin.Options.Flag(Key.ShadowLift) || Plugin.Options.Flag(Key.HighlightCompression)))
+                if (Plugin.Options.AnyTone)
                 {
                     tone ??= new TonePass(player, Plugin.Options);
                     tone.Restore();
@@ -287,28 +287,25 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
         {
             try
             {
-                effects ??= new Effects(Plugin.Options);
-                effects.Restore();
+                if (Plugin.Options.AnyEffects)
+                {
+                    effects ??= new Effects(player, Plugin.Options);
+                    effects.Restore();
+                }
+                else
+                {
+                    effects?.Dispose();
+                    effects = null;
+                }
             }
-            catch (Exception e) { StopEffects(e); }
+            catch (Exception e)
+            {
+                effectsFailed = true;
+                Plugin.LogError(e);
+                effects?.Dispose();
+                effects = null;
+            }
         }
-    }
-
-    private void LateUpdate()
-    {
-        if (stopped) return;
-        try { effects?.Apply(); }
-        catch (Exception e) { StopEffects(e); }
-    }
-
-    [Il2CppInterop.Runtime.Attributes.HideFromIl2Cpp]
-    private void StopEffects(Exception e)
-    {
-        effectsFailed = true;
-        Plugin.LogError(e);
-        var failed = effects;
-        effects = null;
-        failed?.Restore();
     }
 
     private void OnDestroy()
@@ -323,7 +320,7 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
         actors?.Dispose();
         items?.Dispose();
         beam?.Dispose();
-        effects?.Restore();
+        effects?.Dispose();
         player?.Release();
     }
 }

@@ -2,6 +2,27 @@
 
 Run the Release builds and tests in the [build guide](README.md#build-and-test). The tests use simulated scenes and Photon peers. They do not exercise the native renderer, actual map colliders or a live lobby.
 
+## Scene camera checks
+
+- [x] Use the active crawl ability and knockout input lock independently. Render the execution and downed cameras in one frame and check both possible ending policies before the actor is assigned.
+- [ ] In the Slaughterhouse, compare the F5 and SceneFX entries by camera ID during a solo defeat and a co-op carry, then verify stationary crawl and revival.
+
+- [x] Overlap knockout, injury and crawling with grab and execution shots. Check restoration on return to gameplay and after revival.
+
+- [x] Check all four tone controls at 100% on a synthetic wall, silhouette, noisy shadows and uniform patches. Probe both exposure sampling distances and check repeatability after a lighting change.
+- [ ] Inspect a moving beam against tile and dark wood in game. Check grain, edge halos, texture and GPU frame time.
+
+- [x] Simulate black clipping between tone passes. Check that near-black patches remain distinguishable with shadow lift, pure black stays black and midtones remain stable.
+
+- [x] Run the bundled D3D11 shader on a tiled white wall at 0%, 100% and 200% with simulated exposure gain and clipping. Check dark and white HUD samples.
+- [ ] Compare the flashlight spot on white tiles in the Slaughterhouse with native grading enabled at each strength.
+
+- [x] Simulate seven independent volume switches, unresolved endings, injury, knockout, crawling, fade, radial blur, shared profiles and interrupted rendering.
+- [ ] In game, check the first frames of intro, grab and both ending cuts, damage, revival and purgatory transitions with scene effects disabled. Verify HUD and independent radial blur.
+
+- [x] Simulate detached character, intro, scare, ending and replacement cameras. Check all four tone values and command buffer cleanup. Exclude UI, preview, menu, reflections and unrelated scenes.
+- [ ] Compare actual intro, execution, victory and defeat shots on each map. Check the first frame after each cut, returning to the lobby, the Manor mirror, wardrobe and VRM previews, and overlay text.
+
 ## Offline checks
 
 - [x] All seven highlight modes vary independently across 2,187 combinations. Turning off outlines still allows HUD discovery.

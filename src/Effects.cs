@@ -5,16 +5,41 @@ using Object = UnityEngine.Object;
 
 namespace Devour.Enhancements;
 
-internal sealed class Effects(Settings settings)
+internal sealed class Effects : SceneCameraEffect
 {
-    private readonly List<(PostProcessEffectSettings Effect, Key Key)> effects = new();
+    internal Effects(Player player, Settings settings) : base(player) => this.settings = settings;
+    private readonly Settings settings;
+    private readonly List<ColorGradingController> controllers = new();
+    private static bool Fading(ColorGradingController c, PostProcessEffectSettings effect) =>
+        c && c.isActiveAndEnabled && c.fadeExposureCo != null && (!effect || c.colorGrading == effect);
+
+    private bool HasFade(NolanBehaviour owner, PostProcessEffectSettings effect = null)
+    {
+        if (owner && Fading(owner.colorGradingController, effect)) return true;
+        foreach (var c in controllers)
+            if (Fading(c, effect)) return true;
+        return false;
+    }
+
+    private bool Suppress(ShotKind? shot) => shot.HasValue ? settings.Suppress(shot.Value) :
+        settings.Suppress(ShotKind.Victory) && settings.Suppress(ShotKind.Defeat);
+
+    private readonly List<(PostProcessEffectSettings Effect, Key? Key)> effects = new();
     private readonly List<PostProcessEffectSettings> muted = new();
-    private RadialBlur[] radial = [];
-    private readonly List<(RadialBlur Blur, float Strength)> blurred = new();
+    private ShotKind? scanned;
+    private RadialBlur blurred;
+    private float strength;
+    private bool hadStatus;
     private float nextScan;
+    private readonly Dictionary<int, (ShotKind? Shot, bool Suppress, bool Subject, int Muted, bool Fade, bool Layer)> traces = new();
+    private PostProcessLayer masked;
+    private LayerMask originalMask;
 
     private void Scan()
     {
+        controllers.Clear();
+        foreach (var c in Object.FindObjectsOfType<ColorGradingController>(true))
+            if (c) controllers.Add(c);
         effects.Clear();
         var seen = new HashSet<int>();
         foreach (var volume in Object.FindObjectsOfType<PostProcessVolume>())
@@ -28,48 +53,71 @@ internal sealed class Effects(Settings settings)
                     effect.TryCast<DepthOfField>() ? Key.Depth :
                     effect.TryCast<LensDistortion>() ? Key.Distortion :
                     effect.TryCast<Vignette>() ? Key.Vignette :
-                    effect.TryCast<Bloom>() ? Key.Bloom :
-                    effect.TryCast<MotionBlur>() ? Key.MotionBlur : null;
-                if (key.HasValue) effects.Add((effect, key.Value));
+                    effect.TryCast<Bloom>() ? Key.Bloom : null;
+                effects.Add((effect, key));
             }
         }
-        radial = Object.FindObjectsOfType<RadialBlur>().ToArray();
         nextScan = Time.unscaledTime + .5f;
     }
 
-    public void Apply()
+    protected override void Apply(Camera camera)
     {
-        if (!settings.AnyEffects)
+        var game = CurrentMatch();
+        var owner = Subject;
+        var shot = ViewContext.Resolve(camera, game, owner).Kind;
+        bool suppress = Suppress(shot);
+        bool status = (shot == ShotKind.Downed && !suppress) ||
+            (shot == ShotKind.Gameplay && owner && owner.poisonAttribute?.Value > 0);
+        if (scanned != shot || status != hadStatus || Time.unscaledTime >= nextScan)
         {
-            effects.Clear();
-            radial = [];
-            nextScan = 0;
-            return;
+            Scan();
+            scanned = shot;
+            hadStatus = status;
         }
-        if (Time.unscaledTime >= nextScan) Scan();
-        foreach (var (effect, key) in effects)
+        // Direct the camera away from all scene volumes during full suppression,
+        // including profiles instantiated after the scan. Keep native fade cues.
+        bool fading = HasFade(owner);
+        var layer = suppress && !status && !fading ? camera.gameObject.GetComponent<PostProcessLayer>() : null;
+        if (layer && layer.isActiveAndEnabled)
         {
-            if (!settings.Flag(key) || !effect || !effect.active) continue;
+            originalMask = layer.volumeLayer;
+            masked = layer;
+            layer.volumeLayer = default;
+        }
+        else foreach (var (effect, key) in effects)
+        {
+            if (!suppress && !(key.HasValue && settings.Flag(key.Value))) continue;
+            if (!effect || !effect.active) continue;
+            // Native knock-out, damage and fade controllers animate these same settings.
+            if (status && (key is Key.Aberration or Key.Vignette || effect.TryCast<ColorGrading>())) continue;
+            if (fading && HasFade(owner, effect)) continue;
             muted.Add(effect);
             effect.active = false;
         }
-        if (!settings.Flag(Key.RadialBlur)) return;
-        foreach (var blur in radial)
+        int id = camera.GetInstanceID();
+        var trace = (shot, suppress, (bool)owner, muted.Count, fading, (bool)masked);
+        if (!traces.TryGetValue(id, out var previous) || trace != previous)
         {
-            if (!blur || blur.blurStrength == 0) continue;
-            blurred.Add((blur, blur.blurStrength));
-            blur.blurStrength = 0;
+            if (traces.Count >= 64) traces.Clear();
+            traces[id] = trace;
+            Plugin.LogInfo($"[SceneFX] camera={camera.gameObject.name}#{id} shot={shot} disabled={suppress} subject={(bool)owner} muted={muted.Count} fade={fading} masked={(bool)masked}");
         }
+        if (!settings.Flag(Key.RadialBlur)) return;
+        var blur = camera.gameObject.GetComponent<RadialBlur>();
+        if (!blur || blur.blurStrength == 0) return;
+        blurred = blur;
+        strength = blur.blurStrength;
+        blur.blurStrength = 0;
     }
 
-    // Give DEVOUR its original effect state back before its next gameplay update.
-    public void Restore()
+    protected override void Revert()
     {
+        if (masked) masked.volumeLayer = originalMask;
+        masked = null;
         foreach (var effect in muted)
             if (effect) effect.active = true;
         muted.Clear();
-        foreach (var (blur, strength) in blurred)
-            if (blur && blur.blurStrength == 0) blur.blurStrength = strength;
-        blurred.Clear();
+        if (blurred && blurred.blurStrength == 0) blurred.blurStrength = strength;
+        blurred = null;
     }
 }
