@@ -99,6 +99,7 @@ internal sealed partial class Settings : IDisposable
         BindPings(config, entries);
         BindRoutes(config, entries);
         BindRules(config, entries);
+        presets = new Presets(config, entries.Select(e => e.Item1));
         descriptions = ConfigDescriptions.Bind(entries.ToArray());
     }
 
@@ -183,6 +184,7 @@ internal sealed partial class Settings : IDisposable
             AddCategories((title, build) => build(mod.AddPage(title)));
             AddEnvironment(mod.AddPage(Text["page.environment"]));
             AddRules(mod.AddPage(Text["rule.title"]));
+            presets.Build(mod.AddPage(Text["preset.title"]));
         });
 
     // Both menus walk the same tree. A rule page replaces each personal

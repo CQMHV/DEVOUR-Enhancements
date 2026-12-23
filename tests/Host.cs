@@ -6,14 +6,18 @@ using Opsive.UltimateCharacterController.Camera;
 
 namespace BepInEx.Configuration
 {
-    public class ConfigEntryBase(ConfigFile file, ConfigDescription description)
+    public abstract class ConfigEntryBase(ConfigFile file, ConfigDescription description)
     {
         public ConfigFile ConfigFile { get; } = file;
+        public (string Section, string Key) Definition { get; set; }
+        public abstract object BoxedValue { get; set; }
+        public Type SettingType => BoxedValue.GetType();
         public ConfigDescription Description { get; } = description;
     }
     public class ConfigEntry<T>(ConfigFile file, T initial, ConfigDescription description) : ConfigEntryBase(file, description)
     {
         public T Value = initial;
+        public override object BoxedValue { get => Value; set => Value = (T)value; }
     }
     public class ConfigFile
     {
@@ -21,12 +25,18 @@ namespace BepInEx.Configuration
         public bool SaveOnConfigSet { get; set; } = true;
         public bool GenerateSettingDescriptions { get; set; } = true;
         public int Saves { get; private set; }
-        public void Save() => Saves++;
+        public string ConfigFilePath { get; set; } = Path.Combine(Path.GetTempPath(), "Devour-Tests", "test.cfg");
+        public bool FailSave { get; set; }
+        public void Save()
+        {
+            if (FailSave) throw new IOException("Test write failure");
+            Saves++;
+        }
         public ConfigEntry<T> Bind<T>(string section, string key, T value, string description) =>
             Bind(section, key, value, new ConfigDescription(description));
         public ConfigEntry<T> Bind<T>(string section, string key, T value, ConfigDescription description)
         {
-            var entry = new ConfigEntry<T>(this, value, description);
+            var entry = new ConfigEntry<T>(this, value, description) { Definition = (section, key) };
             Entries.Add((section, key), entry);
             return entry;
         }
@@ -44,7 +54,12 @@ namespace BepInEx.Configuration
         public abstract object Clamp(object value);
         public abstract string ToDescriptionString();
     }
-    internal class AcceptableValueRange<T> { public AcceptableValueRange(T min, T max) { } }
+    internal class AcceptableValueRange<T>(T min, T max) : AcceptableValueBase(typeof(T)) where T : IComparable<T>
+    {
+        public override bool IsValid(object value) => value is T t && t.CompareTo(min) >= 0 && t.CompareTo(max) <= 0;
+        public override object Clamp(object value) => IsValid(value) ? value : min;
+        public override string ToDescriptionString() => "";
+    }
 }
 namespace Devour.ModSettingsMenu
 {

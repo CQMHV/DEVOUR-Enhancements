@@ -46,10 +46,20 @@ Missing a dependency prevents the plugin from loading. The settings follow the g
 | Movement settings | Separate movement and sprint multipliers for standing, crouching, vents and downed crawling, plus air control, jump force, flight and noclip |
 | Survival | All unlocked perks, non-instant damage immunity, instant knockout immunity, slowdown immunity, stack limit, backpack slots, inventory retention, co-op self-revive and keyless doors |
 | Environment settings | Boss and minion movement speeds, preventing ritual animals from fleeing, picking up offerings without bait |
+| Presets | Save, apply, undo, import and export Enhancements settings |
 
 Each sprint multiplier ranges from 1× to 10× in 0.1× steps and applies to the corresponding movement speed. Standing sprint uses the native sprint action and defaults to 2× including the game’s boost. Hold the mapped sprint button while crouching, moving through vents or crawling when downed. These three multipliers default to 1× for unchanged speed. Downed movement takes priority over vents, then crouching and standing. Purgatory ignores crawl and vent flags. The plugin scales acceleration during each motor calculation. Collisions, inertia and network corrections still affect speed. Light adjustments apply during local camera rendering. UV brightness leaves range and battery use unchanged. **UV drain** separately ranges from no drain to 2× and never replenishes spent energy.
 
 Under **Visual effects → Post-processing by scene**, disable the game's volume effects separately for gameplay, the intro, grabs and executions, the downed view, victory, defeat, or purgatory and the dead realm. All seven default to the game's settings and apply locally. Individual effect switches still apply across scenes. Radial blur and the four tone controls remain independent. Gameplay preserves injury cues. Disable **Downed view** to remove the grey filter while crawling. Grabs and executions follow the staged camera. The downed view applies once crawl control returns, even when stationary.
+
+### Presets
+
+Open **Mod Settings → DEVOUR Enhancements → Presets**. Personal settings are always included. **Include environment settings** and **Include multiplayer rules** are independent switches, both off by default. Each controls saving, applying and exporting. Guests can only apply, save and export personal values. Host restrictions stay in effect. Temporary flight and noclip states are excluded.
+
+1. Select **Save current** to create a timestamped preset. Browse with the arrows and select **Apply**. **Undo** restores the settings affected by the last application once during this session.
+2. To share a saved preset, select it, choose **Export**, then **Open folder** and share the JSON file. Duplicate names create separate copies.
+3. To receive a preset, put its JSON file in that folder, select **Refresh**, choose the file and select **Import**. Import preserves every group without applying changes. **Apply** changes only groups present in the preset and selected in the menu. Use matching builds.
+4. Saved files live in `BepInEx/config/Devour.Enhancements/Presets/`. **Open folder** opens the `Exchange/` subfolder for imports and exports. Go up one level to rename a local preset, keep its `.json` extension and refresh the list.
 
 ### Flight and noclip
 

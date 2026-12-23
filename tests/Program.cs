@@ -72,8 +72,8 @@ LocalizationApi.Publish("english");
 Check(config.Saves == 2 && sprint.Description.Description.Contains("Standing sprint multiplier"), "manual save honored");
 mod.Reset();
 Check(mod.Pages.Select(p => p.Title.Key).SequenceEqual(["page.effects", "page.flashlight", "page.indicators",
-    "page.progress", "page.movement", "page.survival", "page.environment", "rule.title"]) &&
-    mod.Pages.Select(p => p.Items.Count).SequenceEqual([3, 5, 6, 6, 11, 11, 4, 7]), "menu sections");
+    "page.progress", "page.movement", "page.survival", "page.environment", "rule.title", "preset.title"]) &&
+    mod.Pages.Select(p => p.Items.Count).SequenceEqual([3, 5, 6, 6, 11, 11, 4, 7, 9]), "menu sections");
 var environment = mod.Pages.Single(page => page.Title.Key == "page.environment");
 Check(environment.Title.Value == "Environment settings" &&
     environment.Items.Select(row => row.Label.Key).SequenceEqual(new[] { "match.boss", "match.minion", "match.preventOfferingEscape", "match.freeOfferingPickup" }) &&
@@ -983,4 +983,5 @@ string previous = sprint.Description.Description;
 LocalizationApi.Publish("english");
 LocalizationApi.Publish("chinese");
 Check(previous == sprint.Description.Description, "configuration unsubscribed on unload");
+PresetTests.Run(Check);
 Console.WriteLine($"PASS: {count} checks");

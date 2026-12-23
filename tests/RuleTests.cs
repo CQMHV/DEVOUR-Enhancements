@@ -55,7 +55,7 @@ internal static class RuleTests
         check(environment.Title.Value == "环境设置" && rules.Title.Value == "联机规则" && all.Display() == "逐项设置", "rules page default");
         var groups = rows.Skip(1).Cast<SubpageSetting>().ToArray();
         check(groups.Length == 6 && groups.All(g => g.Visible) &&
-            groups.Select(g => g.Label.Key).SequenceEqual(mod.Pages.SkipLast(2).Select(p => p.Title.Key)),
+            groups.Select(g => g.Label.Key).SequenceEqual(mod.Pages.SkipLast(3).Select(p => p.Title.Key)),
             "rule links mirror the first six home pages in order");
         var governed = Option.All.Where(o => o.HasRule).ToArray();
         static Page Sub(Page page, string name) =>
