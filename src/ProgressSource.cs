@@ -53,8 +53,12 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
     private readonly List<CharacterLoader> teammates = new();
     private readonly List<InnWebController> webs = new();
     private readonly List<ManorLumpController> lumps = new();
-    private readonly Dictionary<ulong, (float Value, float Changed)> observations = new();
+    private readonly Dictionary<ulong, (float Value, float Changed, ProgressHandoff Handoff)> observations = new();
+    private readonly Dictionary<ulong, float> focused = new();
     private bool clientSide;
+    private ProgressInterest publishing, needed;
+    private bool Sends(ProgressInterest group) => (publishing & group) != 0;
+    private bool Reads(ProgressInterest group) => (needed & group) != 0;
     private int generation;
     private readonly Dictionary<int, ProgressValue> holds = new();
     private readonly List<ProgressEntry> outgoing = new();
@@ -109,12 +113,19 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
         float now = Time.unscaledTime;
         bool online = BoltNetwork.IsRunning && !BoltNetwork.IsSinglePlayer;
         if (online || BoltNetwork.IsSinglePlayer) clientSide = online && !BoltNetwork.IsServer;
-        if (online) channel.Poll(now, settings.AnyProgress);
+        var wanted = ProgressChannel.Interests(settings, false);
+        if (online) channel.Poll(now, (byte)wanted);
         else channel.Dispose();
+        publishing = channel.Publishing
+            ? (ProgressInterest)channel.Demand & ProgressChannel.Interests(settings, true)
+            : ProgressInterest.None;
+        if (needed != (wanted | publishing)) nextScan = 0;
+        needed = wanted | publishing;
         if (generation != channel.RoomGeneration)
         {
             generation = channel.RoomGeneration;
             observations.Clear();
+            focused.Clear();
             guest = null;
             nextScan = 0;
         }
@@ -123,17 +134,20 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
                 settings.Flag(Key.TeammateProgress), now);
         else injuries.Disconnect();
         var remote = online && clientSide ? channel.Remote(now) : null;
-        if (!settings.AnyProgress && !channel.Publishing)
+        if (needed == ProgressInterest.None)
         {
             guest = null;
             observations.Clear();
+            focused.Clear();
             nextScan = 0;
             return;
         }
         if (Time.unscaledTime >= nextScan)
         {
+            foreach (var (id, last) in focused)
+                if (now - last is < 0 or >= .4f) focused.Remove(id);
             bosses.Clear();
-            if (settings.Flag(Key.BossProgress) || channel.Publishing)
+            if (Reads(ProgressInterest.Boss))
                 foreach (var boss in Object.FindObjectsOfType<SurvivalAzazelBehaviour>())
                     if (boss) bosses.Add(boss);
             teammates.Clear();
@@ -141,7 +155,7 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
             lumps.Clear();
             if (settings.Flag(Key.TeammateProgress))
                 foreach (var loader in Object.FindObjectsOfType<CharacterLoader>()) teammates.Add(loader);
-            if (settings.Flag(Key.ObstacleProgress) || channel.Publishing)
+            if (Reads(ProgressInterest.Obstacle))
             {
                 foreach (var web in Object.FindObjectsOfType<InnWebController>()) webs.Add(web);
                 foreach (var lump in Object.FindObjectsOfType<ManorLumpController>()) lumps.Add(lump);
@@ -164,7 +178,7 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
         focusTicks.Clear();
         diagnostics.End();
         bool hints = owner && settings.Flag(Key.BossProgress) && settings.Flag(Key.CalmHint);
-        if (hints || channel.Publishing) ReadHints(owner, hints, remote, now);
+        if (hints || Sends(ProgressInterest.Boss)) ReadHints(owner, hints, remote, now);
         if (clientSide) timers.Clear();
         foreach (var (id, timer) in timers)
         {
@@ -175,9 +189,9 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
                 timers.Remove(id);
                 continue;
             }
-            Hold(timer.player, new(ProgressKind.Restraint, Progress.Burn(timer._duration_5__2, lump.TIME_TO_KNOCKOUT)));
+            Hold(timer.player, new(ProgressKind.Restraint, Progress.Burn(timer._duration_5__2, lump.TIME_TO_KNOCKOUT)), lump.entity);
         }
-        if (settings.Flag(Key.ObstacleProgress) || channel.Publishing) ReadObstacles(remote, now);
+        if (Reads(ProgressInterest.Obstacle)) ReadObstacles(remote, now);
         channel.Send(outgoing, now);
         if (settings.Flag(Key.SelfProgress) && Ready(owner))
             PlayerDamage(owner.entity, new(ProgressKind.Injury, Progress.Injury(owner.poisonAttribute?.Value ?? 0)), null);
@@ -197,23 +211,30 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
     internal static bool Ready(NolanBehaviour player) => player && player.isActiveAndEnabled &&
         !player.IsCrawling() && !player.IsBeingKnockedOut() && !player.IsBeingCarried() && !player.jumpScareActive;
 
-    private void Hold(BoltEntity victim, ProgressValue value)
+    private void Hold(BoltEntity victim, ProgressValue value, BoltEntity source)
     {
         if (!Attached(victim) || !(value.Fraction > 0)) return;
         int id = victim.GetInstanceID();
         if (holds.GetValueOrDefault(id).Fraction >= value.Fraction) return;
         holds[id] = value;
-        Publish(victim, value);
+        if (Attached(source)) Publish(victim, value, source.NetworkId.PackedValue);
     }
 
-    private void Publish(BoltEntity entity, ProgressValue value)
+    private void Publish(BoltEntity entity, ProgressValue value, ulong source = 0)
     {
-        if (!channel.Publishing || !Attached(entity) || value.Estimated || !(value.Fraction > 0)) return;
+        if (!channel.Publishing || !Attached(entity) || value.Estimated || !(value.Fraction > 0) && !value.Stopped) return;
         var id = entity.NetworkId.PackedValue;
-        if (id == 0) return;
-        var entry = new ProgressEntry(id, value);
+        var entry = new ProgressEntry(id, value, source);
+        if (id == 0 || !entry.ValidSource || !Sends(entry.Category)) return;
+        if (value.Kind is ProgressKind.Calm or ProgressKind.Burn) focused[id] = Time.unscaledTime;
         for (int i = 0; i < outgoing.Count; i++)
-            if (outgoing[i].Entity == id) { outgoing[i] = entry; return; }
+        {
+            if (outgoing[i].Entity != id) continue;
+            // Multiple active branches can observe the same enemy. An idle
+            // branch is not evidence that the running timer has stopped.
+            if (!value.Stopped) outgoing[i] = entry;
+            return;
+        }
         if (outgoing.Count < ProgressProtocol.MaxTargets) outgoing.Add(entry);
     }
 
@@ -263,15 +284,14 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
             {
                 if (!clientSide || id == 0) return;
                 bool known = observations.TryGetValue(id, out var prior);
-                float changed = !known || remote != null ? float.NegativeInfinity :
-                    prior.Value != amount ? now : prior.Changed;
-                observations[id] = (amount, changed);
-                if (remote != null) value = remote.Display(id, now);
-                else if (now - changed is >= 0 and < .5f)
-                    value = new(ProgressKind.Break, Math.Min(.99f, amount), Estimated: true);
-                else return;
-                if (value.Kind != ProgressKind.Break || value.Fraction is <= 0 or >= 1 ||
-                    value.Estimated && amount >= 1) return;
+                float changed = !known ? float.NegativeInfinity : prior.Value != amount ? now : prior.Changed;
+                value = remote?.Display(id, now) ?? default;
+                if (value.Kind != ProgressKind.Break)
+                    value = amount is > 0 and < 1 && now - changed is >= 0 and < RoomClock.MaxAge
+                        ? new(ProgressKind.Break, Math.Min(.99f, amount), Estimated: true) : default;
+                value = prior.Handoff.Show(value, now);
+                observations[id] = (amount, changed, prior.Handoff);
+                if (value.Fraction is <= 0 or >= 1) return;
             }
             if (show) Targets.Add(new(root, anchor, shape, value));
         }
@@ -280,9 +300,12 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
     private bool CalmDisabled(SurvivalAzazelBehaviour boss, ProgressProtocol remote, float now, bool globalDisabled)
     {
         if (clientSide)
-            return remote != null
-                ? remote.Display(boss.entity.NetworkId.PackedValue, now).Kind == ProgressKind.CalmDisabled
-                : globalDisabled;
+            return remote?.Display(boss.entity.NetworkId.PackedValue, now).Kind switch
+            {
+                ProgressKind.CalmDisabled => true,
+                ProgressKind.Calm or ProgressKind.StaggerImmune => false,
+                _ => globalDisabled
+            };
 
         // All maps bind the task to the shared DisableCalmDown flag. It remains
         // readable between focus ticks even when nobody is aiming at the boss.
@@ -359,14 +382,14 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
     {
         var manager = BehaviorManager.instance;
         if (!manager) return;
-        if (channel.Publishing || settings.Flag(Key.BossProgress))
+        if (Reads(ProgressInterest.Boss))
             foreach (var (owner, task, frame) in focusTicks.Values)
                 if (owner && owner.isActiveAndEnabled && !owner.isPaused && Time.frameCount - frame <= 1)
                     ReadFocus(manager, owner, task);
         var trees = manager.BehaviorTrees;
         if (trees == null) return;
-        bool readHolds = channel.Publishing || settings.Flag(Key.SelfProgress) || settings.Flag(Key.TeammateProgress);
-        bool readMinions = channel.Publishing || settings.Flag(Key.MinionProgress);
+        bool readHolds = Reads(ProgressInterest.Restraint);
+        bool readMinions = Reads(ProgressInterest.Minion);
         if (!readHolds && !readMinions) return;
         // Like BehaviorManager.GetActiveTasks, only the top of each active
         // branch is executing. Reading these stacks avoids a new list per AI.
@@ -393,7 +416,7 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
                     var demon = behavior.GetComponent<SurvivalDemonBehaviour>();
                     if (demon && Attached(demon.entity))
                         Hold(demon.GetHeldPlayer(), new(ProgressKind.Restraint,
-                            Progress.Elapsed(Time.time - wait.startTime, wait.waitDuration)));
+                            Progress.Elapsed(Time.time - wait.startTime, wait.waitDuration)), demon.entity);
                 }
             }
         }
@@ -429,7 +452,20 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
         var trace = boss ? diagnostics.Track(boss) : null;
         if (trace != null) trace.Focus = task;
         void Skip(string reason) { if (trace != null) trace.Reason = reason; }
-        if (task.numPlayersFocusingMe?.Value is not > 0) { Skip("no-focusing-player"); return; }
+        if (task.numPlayersFocusingMe?.Value is not > 0)
+        {
+            // An observed stop is different from not finding the task. Repeat
+            // briefly for loss, without filling the packet with idle monsters.
+            if (channel.Publishing && task.numPlayersFocusingMe?.Value == 0)
+            {
+                var entity = boss ? boss.entity : behavior.GetComponent<BoltEntity>();
+                if (Attached(entity) && focused.TryGetValue(entity.NetworkId.PackedValue, out float last) &&
+                    Time.unscaledTime - last is >= 0 and < .4f)
+                    Publish(entity, new(boss ? ProgressKind.CalmStopped : ProgressKind.BurnStopped, 0));
+            }
+            Skip("no-focusing-player");
+            return;
+        }
         if (task.waitTime == null || task.players?.Value == null) { Skip("missing-timer-input"); return; }
         float amount = Progress.Focus(task.waitDuration, task.waitTime.Value, task.players.Value.Count);
         if (amount <= 0) { Skip("timer-not-advanced"); return; }
@@ -441,7 +477,7 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
                 Targets.Add(new(behavior.transform, behavior.transform, behavior.GetComponent<Collider>(), burn));
             return;
         }
-        if (!settings.Flag(Key.BossProgress) && !channel.Publishing) { Skip("option-off"); return; }
+        if (!Reads(ProgressInterest.Boss)) { Skip("option-off"); return; }
         if (!Attached(boss.entity)) { Skip("detached"); return; }
         if (boss.IsCalmingDown()) { Skip("already-calming"); return; }
         if (boss.HasEnragedEyes()) { Skip("enraged-eyes"); return; }

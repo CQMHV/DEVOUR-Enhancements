@@ -64,17 +64,17 @@ internal static class ProgressNetworkTests
         using (var receiver = new ProgressChannel())
         {
             Switch(false, 1);
-            receiver.Poll(1, true);
+            receiver.Poll(1, (byte)ProgressInterest.All);
             check(watcher.CustomProperties.Count == 0 && client.Sent.Count == 0, "vanilla server receives no request");
             Switch(true, 1);
-            publisher.Poll(1, true);
+            publisher.Poll(1, (byte)ProgressInterest.All);
             publisher.Send([], 1);
             check(!publisher.Publishing && server.Sent.Count == 0, "no subscribers and no broadcast");
             Switch(false, 2);
-            receiver.Poll(2, true);
+            receiver.Poll(2, (byte)ProgressInterest.All);
             check(watcher.CustomProperties.Count == 1, "request after server beacon");
             Switch(true, 2);
-            publisher.Poll(2, false);
+            publisher.Poll(2, 0);
             check(publisher.Publishing, "server without local HUD still serves clients");
             var values = new ProgressEntry[] { new(40, new(ProgressKind.Burn, .25f)) };
             publisher.Send(values, 2);
@@ -97,17 +97,52 @@ internal static class ProgressNetworkTests
             Switch(false, 2.45f);
             ProgressChannel.OnEvent(poller, server.Sent.Last().Event);
             check(receiver.Remote(2.45f)?.Current.Count == 0, "empty snapshot clears immediately");
-            receiver.Poll(2.5f, false);
+            receiver.Poll(2.5f, 0);
             Switch(true, 2.95f);
-            publisher.Poll(2.95f, true);
+            publisher.Poll(2.95f, (byte)ProgressInterest.All);
             check(!publisher.Publishing, "disabling all remote settings withdraws");
             Switch(false, 3);
-            receiver.Poll(3, true);
+            receiver.Poll(3, (byte)ProgressInterest.All);
             room.MasterClientId = 4;
-            receiver.Poll(4, true);
+            receiver.Poll(4, (byte)ProgressInterest.All);
             ProgressChannel.OnEvent(poller, sent.Event);
             check(receiver.Remote(4) == null, "former master rejected");
             room.MasterClientId = 1;
+        }
+        server.Sent.Clear();
+        master.CustomProperties.Clear();
+        watcher.CustomProperties.Clear();
+        // Each subscriber receives only the selected counters. Activity in
+        // another group does not accelerate empty heartbeats.
+        using (var publisher = new ProgressChannel())
+        using (var monsters = new ProgressChannel())
+        using (var props = new ProgressChannel())
+        {
+            var observer = room.Players[5] = new Actor(5);
+            Switch(true, 5);
+            publisher.Poll(5, 0);
+            Switch(false, 5.1f);
+            client.LocalPlayer = observer;
+            props.Poll(5.1f, (byte)ProgressInterest.Obstacle);
+            client.LocalPlayer = watcher;
+            monsters.Poll(5.1f, (byte)ProgressInterest.Minion);
+            Switch(true, 5.5f);
+            publisher.Poll(5.5f, 0);
+            ProgressEntry[] active = [new(55, new(ProgressKind.Burn, .22f))];
+            foreach (float time in new[] { 5.5f, 5.62f, 5.74f, 5.86f })
+            {
+                Switch(true, time);
+                publisher.Send(active, time);
+            }
+            check(publisher.Demand == (byte)(ProgressInterest.Obstacle | ProgressInterest.Minion) &&
+                server.Sent.Count(s => s.Targets.Single() == 2 && s.Event.Data[24] == 1) == 4 &&
+                server.Sent.Count(s => s.Targets.Single() == 5 && s.Event.Data[24] == 0) == 1 &&
+                server.Sent.Count == 5, "active minion does not drive obstacle-only heartbeat traffic");
+            Switch(true, 5.98f);
+            publisher.Send([new(55, new(ProgressKind.BurnStopped, 0)), new(66, new(ProgressKind.Break, .45f))], 5.98f);
+            check(server.Sent.Count == 7 && server.Sent.Last().Event.Data[24] == 1,
+                "new activity bypasses its previous empty cooldown");
+            room.Players.Remove(5);
         }
         server.Sent.Clear();
         master.CustomProperties.Clear();
@@ -216,9 +251,11 @@ internal static class ProgressNetworkTests
             GuestRead(40.2f);
             check(guest.Targets.Single().Value is { Estimated: true, Percent: 50 }, "local obstacle change without packets");
             web.fryDuration = 3;
-            Host(40.6f);
+            Host(40.42f);
             check(server.Sent.Count == 1, "obstacle-only subscription starts publishing");
             foreach (var option in Option.All.Where(o => o.Progress)) settings.Set(option, 1);
+            GuestRead(40.5f);
+            Host(40.6f); // Restore the publisher as the native callback target.
             ProgressSource.AfterLumpTick(timer, true);
             Host(40.8f);
             web.fryDuration = 4;
@@ -274,28 +311,48 @@ internal static class ProgressNetworkTests
             channel.Join(receive, 1, send.Offer, "asylum") == null &&
             channel.Join(null, 1, "unexpected", "garden") == null &&
             channel.Join(null, 1, new string('0', 300), "garden") == null, "scoped discovery");
+        var filtered = new ProgressProtocol(1, send.Session, "garden");
+        ProgressEntry[] mix = [
+            new(11, new(ProgressKind.Calm, .2f, 0, 3)),
+            new(12, new(ProgressKind.Burn, .75f)),
+            new(13, new(ProgressKind.Restraint, .25f), 14),
+            new(15, new(ProgressKind.Break, .3f)),
+            new(16, new(ProgressKind.CalmStopped, 0)),
+            new(17, new(ProgressKind.BurnStopped, 0))
+        ];
+        for (byte flags = 1; flags <= (byte)ProgressInterest.All; flags++)
+        {
+            var wanted = (ProgressInterest)flags;
+            var packet = send.Encode(mix, 0, wanted);
+            check(send.Interest(filtered.Watch(flags)) == flags && filtered.Receive(1, packet, 0, 0) &&
+                filtered.Current.Select(item => item.Entity).SequenceEqual(mix.Where(item =>
+                    (item.Category & wanted) != 0).Select(item => item.Entity)),
+                "progress subscription filters every category including explicit stops " + flags);
+        }
+        check(send.Interest(filtered.Watch(16)) == 0 && send.Interest(filtered.Request) == 0,
+            "unknown and missing progress subscriptions are rejected");
         var redSend = new ProgressProtocol(1, Guid.NewGuid(), "garden");
         var redReceive = new ProgressProtocol(1, redSend.Session, "garden");
-        check(redReceive.Receive(1, redSend.Encode([new(3, new(ProgressKind.StaggerImmune, 1, 2, 3))]), 0) &&
+        check(redReceive.Receive(1, redSend.Encode([new(3, new(ProgressKind.StaggerImmune, 1, 2, 3))], 0, ProgressInterest.All), 0, 0) &&
             redReceive.Display(3, 0) == new ProgressValue(ProgressKind.StaggerImmune, 1, 2, 3), "red eyes sync count");
-        check(redReceive.Receive(1, redSend.Encode([new(3, new(ProgressKind.CalmDisabled, 1))]), .1f) &&
+        check(redReceive.Receive(1, redSend.Encode([new(3, new(ProgressKind.CalmDisabled, 1))], 0, ProgressInterest.All), .1f, 0) &&
             redReceive.Display(3, .1f) == new ProgressValue(ProgressKind.CalmDisabled, 1),
             "disabled calming replaces the previous red-eye count on guest");
-        var invalidDisabled = redSend.Encode([new(3, new(ProgressKind.CalmDisabled, 1))]);
-        invalidDisabled[^1] = 3;
-        check(!redReceive.Receive(1, invalidDisabled, .2f), "disabled calming never carries a count");
+        var invalidDisabled = redSend.Encode([new(3, new(ProgressKind.CalmDisabled, 1))], 0, ProgressInterest.All);
+        invalidDisabled[37] = 3;
+        check(!redReceive.Receive(1, invalidDisabled, .2f, 0), "disabled calming never carries a count");
         var values = new ProgressEntry[]
         {
             new(1, new(ProgressKind.Burn, .25f)),
-            new(2, new(ProgressKind.Restraint, .93f)),
+            new(2, new(ProgressKind.Restraint, .93f), 22),
             new(3, new(ProgressKind.Calm, .5f, 1, 3))
         };
-        var bytes = send.Encode(values);
+        var bytes = send.Encode(values, 0, ProgressInterest.All);
         for (int size = 0; size < bytes.Length; size++)
-            check(!receive.Receive(1, bytes.AsSpan(0, size), 0), "all truncated sizes rejected");
-        check(!receive.Receive(3, bytes, 0) && !receive.Receive(1, new byte[ProgressProtocol.MaxBytes + 1], 0) &&
-            !new ProgressProtocol(1, Guid.NewGuid(), "garden").Receive(1, bytes, 0), "sender, length and session checks");
-        check(receive.Receive(1, bytes, 1) && receive.Current.Count == 3 && !receive.Receive(1, bytes, 1.2f),
+            check(!receive.Receive(1, bytes.AsSpan(0, size), 0, 0), "all truncated sizes rejected");
+        check(!receive.Receive(3, bytes, 0, 0) && !receive.Receive(1, new byte[ProgressProtocol.MaxBytes + 1], 0, 0) &&
+            !new ProgressProtocol(1, Guid.NewGuid(), "garden").Receive(1, bytes, 0, 0), "sender, length and session checks");
+        check(receive.Receive(1, bytes, 1, 0) && receive.Current.Count == 3 && !receive.Receive(1, bytes, 1.2f, 0),
             "round trip and replay");
         for (int i = 0; i < values.Length; i++)
         {
@@ -304,21 +361,23 @@ internal static class ProgressNetworkTests
                 Near(v.Value.Fraction, values[i].Value.Fraction) && v.Value.Required == values[i].Value.Required &&
                 v.Value.Staggers == values[i].Value.Staggers && !v.Value.Estimated, "precise entry " + i);
         }
-        var next = send.Encode(values);
+        var next = send.Encode(values, 0, ProgressInterest.All);
         var prior = receive.Current.ToArray();
-        foreach (int offset in new[] { 0, 7, 24, 25, 33, 36, 37, 38, 59, 62, 63 })
+        foreach (int offset in new[] { 0, 7, 24, 25, 33, 36, 37, 38, 75, 78, 79 })
         {
             byte[] invalid = (byte[])next.Clone();
             invalid[offset] = offset == 7 ? (byte)(invalid[offset] ^ 1) : offset == 38 ? (byte)1 : offset == 25 ? (byte)0 : (byte)255;
-            check(!receive.Receive(1, invalid, 1.2f) && receive.Current.SequenceEqual(prior) &&
+            check(!receive.Receive(1, invalid, 1.2f, 0) && receive.Current.SequenceEqual(prior) &&
                 receive.Current.Count == 3, "atomic invalid snapshot " + offset);
         }
         check(receive.Fresh(1.49f) && !receive.Fresh(1.51f), "only valid frames renew freshness");
-        var empty = send.Encode([]);
-        check(receive.Receive(1, empty, 2) && receive.Current.Count == 0 && !receive.Receive(1, next, 2.1f) &&
-            receive.Fresh(3) && !receive.Fresh(3.5f), "empty heartbeat, lost and reordered frames");
+        check(!receive.Receive(1, next, 1.7f, 700) && !receive.Fresh(1.7f),
+            "an old in-order report cannot renew freshness");
+        var empty = send.Encode([], 0, ProgressInterest.All);
+        check(receive.Receive(1, empty, 2, 0) && receive.Current.Count == 0 && !receive.Receive(1, next, 2.1f, 0) &&
+            receive.Fresh(2.49f) && !receive.Fresh(2.51f), "empty heartbeat, lost and reordered frames");
         bool rejected = false;
-        try { send.Encode([new(20, new(ProgressKind.Burn, .5f, Estimated: true))]); }
+        try { send.Encode([new(20, new(ProgressKind.Burn, .5f, Estimated: true))], 0, ProgressInterest.All); }
         catch (ArgumentException) { rejected = true; }
         check(rejected, "never relay estimates");
     }
@@ -403,19 +462,27 @@ internal static class ProgressNetworkTests
         change(false, 13.11f);
         ProgressChannel.OnEvent(poller, server.Sent.Single().Event);
         Sample(13.12f);
-        check(guest.Targets.Count == 1 && !At(demon).Estimated && Near(At(demon).Fraction, .75f) &&
-            guest.Self.Single().Percent == 42, "authoritative values supersede estimates and don't replace direct injury");
+        check(!At(demon).Estimated && At(demon).Fraction <= .75f, "fresh host input starts calibration");
+        Sample(13.23f);
+        check(guest.Targets.Count == 3 && At(boss).Estimated && At(spider).Estimated && !At(demon).Estimated && Near(At(demon).Fraction, .75f) &&
+            guest.Self.Single().Percent == 42, "only the reported target switches to authority, simultaneous hits and direct injury survive");
         Sample(13.4f);
         Sample(13.65f);
-        check(At(demon).Estimated && At(demon).Fraction >= .75f && At(demon).Percent <= 99 &&
+        check(At(demon).Estimated && At(demon).Percent is >= 75 and <= 99 &&
             guest.Targets.Count == 3, "timeout resumes from last confirmed sample");
         change(true, 13.7f);
         tree.activeStack.Clear();
+        owner.UV = false;
         publisher.Read(owner);
         change(false, 13.71f);
         ProgressChannel.OnEvent(poller, server.Sent.Last().Event);
         Sample(13.72f);
         check(guest.Targets.Count == 0 && client.Sent.Count == 0, "fresh empty list wins, no client rebroadcast");
+        owner.UV = true;
+        Sample(13.8f);
+        Sample(13.95f);
+        check(guest.Targets.Count == 3 && guest.Targets.All(t => t.Value.Estimated),
+            "a new local hit after an empty report does not wait for a heartbeat");
         tree.activeStack.Add(new Stack<int>([0]));
         void Confirm(float now, float remaining)
         {
@@ -426,8 +493,13 @@ internal static class ProgressNetworkTests
             ProgressChannel.OnEvent(poller, server.Sent.Last().Event);
             Sample(now + .02f);
         }
+        tree.taskList.Add(new PlayersFocusingMeWait());
+        tree.activeStack.Add(new Stack<int>([1]));
         Confirm(14, 1.6f);
-        check(Near(At(demon).Fraction, .2f), "first confirmed burn after release");
+        Sample(14.12f);
+        check(!At(demon).Estimated && Near(At(demon).Fraction, .2f),
+            "an idle parallel branch cannot withdraw a confirmed burn");
+        tree.activeStack.RemoveAt(1);
         Confirm(14.12f, 1.2f);
         Sample(14.19f);
         check(Near(At(demon).Fraction, .3f) && !At(demon).Estimated, "interpolate confirmed UV between packets");
@@ -435,6 +507,46 @@ internal static class ProgressNetworkTests
         check(Near(At(demon).Fraction, .4f), "never extrapolate confirmed progress");
         Confirm(14.3f, 1.9f);
         check(Near(At(demon).Fraction, .05f), "UV reset is immediate");
+        focus.waitDuration = 1.8f;
+        change(true, 14.5f);
+        publisher.Read(null);
+        var late = server.Sent.Last().Event;
+        for (int i = 1; i <= 10; i++) Sample(14.45f + .1f * i);
+        var estimated = At(demon);
+        change(false, 15.5f);
+        ProgressChannel.OnEvent(poller, late);
+        Sample(15.51f);
+        check(estimated.Estimated && estimated.Percent > 50 && At(demon).Estimated && At(demon).Percent >= estimated.Percent,
+            "one-second-old in-order packet cannot replace a newer local UV estimate");
+        Confirm(15.65f, 1.5f);
+        focus.numPlayersFocusingMe.Value = 0;
+        Confirm(15.8f, 2);
+        for (int i = 0; i < 5; i++)
+        {
+            Sample(15.85f + .025f * i);
+            check(guest.Targets.All(t => t.Root != demon.transform) && At(spider).Estimated,
+                "an explicit stop keeps only the old hit suppressed across intervening frames");
+        }
+        owner.UV = false;
+        Sample(15.98f);
+        owner.UV = true;
+        Sample(16);
+        Sample(16.1f);
+        check(At(demon).Estimated && Near(At(demon).Fraction, .05f),
+            "a new hit after the confirmed stop starts from zero immediately");
+        focus.numPlayersFocusingMe.Value = 1;
+        client.LoadBalancingPeer.serverTimeOffsetIsAvailable = false;
+        Confirm(16.2f, .25f);
+        check(At(demon).Estimated, "unavailable Photon time leaves the native estimate usable");
+        client.LoadBalancingPeer.serverTimeOffsetIsAvailable = true;
+        Confirm(16.4f, .5f);
+        Sample(16.55f);
+        check(At(demon) is { Estimated: false, Percent: 75 }, "clock recovery restores higher-quality timing");
+        demon.staggered = true;
+        Sample(16.58f);
+        demon.staggered = false;
+        Sample(16.6f);
+        check(guest.Targets.All(t => t.Root != demon.transform), "pre-stagger data cannot resurrect the old timer");
         owner.UV = false;
         owner.Hits.Clear();
         owner.poisonAttribute.Value = 0;

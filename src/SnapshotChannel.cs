@@ -70,7 +70,7 @@ internal static class SnapshotEvents
 
 // These markers are specific to one room and master. A feature with multiple
 // subscriptions can restrict each recipient to its own selection.
-internal abstract class SnapshotSession(int master, Guid session, string scope, int version)
+internal abstract class SnapshotSession(int master, Guid session, string scope, int version, byte supported)
 {
     internal int Master => master;
     internal string Scope => scope;
@@ -78,10 +78,28 @@ internal abstract class SnapshotSession(int master, Guid session, string scope, 
     internal string Offer { get; } = $"host-{version}-{master}-{scope}-{session:N}";
     internal string Request { get; } = $"watch-{version}-{master}-{scope}-{session:N}";
 
-    internal virtual string Watch(byte mask) => Request;
-    internal virtual byte Interest(string marker) => marker == Request ? (byte)1 : (byte)0;
-    internal abstract bool Fresh(float now);
-    internal abstract bool Receive(int sender, ReadOnlySpan<byte> bytes, float now);
+    internal string Watch(byte mask) => Request + (char)('A' + mask);
+    internal byte Interest(string marker)
+    {
+        if (marker == null || marker.Length != Request.Length + 1 ||
+            !marker.StartsWith(Request, StringComparison.Ordinal)) return 0;
+        int mask = marker[^1] - 'A';
+        return mask > 0 && (mask & ~supported) == 0 ? (byte)mask : (byte)0;
+    }
+
+    internal float SampledAt { get; private set; } = float.NegativeInfinity;
+    internal bool Fresh(float now) => now - SampledAt is >= 0 and < RoomClock.MaxAge;
+
+    internal bool Receive(int sender, ReadOnlySpan<byte> bytes, float now, int serverNow)
+    {
+        if (sender != Master || bytes.Length < sizeof(int) ||
+            !RoomClock.TryAge(BinaryPrimitives.ReadInt32LittleEndian(bytes[^4..]), serverNow, out float age) ||
+            !Decode(bytes[..^4], now)) return false;
+        SampledAt = now - age;
+        return true;
+    }
+
+    protected abstract bool Decode(ReadOnlySpan<byte> bytes, float now);
 }
 
 // Room-local discovery uses a session marker only. Directed Photon events
@@ -100,9 +118,9 @@ internal abstract class SnapshotChannel<T>(string key, byte eventCode, int maxBy
     private string scope;
     private bool host, warned;
     private string requested;
-    private float nextPoll, nextAnnouncement, nextSend, nextEmpty;
+    private float nextPoll, nextAnnouncement, nextSend;
     private int actor;
-    private bool sentEmpty;
+    private readonly Dictionary<byte, float> nextEmpty = new();
 
     internal int RoomGeneration { get; private set; }
     internal byte Demand { get; private set; }
@@ -119,10 +137,11 @@ internal abstract class SnapshotChannel<T>(string key, byte eventCode, int maxBy
             if (link.protocol == null || __0.Sender != link.protocol.Master ||
                 current == null || current.Pointer != link.room.Pointer || current.MasterClientId != __0.Sender) return;
             var raw = __0[ParameterCode.Data]?.TryCast<Il2CppStructArray<byte>>();
-            if (raw == null || raw.Length > link.capacity) return;
+            if (raw == null || raw.Length > link.capacity ||
+                !RoomClock.TryNow(__instance.LoadBalancerClient, out int stamp)) return;
             var bytes = new byte[raw.Length];
             for (int i = 0; i < bytes.Length; i++) bytes[i] = raw[i];
-            link.protocol.Receive(__0.Sender, bytes, Time.unscaledTime);
+            link.protocol.Receive(__0.Sender, bytes, Time.unscaledTime, stamp);
         }
         catch (Exception ex) { link.Report(ex); }
     }
@@ -224,18 +243,23 @@ internal abstract class SnapshotChannel<T>(string key, byte eventCode, int maxBy
         local.SetCustomProperties(props, null, null);
     }
 
-    protected void Send<TFrame>(TFrame frame, bool empty, float now, Func<T, TFrame, byte, byte[]> encode)
+    protected void Send<TFrame>(TFrame frame, byte activity, float now, Func<T, TFrame, byte, int, byte[]> encode)
     {
-        if (!Publishing || now < nextSend || empty && sentEmpty && now < nextEmpty) return;
+        if (!Publishing || now < nextSend) return;
         nextSend = now + .1f;
         try
         {
-            if (client.CurrentRoom?.Pointer != room.Pointer || room.MasterClientId != actor || !BoltNetwork.IsServer) return;
+            if (client.CurrentRoom?.Pointer != room.Pointer || room.MasterClientId != actor || !BoltNetwork.IsServer ||
+                !RoomClock.TryNow(client, out int stamp)) return;
             // Group only identical requests. Recheck membership immediately
             // before each send and never dispatch an empty Photon target list.
             for (int i = 0; i < watchers.Count; i++)
             {
                 byte mask = watchers[i].Mask;
+                // Activity in one category must not drive another subscriber's
+                // empty heartbeats at the full sample rate.
+                bool empty = (activity & mask) == 0;
+                if (empty && now < nextEmpty.GetValueOrDefault(mask)) continue;
                 bool sent = false;
                 for (int j = 0; j < i; j++)
                     if (watchers[j].Mask == mask) { sent = true; break; }
@@ -246,11 +270,10 @@ internal abstract class SnapshotChannel<T>(string key, byte eventCode, int maxBy
                         destinations.Add(peer.Actor);
                 if (destinations.Count == 0) continue;
                 var options = new RaiseEventOptions { TargetActors = new Il2CppStructArray<int>(destinations.ToArray()) };
-                var bytes = new Il2CppStructArray<byte>(encode(protocol, frame, mask));
+                var bytes = new Il2CppStructArray<byte>(encode(protocol, frame, mask, stamp));
                 if (client.OpRaiseEvent(code, bytes.Cast<Il2CppSystem.Object>(), options, SendOptions.SendUnreliable))
                 {
-                    sentEmpty = empty;
-                    nextEmpty = now + .5f;
+                    nextEmpty[mask] = empty ? now + RoomClock.MaxAge : 0;
                 }
             }
         }
@@ -279,9 +302,10 @@ internal abstract class SnapshotChannel<T>(string key, byte eventCode, int maxBy
         client = null;
         protocol = null;
         requested = null;
-        host = sentEmpty = false;
+        host = false;
+        nextEmpty.Clear();
         Demand = 0;
-        nextPoll = nextAnnouncement = nextSend = nextEmpty = 0;
+        nextPoll = nextAnnouncement = nextSend = 0;
     }
 
     private void Report(Exception error)

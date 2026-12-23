@@ -69,33 +69,20 @@ internal sealed class BossFrame
     }
 }
 
-internal sealed class NavigationProtocol(int master, Guid session, string scope) : SnapshotSession(master, session, scope, 3)
+internal sealed class NavigationProtocol(int master, Guid session, string scope) : SnapshotSession(master, session, scope, 4, (byte)PursuitInfo.All)
 {
-    private const uint Magic = 0x33525044; // DPR3
+    private const uint Magic = 0x34525044; // DPR4
     private const int Header = 25, Entry = 18, PointBytes = 12;
-    internal const int MaxBytes = Header + 1 + BossFrame.MaxSeen * 16 + BossFrame.Capacity * (Entry + PointBytes * BossPlan.Capacity);
+    internal const int MaxBytes = Header + 1 + BossFrame.MaxSeen * 16 + BossFrame.Capacity * (Entry + PointBytes * BossPlan.Capacity) + sizeof(int);
     internal BossFrame Current { get; private set; } = new();
     private BossFrame incoming = new();
     private uint sent, received;
-    private float updated;
-    private bool hasFrame;
-
-    internal override bool Fresh(float now) => hasFrame && now >= updated && now - updated <= .5f;
-    internal override string Watch(byte mask) => Request + (char)('A' + mask);
-    internal override byte Interest(string marker)
-    {
-        if (marker == null || marker.Length != Request.Length + 1 ||
-            !marker.StartsWith(Request, StringComparison.Ordinal)) return 0;
-        int mask = marker[^1] - 'A';
-        return mask is > 0 and <= (int)PursuitInfo.All ? (byte)mask : (byte)0;
-    }
-
-    internal byte[] Encode(BossFrame frame, PursuitInfo wanted)
+    internal byte[] Encode(BossFrame frame, PursuitInfo wanted, int stamp)
     {
         Span<byte> bytes = stackalloc byte[MaxBytes];
         BinaryPrimitives.WriteUInt32LittleEndian(bytes, Magic);
         Session.TryWriteBytes(bytes[4..20]);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes[20..], unchecked(++sent));
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes[20..], RoomClock.Next(ref sent));
         bytes[24] = 0;
         int pos = Header;
         for (int i = 0; i < frame.Count; i++)
@@ -124,16 +111,17 @@ internal sealed class NavigationProtocol(int master, Guid session, string scope)
             BinaryPrimitives.WriteUInt64LittleEndian(bytes[pos..], frame.Seen[i].Boss);
             BinaryPrimitives.WriteUInt64LittleEndian(bytes[(pos + 8)..], frame.Seen[i].Player);
         }
-        return bytes[..pos].ToArray();
+        BinaryPrimitives.WriteInt32LittleEndian(bytes[pos..], stamp);
+        return bytes[..(pos + sizeof(int))].ToArray();
     }
 
-    internal override bool Receive(int sender, ReadOnlySpan<byte> bytes, float now)
+    protected override bool Decode(ReadOnlySpan<byte> bytes, float now)
     {
-        if (sender != Master || bytes.Length is < Header or > MaxBytes ||
+        if (bytes.Length is < Header or > MaxBytes - sizeof(int) ||
             BinaryPrimitives.ReadUInt32LittleEndian(bytes) != Magic || new Guid(bytes[4..20]) != Session ||
             bytes[24] > BossFrame.Capacity) return false;
         uint sequence = BinaryPrimitives.ReadUInt32LittleEndian(bytes[20..]);
-        if (hasFrame && unchecked((int)(sequence - received)) <= 0) return false;
+        if (!RoomClock.Newer(sequence, received)) return false;
         incoming.Clear();
         int pos = Header;
         for (int i = 0; i < bytes[24]; i++)
@@ -172,8 +160,6 @@ internal sealed class NavigationProtocol(int master, Guid session, string scope)
         }
         (Current, incoming) = (incoming, Current);
         received = sequence;
-        updated = now;
-        hasFrame = true;
         return true;
     }
 }
@@ -181,7 +167,17 @@ internal sealed class NavigationProtocol(int master, Guid session, string scope)
 internal sealed class NavigationChannel() : SnapshotChannel<NavigationProtocol>("devour.enhancements.pursuit",
     179, NavigationProtocol.MaxBytes, static (actor, session, scope) => new(actor, session, scope))
 {
-    internal void Send(BossFrame frame, PursuitInfo permitted, float now) =>
-        Send((frame, permitted), frame.Count == 0 && frame.Seen.Count == 0 || permitted == 0, now,
-            static (protocol, data, mask) => protocol.Encode(data.frame, (PursuitInfo)mask & data.permitted));
+    internal void Send(BossFrame frame, PursuitInfo permitted, float now)
+    {
+        if (!Publishing) return;
+        var active = frame.Seen.Count > 0 ? PursuitInfo.Target : PursuitInfo.None;
+        for (int i = 0; i < frame.Count; i++)
+        {
+            var plan = frame[i];
+            if (plan.Kind == Intent.Chase) active |= PursuitInfo.Target;
+            if (plan.Count > 0) active |= BossPlan.RouteInfo(plan.Kind);
+        }
+        Send((frame, permitted), (byte)(active & permitted), now,
+            static (protocol, data, mask, stamp) => protocol.Encode(data.frame, (PursuitInfo)mask & data.permitted, stamp));
+    }
 }

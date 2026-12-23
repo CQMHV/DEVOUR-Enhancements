@@ -59,56 +59,80 @@ internal struct ProgressHandoff
     }
 }
 
-internal readonly record struct ProgressEntry(ulong Entity, ProgressValue Value);
+[Flags]
+internal enum ProgressInterest : byte
+{
+    None = 0, Boss = 1, Minion = 2, Restraint = 4, Obstacle = 8,
+    All = Boss | Minion | Restraint | Obstacle
+}
+
+internal readonly record struct ProgressEntry(ulong Entity, ProgressValue Value, ulong Source = 0)
+{
+    internal ProgressInterest Category => Value.Kind switch
+    {
+        ProgressKind.Calm or ProgressKind.CalmStopped or ProgressKind.CalmDisabled or
+            ProgressKind.StaggerImmune => ProgressInterest.Boss,
+        ProgressKind.Burn or ProgressKind.BurnStopped => ProgressInterest.Minion,
+        ProgressKind.Restraint => ProgressInterest.Restraint,
+        ProgressKind.Break => ProgressInterest.Obstacle,
+        _ => ProgressInterest.None
+    };
+    internal bool ValidSource => Value.Kind == ProgressKind.Restraint ? Source != 0 && Source != Entity : Source == 0;
+}
 
 // One self-contained, replaceable snapshot. The sender never publishes an
 // estimate, player attributes, positions, names, or a game's own ability data.
-internal sealed class ProgressProtocol(int master, Guid session, string scope) : SnapshotSession(master, session, scope, 3)
+internal sealed class ProgressProtocol(int master, Guid session, string scope) : SnapshotSession(master, session, scope, 4, (byte)ProgressInterest.All)
 {
-    private const int Header = 25, Entry = 13;
+    private const int Header = 25, Entry = 21;
     internal const int MaxTargets = 32;
-    internal const int MaxBytes = Header + Entry * MaxTargets;
-    private const uint Magic = 0x03504744;
+    internal const int MaxBytes = Header + Entry * MaxTargets + sizeof(int);
+    private const uint Magic = 0x04504744;
     private readonly List<ProgressEntry> pending = new();
     private readonly HashSet<ulong> ids = new();
     private Dictionary<ulong, ProgressBlend> visible = new(), staging = new();
     internal ProgressValue Display(ulong entity, float now) =>
         Fresh(now) && visible.TryGetValue(entity, out var blend) ? blend.Display(now) : default;
 
+    internal ProgressValue Confirmed(ulong entity) => visible.GetValueOrDefault(entity).Value;
+
     private uint sequence;
-    private float lastSeen = float.NegativeInfinity;
 
     internal uint Sequence => sequence;
     internal List<ProgressEntry> Current { get; } = new();
-    internal override bool Fresh(float now) => now >= lastSeen && now - lastSeen < (Current.Count == 0 ? 1.4f : .5f);
 
-    internal byte[] Encode(IReadOnlyList<ProgressEntry> values)
+    internal byte[] Encode(IReadOnlyList<ProgressEntry> values, int stamp, ProgressInterest wanted)
     {
         if (values.Count > MaxTargets) throw new ArgumentOutOfRangeException(nameof(values));
-        byte[] bytes = new byte[Header + values.Count * Entry];
-        var span = bytes.AsSpan();
+        Span<byte> span = stackalloc byte[MaxBytes];
         BinaryPrimitives.WriteUInt32LittleEndian(span, Magic);
         Session.TryWriteBytes(span[4..20]);
-        BinaryPrimitives.WriteUInt32LittleEndian(span[20..], ++sequence);
-        span[24] = (byte)values.Count;
+        BinaryPrimitives.WriteUInt32LittleEndian(span[20..], RoomClock.Next(ref sequence));
+        int count = 0;
         ids.Clear();
         for (int i = 0; i < values.Count; i++)
         {
-            var (entity, value) = values[i];
-            if (entity == 0 || !ids.Add(entity) || !Valid(value)) throw new ArgumentException("Invalid progress entry");
-            var dest = span[(Header + i * Entry)..];
+            var (entity, value, source) = values[i];
+            if (entity == 0 || !ids.Add(entity) || !values[i].ValidSource || !Valid(value)) throw new ArgumentException("Invalid progress entry");
+            if ((values[i].Category & wanted) == 0) continue;
+            var dest = span[(Header + count++ * Entry)..];
             BinaryPrimitives.WriteUInt64LittleEndian(dest, entity);
             dest[8] = (byte)value.Kind;
             int amount = (int)MathF.Round(value.Fraction * ushort.MaxValue);
-            BinaryPrimitives.WriteUInt16LittleEndian(dest[9..], (ushort)Math.Clamp(amount, 1, ushort.MaxValue));
+            BinaryPrimitives.WriteUInt16LittleEndian(dest[9..], (ushort)Math.Clamp(amount, value.Fraction == 0 ? 0 : 1, ushort.MaxValue));
             dest[11] = (byte)value.Staggers;
             dest[12] = (byte)value.Required;
+            BinaryPrimitives.WriteUInt64LittleEndian(dest[13..], source);
         }
-        return bytes;
+        span[24] = (byte)count;
+        int pos = Header + count * Entry;
+        BinaryPrimitives.WriteInt32LittleEndian(span[pos..], stamp);
+        return span[..(pos + sizeof(int))].ToArray();
     }
 
     private static bool Valid(ProgressValue value)
     {
+        if (value.Stopped) return value == new ProgressValue(value.Kind, 0);
         if (value.Estimated || !(value.Fraction > 0 && value.Fraction <= 1)) return false;
         if (value.Kind == ProgressKind.CalmDisabled)
             return value.Fraction == 1 && value.Required == 0 && value.Staggers == 0;
@@ -122,13 +146,20 @@ internal sealed class ProgressProtocol(int master, Guid session, string scope) :
         return value.Kind is ProgressKind.Restraint or ProgressKind.Burn or ProgressKind.Break && value.Staggers == 0 && value.Required == 0;
     }
 
-    internal override bool Receive(int sender, ReadOnlySpan<byte> bytes, float now)
+    private bool SameSource(ulong victim, ulong source)
     {
-        if (sender != Master || bytes.Length < Header || bytes.Length > MaxBytes ||
+        foreach (var item in Current)
+            if (item.Entity == victim) return item.Source == source;
+        return false;
+    }
+
+    protected override bool Decode(ReadOnlySpan<byte> bytes, float now)
+    {
+        if (bytes.Length < Header || bytes.Length > MaxBytes - sizeof(int) ||
             BinaryPrimitives.ReadUInt32LittleEndian(bytes) != Magic || new Guid(bytes[4..20]) != Session) return false;
         uint next = BinaryPrimitives.ReadUInt32LittleEndian(bytes[20..]);
         int count = bytes[24];
-        if (next <= sequence || bytes.Length != Header + count * Entry) return false;
+        if (!RoomClock.Newer(next, sequence) || bytes.Length != Header + count * Entry) return false;
         pending.Clear();
         ids.Clear();
         for (int i = 0; i < count; i++)
@@ -137,15 +168,19 @@ internal sealed class ProgressProtocol(int master, Guid session, string scope) :
             ulong entity = BinaryPrimitives.ReadUInt64LittleEndian(src);
             var value = new ProgressValue((ProgressKind)src[8],
                 BinaryPrimitives.ReadUInt16LittleEndian(src[9..]) / (float)ushort.MaxValue, src[11], src[12]);
-            if (entity == 0 || !ids.Add(entity) || !Valid(value)) return false;
-            pending.Add(new ProgressEntry(entity, value));
+            var entry = new ProgressEntry(entity, value, BinaryPrimitives.ReadUInt64LittleEndian(src[13..]));
+            if (entity == 0 || !ids.Add(entity) || !entry.ValidSource || !Valid(value)) return false;
+            pending.Add(entry);
         }
         staging.Clear();
         foreach (var entry in pending)
-            staging.Add(entry.Entity, visible.GetValueOrDefault(entry.Entity).Next(entry.Value, now));
+        {
+            var previous = Fresh(now) ? visible.GetValueOrDefault(entry.Entity) : default;
+            if (entry.Source != 0 && !SameSource(entry.Entity, entry.Source)) previous = default;
+            staging.Add(entry.Entity, previous.Next(entry.Value, now));
+        }
         (visible, staging) = (staging, visible);
         sequence = next;
-        lastSeen = now;
         Current.Clear();
         Current.AddRange(pending);
         return true;
