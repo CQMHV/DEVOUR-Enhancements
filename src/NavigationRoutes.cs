@@ -44,8 +44,9 @@ internal readonly struct RadarProjection
 
 internal sealed partial class NavigationHud
 {
-    private void DrawRoutes(float radius, float range, bool north, float alpha, float now)
+    private void DrawRoutes(float radius, float range, float detection, bool north, float alpha, float now, float unit)
     {
+        float limit = radius * Math.Min(1, detection / range);
         var projection = new RadarProjection(player.Owner.transform.position, north ? 0 : tracker.Yaw, radius / range);
         foreach (var item in layout.Markers)
         {
@@ -56,9 +57,13 @@ internal sealed partial class NavigationHud
             {
                 if (!settings.Flag(Key.RadarSearchPoint)) continue;
                 var goal = projection.Project(plan.Points[0]);
-                if (goal.x * goal.x + goal.y * goal.y <= radius * radius)
-                    radar.Image(Glyph.SearchGoal, goal.x, goal.y, 13, 13,
+                if (goal.x * goal.x + goal.y * goal.y <= limit * limit)
+                {
+                    float length = MathF.Sqrt(goal.x * goal.x + goal.y * goal.y);
+                    float factor = Math.Min(1, (radius - NavigationLayout.RimPadding(radius, unit) - 6.5f) / Math.Max(1, length));
+                    radar.Image(Glyph.SearchGoal, goal.x * factor, goal.y * factor, 13, 13,
                         new Color(tint.r, tint.g, tint.b, alpha), background: true);
+                }
                 continue;
             }
 
@@ -66,13 +71,15 @@ internal sealed partial class NavigationHud
             if (!settings.Flag(wander ? Key.RadarWanderRoute : Key.RadarPursuitRoute)) continue;
             var color = new Color(tint.r, tint.g, tint.b, (wander ? .55f : 1) * alpha);
             float pulse = item.Marker.ChasingMe ? .5f + .5f * MathF.Sin(now * 7) : 0;
-            var point = new Vector2(item.X, item.Y);
+            var bearing = item.Marker.Bearing;
+            var (startX, startY) = NavigationLayout.Polar(north ? bearing.Yaw : bearing.Angle, radius * bearing.Radius / range);
+            var point = new Vector2(startX, startY);
             float phase = 0;
             int budget = 80;
             for (int i = 0; i < plan.Count && budget > 0; i++)
             {
                 var next = projection.Project(plan.Points[i]);
-                if (RadarProjection.Clip(point, next, radius - 1.5f, out var a, out var b))
+                if (RadarProjection.Clip(point, next, limit - 1.5f, out var a, out var b))
                 {
                     float dx = b.x - a.x, dy = b.y - a.y;
                     float length = MathF.Sqrt(dx * dx + dy * dy);

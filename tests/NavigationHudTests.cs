@@ -21,15 +21,62 @@ internal static class NavigationHudTests
         }
         var east = Bearing.From(default, new(5, 0, 0), 90);
         Marker eastern = new(42, Key.Bosses, false, east, 0, Danger.None);
-        layout.Radar([eastern], 100, 20, false);
+        layout.Radar([eastern], 100, 20, 20, false, false, 1);
         check(layout.Markers.Single() is { X: 0, Y: 25 }, "east-facing player with a target five metres ahead");
-        layout.Radar([eastern], 100, 20, true);
+        layout.Radar([eastern], 100, 20, 20, true, false, 1);
         check(layout.Markers.Single().X == 25 && Math.Abs(layout.Markers[0].Y) < .001f, "north up puts east at right");
         layout.Radar([eastern with { Bearing = east with { Radius = 20 } },
-            eastern with { Id = 43, Bearing = east with { Radius = 20.01f } }], 100, 20, false);
-        check(layout.Markers.Single().Y == 100, "radar outer boundary and out-of-range removal");
+            eastern with { Id = 43, Bearing = east with { Radius = 20.01f } }], 100, 20, 20, false, false, 1);
+        check(layout.Markers.Single().Y is > 75 and < 90, "radar outer boundary and out-of-range removal");
         Marker Point(int id, Key key, float angle = 2, bool down = false, int arrow = 0, float height = 0) =>
             new(id, key, down, new Bearing(angle, angle, 3, 3, height), arrow, Danger.None);
+        foreach (bool dotsOnly in new[] { false, true })
+        {
+            var distant = eastern with { Id = 44, Bearing = east with { Radius = 19, Distance = 19 } };
+            layout.Radar([eastern, distant], 100, 20, 20, false, dotsOnly, 1);
+            check(layout.Markers.All(m => !m.Covered && m.IconSize == (dotsOnly ? 7.5f : 15f)),
+                "fixed radar size at near and far distances");
+            layout.Radar([eastern, eastern with { Id = 45 }, distant], 100, 20, 20, false, dotsOnly, 1);
+            check(layout.Markers.Count == 3 && !layout.Markers[0].Covered && layout.Markers[1].Covered &&
+                !layout.Markers[2].Covered, "overlapping radar targets fade in existing priority order");
+        }
+        var beyond = eastern with { Bearing = east with { Radius = 45 }, Arrow = 1 };
+        layout.Radar([beyond, beyond with { Bearing = east with { Radius = 46 } }], 100, 20, 45, true, false, 1);
+        check(layout.Markers.Single() is { X: > 114, IconSize: 9, OnRim: true, Marker.Arrow: 1 },
+            "north up pins the detection boundary and preserves height");
+        layout.Radar([beyond], 100, 20, 45, true, true, 1);
+        check(layout.Markers.Single().IconSize == 4.5f, "outer dot uses sixty percent before pixel alignment");
+        layout.Radar([eastern, beyond], 100, 50, 20, false, false, 1);
+        check(layout.Markers.Single() is { Y: 10, OnRim: false }, "larger map does not extend detection");
+        foreach (float radius in new[] { 70f, 100f, 170f })
+        foreach (float unit in new[] { .65f * .25f, .65f, 1f, 1.5f, 1.55f * 2.5f })
+        foreach (bool dotMode in new[] { false, true })
+        foreach (bool outside in new[] { false, true })
+        foreach (int arrow in new[] { -1, 0, 1 })
+        {
+            float iconFactor = outside ? .6f : 1;
+            float size = (dotMode ? 7.5f : 15) * iconFactor;
+            float half = dotMode ? NavigationLayer.EvenPixels(size * unit) / (2 * unit) : size / 2;
+            float rim = radius * .061f / NavigationBrush.Radius + 1 / unit;
+            for (int degree = 0; degree < 360; degree++)
+            {
+                var (x, y) = NavigationLayout.RadarPosition(degree, radius, 20, outside ? 21 : 20,
+                    unit, size, arrow, dotMode);
+                x = MathF.Round(x * unit) / unit;
+                bool Clear(float cy, float w, float h)
+                {
+                    float a = outside ? Math.Max(0, Math.Abs(x) - w) : Math.Abs(x) + w;
+                    float b = outside ? Math.Max(0, Math.Abs(cy) - h) : Math.Abs(cy) + h;
+                    float r = MathF.Sqrt(a * a + b * b);
+                    return outside ? r > radius + rim : r < radius - rim;
+                }
+                float d = MathF.Sqrt(x * x + y * y);
+                bool clear = dotMode ? outside ? d - half > radius + rim : d + half < radius - rim : Clear(y, half, half);
+                check(clear && (arrow == 0 || Clear(y + arrow * (half + 4.5f * iconFactor),
+                    NavigationLayer.EvenPixels(11 * iconFactor * unit) / (2 * unit), 5 * iconFactor)),
+                    "radar marker and height arrow avoid both edges of the brush stroke");
+            }
+        }
         var row = new List<Marker> { Point(1, Key.Teammates, down: true), Point(2, Key.Bosses),
             Point(3, Key.Minions), Point(4, Key.Teammates), Point(5, Key.Keys) };
         row.Sort(Marker.Compare);
@@ -56,6 +103,13 @@ internal static class NavigationHudTests
             check(layout.Markers.Select(m => m.Marker).SequenceEqual(stack) &&
                 layout.Markers.All(m => m.X == Math.Sign(angle) * 320 && m.Y == 0),
                 "dense compass stack retains every marker at its bearing");
+            foreach (bool asDots in new[] { false, true })
+            {
+                layout.Radar(stack, 100, 20, 20, false, asDots, 1);
+                check(layout.Markers.Select(m => m.Marker).SequenceEqual(stack) &&
+                    !layout.Markers[0].Covered && layout.Markers.Skip(1).All(m => m.Covered),
+                    "radar keeps every identical item and fades only covered markers");
+            }
         }
         foreach (int angle in new[] { -179, -91, -90, 0, 90, 91, 179 })
         {
@@ -363,6 +417,7 @@ internal static class NavigationHudTests
             check(settings.RadarView.Mode(key) == (key == Key.Collectables ? IndicatorMode.Off : IndicatorMode.Unobstructed),
                 "radar category default " + key);
         var radar = mod.Pages.Single(p => p.Title.Key == "page.indicators").Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.radar").Child;
+        var mapRadius = radar.Items.OfType<SliderSetting>().Single(s => s.Label.Key == "radar.mapRadius");
         var mapBasic = radar.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.basic").Child;
         check(radar.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.danger").Child.Items.Count == 2,
             "radar shares the two alert thresholds");
@@ -382,6 +437,69 @@ internal static class NavigationHudTests
             MapIcons().First().rectTransform.anchoredPosition.x > 0 && MapIcons().First().rectTransform.anchoredPosition.y > 0 &&
             MapIcons().ElementAt(1).rectTransform.anchoredPosition.y - MapIcons().First().rectTransform.anchoredPosition.y == 25,
             "radar includes proximity alerts");
+        var dots = mapBasic.Items.OfType<ToggleSetting>().Single(s => s.Label.Key == "radar.dots");
+        check(!mapBasic.Items.Any(s => s.Label.Key is "view.Scale" or "view.Fade"),
+            "radar has no distance styling toggles");
+        var skullSprite = MapIcons().ElementAt(1).sprite;
+        var bossColor = MapIcons().ElementAt(1).color;
+        var playerSprite = MapIcons().First().sprite;
+        int topCount = Icons().Count();
+        dots.Advance();
+        Tick();
+        var dot = MapIcons().ElementAt(1);
+        check(MapIcons().Count() == 2 && MapIcons().First().sprite == playerSprite &&
+            dot.sprite != skullSprite && dot.color == bossColor && Icons().Count() == topCount &&
+            NavigationArt.Shape(Glyph.Dot, 0, 0) < 0 && NavigationArt.Shape(Glyph.Dot, .8f, .8f) > 0,
+            "radar dot replaces skull and warning, retaining color, player and compass");
+        var nearSize = dot.rectTransform.sizeDelta;
+        boss.transform.position = new(19, 0, 0);
+        Tick();
+        check(dot.color == bossColor && dot.rectTransform.sizeDelta == nearSize, "radar dot stays bright at range");
+        mapRadius.Change(1);
+        Tick();
+        check(settings.MapRadius == 10 && settings.RadarView.Range == 20 &&
+            dot.rectTransform.anchoredPosition.y - MapIcons().First().rectTransform.anchoredPosition.y > 110 &&
+            Math.Abs(dot.rectTransform.sizeDelta.x - nearSize.x * .6f) <= 1 && Math.Abs(dot.color.a - bossColor.a * .6f) < .001f,
+            "outer dot clears rim at sixty percent size and opacity");
+        boss.transform.position = new(19, -4, 0);
+        Tick();
+        var inward = MapIcons().Last().rectTransform;
+        check(inward.sizeDelta.y == 6 && inward.sizeDelta.x == 6 &&
+            inward.anchoredPosition.y - inward.sizeDelta.y / 2 > MapIcons().First().rectTransform.anchoredPosition.y + 100,
+            "sixty-percent inward arrow stays outside the radar ring");
+        boss.transform.position = new(19, 0, 0);
+        mapRadius.Reset();
+        Tick();
+        minion.transform.position = new(19, 0, 0);
+        minion.gameObject.SetActive(true);
+        Time.unscaledTime += .8f; // Let the entity index rediscover the enabled minion.
+        Tick();
+        check(MapIcons().Count() == 3 && MapIcons().Last().color == bossColor &&
+            Math.Abs(MapIcons().ElementAt(1).color.a - bossColor.a * .4f) < .001f, "only covered radar dot fades");
+        dots.Reset();
+        Tick();
+        check(MapIcons().Count() == 3 && MapIcons().Last().color == bossColor &&
+            MapIcons().Last().rectTransform.sizeDelta.x == 15 &&
+            Math.Abs(MapIcons().ElementAt(1).color.a - bossColor.a * .4f) < .001f,
+            "fixed radar icons retain the covered target at reduced opacity");
+        dots.Advance();
+        minion.gameObject.SetActive(false);
+        foreach (int sign in new[] { -1, 1 })
+        {
+            boss.transform.position = new(5, sign * 4, .27f);
+            Tick();
+            var arrow = MapIcons().Last().rectTransform;
+            check(MapIcons().Count() == 3 && arrow.anchoredPosition.x == dot.rectTransform.anchoredPosition.x &&
+                sign * (arrow.anchoredPosition.y - dot.rectTransform.anchoredPosition.y) == nearSize.y / 2 + 4.5f,
+                "dot keeps a close centered arrow " + sign);
+            check(arrow.anchoredPosition.x == MathF.Round(arrow.anchoredPosition.x) &&
+                arrow.sizeDelta.x % 2 == 0 && dot.rectTransform.sizeDelta.x % 2 == 0,
+                "fractional radar bearings keep dot and arrow edges on the same pixel grid");
+        }
+        boss.transform.position = new(5, 0, 0);
+        dots.Reset();
+        Tick();
+        check(MapIcons().Count() == 6 && MapIcons().ElementAt(1).sprite == skullSprite, "reset restores radar badges");
         foreach (var state in new[] { "knockout", "crawl", "purgatory", "returned", "revived" })
         {
             owner.Knockout = state == "knockout";

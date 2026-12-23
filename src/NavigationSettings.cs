@@ -25,7 +25,7 @@ internal sealed partial class Settings
             entries.Add((Threshold, Text["view.height"]));
             foreach (var key in Enum.GetValues<Detail>())
             {
-                if (section == "Radar" ? key is Detail.Ticks or Detail.Degrees or Detail.Rear
+                if (section == "Radar" ? key is Detail.Ticks or Detail.Degrees or Detail.Rear or Detail.Scale or Detail.Fade
                     : key == Detail.Rings) continue;
                 var entry = config.Bind(section, key.ToString(), true, string.Empty);
                 toggles[(int)key] = entry;
@@ -76,10 +76,13 @@ internal sealed partial class Settings
     internal enum Corner { TopLeft, TopRight, BottomLeft, BottomRight }
     private const Corner DefaultCorner = Corner.TopRight;
     private ConfigEntry<Corner> corner;
-    private ConfigEntry<bool> north;
-    private ConfigEntry<float> diameter, opacity;
+    private ConfigEntry<bool> north, radarDots;
+    private ConfigEntry<float> diameter, opacity, mapRadius;
+    internal float MapRadius => float.IsFinite(mapRadius.Value)
+        ? Math.Clamp(MathF.Round(mapRadius.Value / 5) * 5, 5, 100) : 20;
 
     internal Corner Position => corner.Value;
+    internal bool RadarDots => radarDots.Value;
     internal bool NorthUp => north.Value;
     internal float Diameter => float.IsFinite(diameter.Value) ? Math.Clamp(diameter.Value, 140, 340) : 200;
     internal float Opacity => float.IsFinite(opacity.Value) ? Math.Clamp(opacity.Value, 30, 100) / 100 : .85f;
@@ -133,7 +136,12 @@ internal sealed partial class Settings
         entries.Add((warningRange, Text["view.warningRange"]));
         entries.Add((bloodRange, Text["view.bloodRange"]));
         corner = config.Bind("Radar", "Position", DefaultCorner, string.Empty);
+        radarDots = config.Bind("Radar", "Dots", false, string.Empty);
+        entries.Add((radarDots, Text["radar.dots"]));
         north = config.Bind("Radar", "NorthUp", false, string.Empty);
+        mapRadius = config.Bind("Radar", "MapRadius", 20f,
+            new ConfigDescription(string.Empty, new AcceptableValueRange<float>(5, 100)));
+        entries.Add((mapRadius, Text["radar.mapRadius"]));
         diameter = config.Bind("Radar", "Size", 200f, new ConfigDescription(string.Empty, new AcceptableValueRange<float>(140, 340)));
         opacity = config.Bind("Radar", "Opacity", 85f, new ConfigDescription(string.Empty, new AcceptableValueRange<float>(30, 100)));
         entries.Add((corner, Text["radar.position"]));
@@ -145,6 +153,8 @@ internal sealed partial class Settings
     private void AddRadar(PageBuilder page, Action<PageBuilder, Option> row, bool personal)
     {
         row(page, Option.All[(int)Key.Radar]);
+        if (personal) page.AddSlider(Text["radar.mapRadius"], 5, 100, 5, 20, () => MapRadius,
+            value => mapRadius.Value = value, Text["unit.metres"]);
         row(page, Option.All[(int)Key.RadarDistance]);
         if (personal) page.AddSubpage(Text["page.basic"], AddRadarBasics);
         page.AddSubpage(Text["page.entities"], child =>
@@ -166,6 +176,7 @@ internal sealed partial class Settings
             child.AddSlider(Text["radar.size"], 140, 340, 10, 200, () => Diameter, v => diameter.Value = v);
             child.AddFormattedSlider(Text["view.opacity"], 30, 100, 5, 85, () => Opacity * 100,
                 v => opacity.Value = v, v => $"{v:0}%");
+            child.AddToggle(Text["radar.dots"], false, () => RadarDots, v => radarDots.Value = v);
             RadarStyle.Basic(child);
         }
     }

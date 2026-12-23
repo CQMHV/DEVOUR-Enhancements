@@ -110,10 +110,12 @@ internal sealed class NavigationLayer : IDisposable
     private Font face;
     private FontStyle style;
     private bool visible;
+    private readonly bool alignSymbols;
 
-    internal NavigationLayer(Transform parent, NavigationArt art, string name)
+    internal NavigationLayer(Transform parent, NavigationArt art, string name, bool alignSymbols = false)
     {
         this.art = art;
+        this.alignSymbols = alignSymbols;
         Root = MakeRect(parent, name);
         HudOrder.Navigation.Attach(Root);
         backdrop = new(MakeRect(Root, "Background"), false, false);
@@ -143,11 +145,28 @@ internal sealed class NavigationLayer : IDisposable
         unit = scale;
     }
 
+    internal float DotSize(float size) => EvenPixels(size * unit) / unit;
+
+    internal static float EvenPixels(float pixels) =>
+        2 * MathF.Max(1, MathF.Round(pixels / 2, MidpointRounding.AwayFromZero));
+
     internal void Image(Glyph icon, float x, float y, float w, float h, Color color, float turn = 0, bool background = false)
     {
         var node = (background ? backdrop : symbols).Take();
         node.SetSymbol(icon, art);
-        node.Place(originX + x * unit, originY + y * unit, w * unit, h * unit, color, turn);
+        // Align after canvas scaling so even and odd sprite widths share a symmetry axis.
+        float center = originX + x * unit;
+        float width = w * unit, height = h * unit;
+        if (alignSymbols && !background)
+        {
+            center = MathF.Round(center);
+            if (icon is Glyph.Dot or Glyph.Chevron)
+            {
+                width = EvenPixels(width);
+                if (icon == Glyph.Dot) height = width;
+            }
+        }
+        node.Place(center, originY + y * unit, width, height, color, turn);
     }
 
     internal void Label(string text, float x, float y, float width, int size, Color color)

@@ -112,7 +112,7 @@ internal sealed partial class NavigationHud : IDisposable
             if (drawTop && compass == null)
                 compass = new NavigationLayer(parent, art, "Tactical compass");
             if (map.Enabled && radar == null)
-                radar = new NavigationLayer(parent, art, "Radar");
+                radar = new NavigationLayer(parent, art, "Radar", alignSymbols: true);
             lastRender = Time.frameCount;
             var rect = (drawTop ? compass : map.Enabled ? radar : pins).Root.rect;
             if (rect.width < 320 || rect.height < 200) { Hide(); return; }

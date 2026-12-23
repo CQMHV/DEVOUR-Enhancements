@@ -10,7 +10,7 @@ internal enum Glyph
 {
     Skull, LockedSkull, Horns, Person, Cross, InvertedPentagram, Key, Satchel, Star,
     Chevron, Warning, Bloodstain, Drop, Player, Tick, Pointer,
-    Smudge, Streak, Shade, Rim, RangeArc, Eye, PursuitReticle, Reticle, RouteStroke, SearchGoal, Ping
+    Smudge, Streak, Shade, Rim, RangeArc, Eye, PursuitReticle, Reticle, RouteStroke, SearchGoal, Ping, Dot
 }
 
 // Small alpha masks. Symbols remain distinguishable in monochrome and use
@@ -110,6 +110,8 @@ internal sealed class NavigationArt : IDisposable
         float a = Abs(x);
         switch (icon)
         {
+            case Glyph.Dot:
+                return Disk(x, y, .9f);
             case Glyph.Ping:
                 float bulb = Disk(x, y - .29f, .61f);
                 float taper = Max(y - .06f, a - .55f * (y + .94f));
