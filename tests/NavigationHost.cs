@@ -100,8 +100,11 @@ namespace BehaviorDesigner.Runtime.Tasks.Movement.AstarPathfindingProject
     {
         public SharedBool isSeekingHidingSpot = new();
     }
+    internal class GoatFlee : Task { public Behavior Owner; }
     internal class AdvancedSeek : Task
     {
+        public Behavior Owner;
+        public SharedFloat arriveDistance = new();
         public AttributeValue<GameObject> target = new();
         public AttributeValue<Vector3> targetPosition = new();
     }

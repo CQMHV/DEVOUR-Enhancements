@@ -110,7 +110,7 @@ internal class TestInteraction : MonoBehaviour
     public bool IsLongInteracting { get; set; }
     public bool IsInteracting(NolanBehaviour player) => IsLongInteracting;
 }
-internal class GoatInteractable : ObjectInteractable { public string prefabName { get; set; } }
+internal class GoatInteractable : ObjectInteractable { public GoatBehaviour goatBehaviour; public string prefabName { get; set; } }
 internal class GoatMetadataInteractable : GoatInteractable { public SurvivalInteractable.InteractState goatState = new(); }
 internal class Emote
 {

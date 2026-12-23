@@ -414,15 +414,6 @@ internal class PurgatoryCorpseBehaviour : MonoBehaviour { }
 internal class GoatBehaviour : MonoBehaviour
 {
     public Photon.Bolt.BoltEntity entity { get; set; }
-    public int Tames { get; set; }
-    public void Tamed() => Tames++;
-    public bool IsTamed() => Tames > 0;
-    public class _WaitForTamedToEnd_d__48
-    {
-        public int __1__state { get; set; }
-        public object __2__current { get; set; }
-        public GoatBehaviour __4__this { get; set; }
-    }
 }
 internal class DollBehaviour : GoatBehaviour { }
 internal class DollHeadBehaviour : MonoBehaviour { }

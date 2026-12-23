@@ -63,14 +63,13 @@ internal static partial class SurvivalTools
         After(typeof(SurvivalInteractable), "CanInteract", nameof(CanInteract));
         After(typeof(SurvivalMetadataInteractable), "CanInteract", nameof(CanInteract));
         After(typeof(ManorCleanHeadInteractable), "CanInteract", nameof(CanInteract));
-        After(typeof(GoatInteractable), "CanInteract", nameof(CanInteract));
-        After(typeof(GoatMetadataInteractable), "CanInteract", nameof(CanInteract));
+        InstallOfferingPickup(hooks);
         Prefix(typeof(NolanBehaviour), "KnockoutDropObject", nameof(Knockout));
         hooks.Patch(AccessTools.DeclaredMethod(typeof(InGameHelpers), "CreateDroppedObject"),
             prefix: new HarmonyMethod(typeof(SurvivalTools), nameof(BeforeDrop)),
             postfix: new HarmonyMethod(typeof(SurvivalTools), nameof(AfterDrop)));
+        InstallAnimalTasks(hooks);
         Prefix(typeof(GoatBehaviour), "Detached", nameof(AnimalDetached));
-        Prefix(typeof(GoatBehaviour._WaitForTamedToEnd_d__48), "MoveNext", nameof(WaitForAnimal));
         Prefix(typeof(Emote), "CanStartAbility", nameof(AllowEmote));
         After(typeof(GlobalEventListenerBase), "BoltStartBeginInvoke", nameof(Start));
         After(typeof(GlobalEventListenerBase), "BoltShutdownBeginInvoke", nameof(Reset));
@@ -486,6 +485,7 @@ internal static partial class SurvivalTools
         if (player && player.m_Survival != match) Clear();
         if (player) match = player.m_Survival;
         local = player;
+        if (!Simulating || !Settings.PreventOfferingEscape) resting.Clear();
         if (!Available) { label.Clear(); bar.Clear(); return; }
         TickInventory(player);
         if (!player || !player.entity || !player.entity.IsAttached || !player.gameUI || player.gameUI.UIOpen())

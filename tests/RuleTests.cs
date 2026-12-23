@@ -35,6 +35,19 @@ internal static class RuleTests
         guest.SupplyChannel = 5;
         check(guest.HasHostRules, "confirmed supply channel");
         var environment = mod.Pages.Single(page => page.Title.Key == "page.environment");
+        var pickup = (ToggleSetting)environment.Items.Single(item => item.Label.Key == "match.freeOfferingPickup");
+        Poll(true);
+        pickup.Advance();
+        Sync();
+        check(guest.FreeOfferingPickup, "host allows unfed pickup on guest");
+        room.Players[1].IsInactive = true;
+        Poll(false);
+        check(!guest.FreeOfferingPickup, "lost host removes pickup permission");
+        room.Players[1].IsInactive = false;
+        Poll(true);
+        pickup.Reset();
+        Sync();
+        check(!guest.FreeOfferingPickup, "host restores normal pickup conditions");
         var rules = mod.Pages.Single(page => page.Title.Key == "rule.title");
         var rows = rules.Items;
         var all = (ChoiceSetting)rows[0];
@@ -196,7 +209,7 @@ internal static class RuleTests
             string valid = policies[property];
             string prefix = valid[..(valid.LastIndexOf('-') + 1)];
             byte[] payload = Convert.FromBase64String(valid[prefix.Length..]);
-            check(payload.Length == 5 + 2 * governed.Length && prefix.StartsWith("13-"), "current rule schema");
+            check(payload.Length == 6 + 2 * governed.Length && prefix.StartsWith("14-"), "current rule schema");
             foreach (var invalid in new[] { "invalid-" + valid[(valid.IndexOf('-') + 1)..], valid + "!", valid[..^4], prefix + "%%%" })
             {
                 policies[property] = invalid;

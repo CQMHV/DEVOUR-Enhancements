@@ -57,9 +57,14 @@ internal static class MatchSpeed
     internal static void BeforePosition(AIBase __instance, ref Vector3 __0)
     {
         if (!SurvivalTools.Simulating || !__instance.updatePosition) return;
+        var start = __instance.simulatedPosition;
+        if (SurvivalTools.HoldAnimal(__instance))
+        {
+            __0 = new Vector3(start.x, __0.y, start.z);
+            return;
+        }
         float scale = Factor(__instance);
         if (scale == 1) return;
-        var start = __instance.simulatedPosition;
         if (__0 != start) Trace("path", __instance.GetComponent<SurvivalAzazelBehaviour>(), scale);
         float y = __instance.GetComponent<CrowBehaviour>() ? start.y + (__0.y - start.y) * scale : __0.y;
         __0 = new Vector3(start.x + (__0.x - start.x) * scale, y, start.z + (__0.z - start.z) * scale);

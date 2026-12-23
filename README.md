@@ -155,7 +155,9 @@ Co-op stacks, carry slots and self-revival require matching installations on the
 
 ### Environment settings
 
-**Keep dropped ritual animals in place** defaults to off. In solo play or as host, enable it to keep goats, rats and pigs where any player sets them down. They remain available for pickup. No perk or guest installation is required. Wild animals, knockout drops and automatic backpack drops are unaffected. Turning it off lets the normal timer finish, or releases the animal if the timer has already elapsed.
+**Pick up offerings without bait** defaults to off. In solo play or as host, enable it to skip feeding and taming requirements for offerings that use those checks. Story gates, cleansing, reach and inventory limits still apply. Both the host and participating guests need the same build. Animal movement is controlled separately.
+
+**Prevent ritual animals from fleeing** defaults to off. When enabled in solo play or by the host, goats, rats and pigs wander and seek food without fleeing from nearby players. Once caught and manually set down, they stay in place. Put the correct bait within 1 metre in clear view. The game still handles eating, bait consumption and pickup eligibility. The setting does not grant or prolong any taming perk. Knockout drops and automatic backpack drops do not pin animals in place. Turning it off releases stationary animals. Guests do not need the mod.
 
 Set boss and minion movement speeds separately from 0× to 3× in 0.1× steps. Both default to 1×. At 0× monsters stop walking. The multiplier scales movement before collision handling, including horizontal steps driven by animation. Gravity, turning, attacks, pathfinding and stun timers remain active. Teleports and scripted sequences can still move a monster. In co-op the host adjusts the simulation. Guests receive normal game movement updates and keep their own settings for future solo or hosted games.
 

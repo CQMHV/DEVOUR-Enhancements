@@ -9,8 +9,10 @@ namespace Devour.Enhancements;
 internal sealed partial class Settings
 {
     // Door permission is personal. Movement speeds belong to the simulation host.
-    private ConfigEntry<bool> unlockDoors, keepAnimals;
-    internal bool KeepAnimals => keepAnimals.Value;
+    private ConfigEntry<bool> unlockDoors, preventOfferingEscape, freeOfferingPickup;
+    internal bool FreeOfferingPickup => BoltNetwork.IsRunning && !BoltNetwork.IsSinglePlayer && !BoltNetwork.IsServer
+        ? remote != null && hostFreeOfferingPickup : freeOfferingPickup.Value;
+    internal bool PreventOfferingEscape => preventOfferingEscape.Value;
     private ConfigEntry<float> bossSpeed, minionSpeed;
     internal bool UnlockDoors => unlockDoors.Value;
     internal float BossSpeed => NormalizeSpeed(bossSpeed.Value);
@@ -23,8 +25,10 @@ internal sealed partial class Settings
     {
         unlockDoors = config.Bind("Survival", "UnlockDoors", false, string.Empty);
         entries.Add((unlockDoors, Text["match.doors"]));
-        keepAnimals = config.Bind("Environment", "KeepAnimals", false, string.Empty);
-        entries.Add((keepAnimals, Text["match.keepAnimals"]));
+        preventOfferingEscape = config.Bind("Environment", "PreventOfferingEscape", false, string.Empty);
+        entries.Add((preventOfferingEscape, Text["match.preventOfferingEscape"]));
+        freeOfferingPickup = config.Bind("Environment", "FreeOfferingPickup", false, string.Empty);
+        entries.Add((freeOfferingPickup, Text["match.freeOfferingPickup"]));
         bossSpeed = Speed("BossSpeed", "match.boss");
         minionSpeed = Speed("MinionSpeed", "match.minion");
 
@@ -43,8 +47,12 @@ internal sealed partial class Settings
         var locked = Text["rule.locked"];
         Slider("match.boss", bossSpeed);
         Slider("match.minion", minionSpeed);
-        page.AddToggle(Text["match.keepAnimals"], false, () => KeepAnimals,
-            value => { if (Editable()) keepAnimals.Value = value; });
+        page.AddToggle(Text["match.preventOfferingEscape"], false, () => PreventOfferingEscape,
+            value => { if (Editable()) preventOfferingEscape.Value = value; });
+        page.ConfigureLast(null, Editable, locked);
+
+        page.AddToggle(Text["match.freeOfferingPickup"], false, () => FreeOfferingPickup,
+            value => { if (Editable()) freeOfferingPickup.Value = value; });
         page.ConfigureLast(null, Editable, locked);
 
         void Slider(string key, ConfigEntry<float> entry)

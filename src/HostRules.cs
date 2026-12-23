@@ -22,6 +22,7 @@ internal sealed partial class Settings
     private ConfigEntry<RoomPolicy> overall;
     private readonly record struct Rule(Policy Mode, float? Value);
     private Rule[] remote;
+    private bool hostFreeOfferingPickup;
     private RoomPolicy receivedOverall;
     private string scope, last, roomName;
     private int master;
@@ -141,8 +142,9 @@ internal sealed partial class Settings
     // Encode slider ticks rather than floats. Free/disabled never disclose a personal value.
     private string Snapshot()
     {
-        byte[] data = new byte[5 + 2 * RuleOptions.Length];
+        byte[] data = new byte[6 + 2 * RuleOptions.Length];
         data[0] = (byte)overall.Value;
+        data[^5] = (byte)(freeOfferingPickup.Value ? 1 : 0);
         BitConverter.TryWriteBytes(data.AsSpan(data.Length - 4), SupplyChannel);
         int offset = 1;
         foreach (var o in RuleOptions)
@@ -166,11 +168,11 @@ internal sealed partial class Settings
         remote = null;
         last = null;
         HostChannel = -1;
-        Span<byte> bytes = stackalloc byte[5 + 2 * RuleOptions.Length];
+        Span<byte> bytes = stackalloc byte[6 + 2 * RuleOptions.Length];
         if (value == null || value.Length != scope.Length + (bytes.Length + 2) / 3 * 4 ||
             !value.StartsWith(scope, StringComparison.Ordinal) ||
             !Convert.TryFromBase64Chars(value.AsSpan(scope.Length), bytes, out int size) || size != bytes.Length ||
-            bytes[0] > (byte)RoomPolicy.Follow) return;
+            bytes[0] > (byte)RoomPolicy.Follow || bytes[^5] > 1) return;
         var all = (RoomPolicy)bytes[0];
         var rules = new Rule[Option.All.Length];
         int offset = 1;
@@ -189,6 +191,7 @@ internal sealed partial class Settings
                 _ => o.Normalize(o.Min + tick * o.Step)
             });
         }
+        hostFreeOfferingPickup = bytes[^5] == 1;
         HostChannel = BitConverter.ToInt32(bytes[^4..]);
         receivedOverall = all;
         remote = rules;
@@ -222,7 +225,7 @@ internal sealed partial class Settings
                 Leave();
                 roomName = room.Name;
                 master = id;
-                scope = "13-" + id + "-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(roomName)).AsSpan(0, 8)) + "-";
+                scope = "14-" + id + "-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(roomName)).AsSpan(0, 8)) + "-";
             }
             if (now < nextPoll) return;
             nextPoll = now + .25f;

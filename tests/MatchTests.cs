@@ -5,6 +5,7 @@ using Devour.ModSettingsMenu;
 using Plugin = Devour.Enhancements.Plugin;
 using Opsive.UltimateCharacterController.Character;
 using Pathfinding;
+using TaskStatus = BehaviorDesigner.Runtime.Tasks.TaskStatus;
 using Photon.Bolt;
 using UnityEngine;
 
@@ -19,6 +20,14 @@ internal class LockedFeedbackInteractable : MonoBehaviour
 }
 namespace BehaviorDesigner.Runtime.Tasks.Movement
 {
+    internal class AdvancedWithinDistance
+    {
+        public Behavior Owner;
+        public AttributeValue<GameObject> returnedObject = new();
+        public AttributeValue<string> targetTag = new();
+        public SharedFloat magnitude = new();
+        public float sqrMagnitude;
+    }
     internal class GhostMoveTowards
     {
         public SharedFloat speed = new();
@@ -27,7 +36,7 @@ namespace BehaviorDesigner.Runtime.Tasks.Movement
 
 internal static class MatchTests
 {
-    internal static void Run(Settings settings, ToggleSetting doors, SliderSetting boss, SliderSetting minion, ToggleSetting stay,
+    internal static void Run(Settings settings, ToggleSetting doors, SliderSetting boss, SliderSetting minion, ToggleSetting stay, ToggleSetting pickup,
         Action<bool, string> check)
     {
         var prior = (Plugin.Options, BoltNetwork.IsRunning, BoltNetwork.IsServer, BoltNetwork.IsSinglePlayer);
@@ -88,7 +97,9 @@ internal static class MatchTests
         SurvivalTools.Tick(me);
         Query(me.gameObject, false);
         stay.Advance();
-        check(!settings.KeepAnimals, "guests cannot change animal behavior");
+        pickup.Advance();
+        check(!settings.FreeOfferingPickup, "guest cannot grant free pickup");
+        check(!settings.PreventOfferingEscape, "guests cannot change animal behavior");
         doors.Advance();
         Query(me.gameObject, true);
         Query(peer, false);
@@ -115,8 +126,31 @@ internal static class MatchTests
         {
             BoltNetwork.IsSinglePlayer = solo;
             BoltNetwork.IsServer = !solo;
+            var target = new GoatBehaviour();
+            var item = new GoatInteractable { goatBehaviour = target };
+            bool Eligible(GoatBehaviour actor)
+            {
+                bool result = false;
+                SurvivalTools.AllowUnfedPickup(actor, ref result);
+                return result;
+            }
+            SurvivalTools.BeginPickupQuery(item, out var previous);
+            check(!Eligible(target), "ordinary pickup requires food");
+            SurvivalTools.EndPickupQuery(previous);
+            pickup.Advance();
+            check(settings.FreeOfferingPickup && !settings.PreventOfferingEscape, "independent pickup option");
+            SurvivalTools.BeginPickupQuery(item, out previous);
+            var other = new GoatBehaviour();
+            check(Eligible(target) && !Eligible(other), "only the queried offering");
+            SurvivalTools.BeginPickupQuery(new GoatMetadataInteractable { goatBehaviour = other }, out var nested);
+            check(Eligible(other) && !Eligible(target), "nested metadata pickup");
+            SurvivalTools.EndPickupQuery(nested);
+            check(Eligible(target), "outer query restored");
+            SurvivalTools.EndPickupQuery(previous);
+            check(!Eligible(target), "no persistent taming");
+            pickup.Reset();
             stay.Advance();
-            check(settings.KeepAnimals, "solo or host can keep dropped animals");
+            check(settings.PreventOfferingEscape, "solo or host can keep dropped animals");
             var dropper = new BoltEntity { IsAttached = true, IsOwner = solo };
             foreach (string name in new[] { "SurvivalRat", "SurvivalGoat", "SurvivalPig" })
             {
@@ -127,22 +161,63 @@ internal static class MatchTests
                 SurvivalTools.AfterDrop(name, dropper, true, null, entity);
                 SurvivalTools.AfterDrop(name, dropper, false, me.entity, entity);
                 SurvivalTools.AfterDrop("SurvivalDollHead", dropper, false, null, entity);
-                check(tree.enabled && animal.Tames == 0, "no knockout, AI or unrelated drop");
+                var agent = new RichAI { Component = animal };
+                Agent(agent, 1);
+                tree.Component = animal;
+                var sensor = new AdvancedWithinDistance { Owner = tree, sqrMagnitude = 25 };
+                sensor.returnedObject.Name = "PlayerWithinDistance";
+                var result = TaskStatus.Running;
+                check(!SurvivalTools.BeforeAnimalScan(sensor, ref result, out _) && result == TaskStatus.Failure,
+                    "a wild animal does not flee from an approaching player");
+                var flee = new BehaviorDesigner.Runtime.Tasks.Movement.AstarPathfindingProject.GoatFlee { Owner = tree };
+                check(!SurvivalTools.BeforeFlee(flee, ref result) && result == TaskStatus.Success, "finish an ongoing flee");
+                sensor.returnedObject.Name = "Hay";
+                sensor.targetTag.Value = "Hay";
+                check(SurvivalTools.BeforeAnimalScan(sensor, ref result, out var wild) && wild.Scan == null &&
+                    sensor.sqrMagnitude == 25, "wild animals keep native food range");
+                sensor.returnedObject.Name = "PlayerWithinDistance";
+                entity.IsOwner = false;
+                check(SurvivalTools.BeforeAnimalScan(sensor, ref result, out _) && SurvivalTools.BeforeFlee(flee, ref result),
+                    "non-authoritative animal unaffected");
+                entity.IsOwner = true;
+                tree.Component = new DollBehaviour { entity = entity };
+                check(SurvivalTools.BeforeAnimalScan(sensor, ref result, out _), "dolls do not inherit animal changes");
+                tree.Component = animal;
                 SurvivalTools.AfterDrop(name, dropper, false, null, entity);
-                check(!tree.enabled && animal.Tames == 1, "normal drop enters tamed state");
-                var timer = new GoatBehaviour._WaitForTamedToEnd_d__48 { __4__this = animal, __2__current = new object() };
-                bool wait = false;
-                check(SurvivalTools.WaitForAnimal(timer, ref wait), "run original animation setup");
-                timer.__1__state = 1;
-                check(!SurvivalTools.WaitForAnimal(timer, ref wait) && wait && timer.__2__current == null,
-                    "defer original release after the timer");
+                check(tree.enabled, "manual drop keeps native AI enabled");
+                var food = new AdvancedWithinDistance { Owner = tree, sqrMagnitude = 25 };
+                food.magnitude.Value = 5;
+                food.targetTag.Value = "Hay";
+                SurvivalTools.BeforeAnimalScan(food, ref result, out var scan);
+                check(food.sqrMagnitude == 1 && food.magnitude.Value == 1, "avoid selecting distant bait");
+                SurvivalTools.AfterFoodScan(scan);
+                check(food.sqrMagnitude == 25 && food.magnitude.Value == 5, "restore native food sensor");
+                food.targetTag.Value = "";
+                SurvivalTools.BeforeAnimalScan(food, ref result, out scan);
+                check(scan.Scan == null, "leave other sensors alone");
+                var seek = new BehaviorDesigner.Runtime.Tasks.Movement.AstarPathfindingProject.AdvancedSeek { Owner = tree };
+                seek.target.Name = "Hay";
+                seek.arriveDistance.Value = .25f;
+                SurvivalTools.BeforeFoodSeek(seek, out var reach);
+                check(seek.arriveDistance.Value == 1, "eat nearby bait without walking");
+                SurvivalTools.AfterFoodSeek(reach);
+                check(seek.arriveDistance.Value == .25f, "restore native reach");
+                seek.target.Name = "Player";
+                SurvivalTools.BeforeFoodSeek(seek, out reach);
+                check(reach.Distance == null, "do not change another seek task");
+                Agent(agent, 0);
+                Agent(new RichAI { Component = new GoatBehaviour() }, 1);
+                entity.IsOwner = false;
+                Agent(agent, 1);
+                entity.IsOwner = true;
                 stay.Reset();
-                check(SurvivalTools.WaitForAnimal(timer, ref wait), "resume native release when disabled");
+                check(SurvivalTools.BeforeAnimalScan(sensor, ref result, out _) && SurvivalTools.BeforeFlee(flee, ref result),
+                    "turning off restores flight");
+                Agent(agent, 1);
                 stay.Advance();
                 SurvivalTools.AfterDrop(name, dropper, false, null, entity);
-                check(animal.Tames == 1, "do not start a second native timer");
                 SurvivalTools.AnimalDetached(animal);
-                check(SurvivalTools.WaitForAnimal(timer, ref wait), "pickup clears held animation");
+                Agent(agent, 1);
             }
             stay.Reset();
             Query(me.gameObject, true);
