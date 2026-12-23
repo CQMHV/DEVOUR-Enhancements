@@ -12,6 +12,11 @@ internal sealed class NavigationPursuit(Settings settings) : IDisposable
     internal NavigationDiagnostics Diagnostics => sampler.Diagnostics;
     private readonly BossFrame local = new();
     private BossFrame current;
+    private readonly HashSet<ulong> liveBosses = new();
+    private readonly Dictionary<ulong, float> interrupted = new();
+    private bool guest, canBeTargeted;
+    private int generation;
+    private float downAt = float.NegativeInfinity;
     private PursuitInfo previous;
     private float nextSample;
     private bool warned;
@@ -39,17 +44,30 @@ internal sealed class NavigationPursuit(Settings settings) : IDisposable
         return wanted;
     }
 
-    internal void Tick(bool visible, float now)
+    internal void Tick(Player player, bool visible, float now)
     {
         current = null;
+        canBeTargeted = ProgressSource.Ready(player.Owner) && player.Owner.purgatoryState?.Active != true;
         var requested = visible ? Interests(false) : PursuitInfo.None;
         bool online = BoltNetwork.IsRunning && !BoltNetwork.IsSinglePlayer;
         if (online) channel.Poll(now, (byte)requested);
         else channel.Dispose();
-        if (online && !BoltNetwork.IsServer)
+        if (online || BoltNetwork.IsSinglePlayer) guest = online && !BoltNetwork.IsServer;
+        if (guest)
         {
             previous = 0;
-            if (requested != 0) current = channel.Remote(now)?.Current;
+            if (generation != channel.RoomGeneration)
+            {
+                generation = channel.RoomGeneration;
+                interrupted.Clear();
+                downAt = float.NegativeInfinity;
+            }
+            if (!canBeTargeted) downAt = now;
+            if (requested != 0)
+            {
+                try { ReadGuest(player, requested, now); }
+                catch (Exception error) { current = null; Report(error); }
+            }
             return;
         }
 
@@ -71,15 +89,55 @@ internal sealed class NavigationPursuit(Settings settings) : IDisposable
         channel.Send(local, publish, now);
     }
 
+    // EnemyState replicates a look-at entity, not a chase target. Only an
+    // actual controlling task or a fresh report can establish a route.
+    private void ReadGuest(Player player, PursuitInfo requested, float now)
+    {
+        var remote = channel.Remote(now);
+        if (remote != null && remote.SampledAt <= downAt) canBeTargeted = false;
+        liveBosses.Clear();
+        foreach (var (id, at) in interrupted)
+            if (now - at is < 0 or >= RoomClock.MaxAge) interrupted.Remove(id);
+        player.Entities.Update(player.Owner, settings.Discovery);
+        foreach (var actor in player.Entities.Actors)
+        {
+            if (actor.Kind != Key.Bosses || actor.Root is not SurvivalAzazelBehaviour boss || !boss) continue;
+            ulong id = actor.ActorId;
+            if (id == 0) continue;
+            if (!actor.Available(player.Owner) || !boss.isActiveAndEnabled ||
+                boss.state.AbilityIntData is 911 or 912 || boss.IsCalmingDown())
+            {
+                interrupted[id] = now;
+                continue;
+            }
+            if (remote == null)
+            {
+                if (boss.entity.IsOwner) liveBosses.Add(id);
+            }
+            else if (!interrupted.TryGetValue(id, out float ended) || remote.SampledAt > ended)
+                liveBosses.Add(id);
+        }
+        if (liveBosses.Count == 0) return;
+        if (remote != null) current = remote.Current;
+        else
+        {
+            sampler.Read(local, requested);
+            current = local;
+        }
+    }
+
+    private bool Live(ulong boss) => !guest || liveBosses.Contains(boss);
+
     // Validate a chase against the local scene even between host snapshots.
     internal BossPlan Active(ulong actor, ulong me, out bool self, out CharacterLoader target)
     {
         target = null;
         self = false;
-        if (actor == 0 || me == 0 || current?.Find(actor) is not { } plan) return null;
+        if (actor == 0 || me == 0 || !Live(actor) || current?.Find(actor) is not { } plan) return null;
         if (plan.Kind != Intent.Chase) return plan;
         if (plan.Target == me)
         {
+            if (!canBeTargeted) return null;
             self = true;
             return plan;
         }
@@ -88,8 +146,16 @@ internal sealed class NavigationPursuit(Settings settings) : IDisposable
             var entity = BoltNetwork.FindEntity(new NetworkId(plan.Target));
             if (!entity || !entity.IsAttached) return null;
             var other = entity.GetComponent<CharacterLoader>();
-            if (!other || !ProgressSource.Ready(other.behaviour) || other.behaviour.purgatoryState?.Active == true)
+            if (!other || !other.behaviour) return null;
+            if (!ProgressSource.Ready(other.behaviour) || other.behaviour.purgatoryState?.Active == true)
+            {
+                // A revived target needs a new chase observation. Invalidate
+                // only the target, leaving the boss's independent gaze intact.
+                if (guest) interrupted[plan.Target] = Time.unscaledTime;
                 return null;
+            }
+            if (guest && interrupted.TryGetValue(plan.Target, out float ended) &&
+                channel.Remote(Time.unscaledTime) is { } remote && remote.SampledAt <= ended) return null;
             target = other;
             return plan;
         }
@@ -102,13 +168,13 @@ internal sealed class NavigationPursuit(Settings settings) : IDisposable
 
     internal ulong Pursuer(ulong me)
     {
-        if (current != null && me != 0 && settings.CenterAllowed)
+        if (canBeTargeted && current != null && me != 0 && settings.CenterAllowed)
             for (int i = 0; i < current.Count; i++)
-                if (current[i].Kind == Intent.Chase && current[i].Target == me) return current[i].Boss;
+                if (Live(current[i].Boss) && current[i].Kind == Intent.Chase && current[i].Target == me) return current[i].Boss;
         return 0;
     }
 
-    internal bool Watching(ulong boss, ulong me) => current?.Seen.Contains((boss, me)) == true;
+    internal bool Watching(ulong boss, ulong me) => canBeTargeted && Live(boss) && current?.Seen.Contains((boss, me)) == true;
 
     // Work only on this view's eligible markers. This prevents a hidden boss
     // or a suppressed teammate marker from being disclosed by a reticle.

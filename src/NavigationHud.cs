@@ -65,7 +65,7 @@ internal sealed partial class NavigationHud : IDisposable
         bool visible = (hud || scene) && Ready();
         pings.Tick(settings.Pings, settings.SharePings, visible, player.Owner);
         pursuit.Diagnostics.Begin(player.Owner, scene && settings.Flag(Key.ScenePursuitRoute), visible);
-        pursuit.Tick(visible, Time.unscaledTime);
+        pursuit.Tick(player, visible, Time.unscaledTime);
         if (scene && visible)
             world ??= new NavigationWorldRoutes(player, settings, pursuit, Ready);
         if (!scene && world != null)

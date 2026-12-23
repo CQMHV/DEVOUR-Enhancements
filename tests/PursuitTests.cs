@@ -393,6 +393,12 @@ internal static class PursuitTests
             tick();
             check(Center().Length == 0 && !HasName() && Lines().Length == 0 && Icons(top).Length == 7,
                 "guest never infers pursuit from local AI or proximity when the host has no mod");
+            boss.entity.IsOwner = true;
+            tick();
+            check(Center().Length > 0 && Lines().Length > 0, "a locally owned boss uses the actual running native task without a publisher");
+            boss.entity.IsOwner = false;
+            tick();
+            check(Center().Length == 0 && Lines().Length == 0, "a proxy cannot reuse a previously owned route");
             using (var publisher = new NavigationChannel())
             {
                 void Server()
@@ -424,6 +430,17 @@ internal static class PursuitTests
                 check(!HasName() && Lines().Length == 0 && Icons(map).Length == 7,
                     "local knockout cancels remote pursuit before the next snapshot");
                 ally.behaviour.Crawling = false;
+                tick();
+                check(!HasName() && Lines().Length == 0,
+                    "a teammate returning to play cannot restore a pre-knockout chase");
+                Time.unscaledTime += .12f;
+                Server();
+                Sample();
+                publisher.Send(frame, PursuitInfo.All, Time.unscaledTime);
+                Client();
+                SnapshotEvents.OnEvent(poller, server.Sent.Last().Event);
+                tick();
+                check(HasName() && Lines().Length == 3, "a fresh chase of the same teammate is allowed");
                 Time.unscaledTime += .1f;
                 Server();
                 chase.target.Value = me.gameObject;
@@ -433,6 +450,24 @@ internal static class PursuitTests
                 SnapshotEvents.OnEvent(poller, server.Sent.Last().Event);
                 tick();
                 Mirrored(6);
+                boss.state.AbilityIntData = 911;
+                tick();
+                check(Center().Length == 0 && Lines().Length == 0, "native stagger cancels guest pursuit immediately");
+                boss.state.AbilityIntData = 0;
+                tick();
+                check(Center().Length == 0 && Lines().Length == 0, "an old route cannot return after the stagger");
+                Time.unscaledTime += .12f;
+                Server();
+                Sample();
+                publisher.Send(frame, PursuitInfo.All, Time.unscaledTime);
+                Client();
+                SnapshotEvents.OnEvent(poller, server.Sent.Last().Event);
+                tick();
+                check(Center().Length > 0 && Lines().Length > 0, "a fresh native chase after stagger is displayed");
+                owner.Crawling = true;
+                tick();
+                check(Center().Length == 0 && Lines().Length == 0, "local knockout also cancels a chase of oneself");
+                owner.Crawling = false;
                 Time.unscaledTime += .51f;
                 tick();
                 check(Lines().Length == 0 && Center().Length == 0 && Icons(top).Length == 7,
