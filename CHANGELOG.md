@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.0
+
+- Show each compass target on one row with a matching tick and colored distance. Overlapping markers fade without merging. Radar supports individual icons or dots, separate display and detection radii, and 25–250% scaling.
+- Align pursuit badges and height arrows, restore missing navigation graphics after scene changes and classify headless Carnival dolls as minions. Regular items now default to all-direction radar detection with clear line of sight.
+- Set ping duration to unlimited at the end of the slider. Adjust wandering route opacity independently and reserve Alt + wheel for camera zoom.
+- Improve guest backpack ownership checks and hand synchronization. Apply unlocked perks without changing the two equipped slots.
+- Separate instant knockout protection, damage protection and slowdown immunity. Preserve hit reactions and show stagger counts when staggering is blocked.
+- Let hosts control ritual animal flight and bait requirements independently. Adjust shadows, highlights and post-processing across gameplay cameras, including carry and execution shots.
+
+### Upgrading
+
+Use the same version on the host and guests for synchronized features. Radar scale starts at 100%. Review your immunity settings after upgrading.
+
 ## 1.3.0
 
 - Ping a location with the middle mouse button or follow a moving player or monster. Share one ping per player and choose its lifetime and visibility in the world, compass and radar.

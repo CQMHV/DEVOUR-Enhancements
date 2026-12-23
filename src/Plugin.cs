@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 
 namespace Devour.Enhancements;
 
-[BepInPlugin(Plugin.Id, "DEVOUR Enhancements", "1.3.0")]
+[BepInPlugin(Plugin.Id, "DEVOUR Enhancements", "1.4.0")]
 [BepInDependency(LocalizationApi.PluginId, BepInDependency.DependencyFlags.HardDependency)]
 [BepInDependency(SettingsMenu.PluginId, BepInDependency.DependencyFlags.HardDependency)]
 [BepInProcess("DEVOUR.exe")]
