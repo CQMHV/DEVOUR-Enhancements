@@ -1,6 +1,17 @@
-# Entity indicator verification
+# DEVOUR Enhancements verification
 
 Run the Release builds and tests in the [build guide](README.md#build-and-test). The tests use simulated scenes and Photon peers. They do not exercise the native renderer, actual map colliders or a live lobby.
+
+## Network recovery
+
+- [x] Exercise all 15 progress subscriptions. With separate obstacle and minion subscribers, check the inactive group’s heartbeat rate and the immediate first update.
+- [x] Simulate clock wrap, skew, a one-second in-order delay, partial snapshots, stale samples, a missing clock, recovery, a confirmed UV stop and a second hit. Check simultaneous active and idle AI tasks and interrupted transitions between local and remote progress. A stagger or knockout must invalidate the old chase, even if the target recovers before a fresh report.
+- [x] Reproduce the empty-hand pickup lock with a stored pig. Verify that an authenticated matching hand can recover after five seconds. Reject premature and foreign evidence. Preserve a stowed offering if the incoming kit was already used.
+- [x] Repeat a slot selection with the same inventory revision. Deliver an expired approval and a duplicate approval, lose the final inventory result and leave a full interaction icon on screen. Check that only the current action changes the hand.
+- [x] Use an item before Bolt replicates the new hand. Confirm only the approved switch and check that the old hand is stored once. Reject duplicate and unrelated receipts. Retry missing capacity settings independently of hand requests and preserve native pickup while the clock is unavailable.
+- [x] Expire a protection grant mid-knockout and deliver an older grant after an opt-out. Delay a self-revive start, retry it, submit an early finish and verify a single revival. Keep the current kit when a stale start arrives. Restore the hand if the server changes.
+- [x] Interrupt sharing and reconnect. Preserve the owner’s marker, keep private markers private and clear markers on a room change. Subtract transit time from marker lifetimes and reject late updates.
+- [ ] On two matching clients, store an offering, quickly use or drop a picked-up item, then retrieve the offering while empty-handed. Repeat with network delay. Check both players’ inventories and count world drops before and after a five-second retry.
 
 ## Damage immunity
 
