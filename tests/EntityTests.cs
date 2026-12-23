@@ -59,18 +59,35 @@ internal static class EntityTests
         check(targets.Items.Count == 1 && targets.Items[0].Root == item && targets.Actors.Count == 0,
             "metadata interactables do not leak to regular items");
         var doll = new DollBehaviour();
+        var dollHead = doll.HeadRenderers[0];
+        dollHead.enabled = false;
         var looseHead = new SurvivalInteractable { Component = new DollHeadBehaviour(), Children = [new Outline()] };
         Object.Scene = [doll, looseHead, item];
-        targets.Update(owner, new EntityMask().With(Key.Offerings));
+        var offerings = new EntityMask().With(Key.Offerings);
+        var minions = new EntityMask().With(Key.Minions);
+        targets.Update(owner, offerings);
+        check(targets.Actors.Count == 0 && targets.Items.Count == 1, "offerings exclude the headless body");
+        targets.Update(owner, minions);
+        check(targets.Actors.Single().Kind == Key.Minions && targets.Items.Count == 0, "minions discover headless doll alone");
+        dollHead.enabled = true;
+        targets.Update(owner, minions);
+        check(targets.Actors.Count == 0, "reattachment removes minion even with offerings disabled");
+        dollHead.enabled = false;
+        var both = offerings.With(Key.Minions);
+        targets.Update(owner, both);
         var loose = targets.Items.Single();
         var body = targets.Actors.Single();
         check(loose.Kind == Key.Offerings && loose.Root == looseHead && loose.Outlines.Count == 1 &&
-            body.Root == doll && body.Kind == Key.Offerings && body.Available(owner), "Carnival loose head and headless doll are offerings");
+            body.Root == doll && body.Kind == Key.Minions && body.Available(owner), "loose head is offering, headless body is minion");
         looseHead.interactObjectState = new() { DisableInteract = true };
         check(!loose.Available(owner), "disabled network pickup disappears before local teardown");
         looseHead.interactObjectState.DisableInteract = false;
         check(loose.Available(owner), "dropped head becomes available in place");
         looseHead.Available = false;
+        dollHead.enabled = true;
+        dollHead.forceRenderingOff = true;
+        targets.Update(owner, both);
+        body = targets.Actors.Single();
         check(!loose.Available(owner) && body.Available(owner) && body.Kind == Key.Offerings,
             "one offering after the head is installed");
         looseHead.Available = true;

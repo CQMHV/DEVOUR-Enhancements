@@ -69,7 +69,7 @@ Open **Entity indicators**. Highlights, Tactical compass and Radar minimap each 
 
 **Highlights** cycle through Game default, Visible only and Through walls. Visible only uses the game's depth test. Transparent objects can still show outlines. Teammate, boss and minion widths default to 3, 6 and 5 and adjust from 1 to 10. The last metre fades actor outlines. The local character is excluded. Highlights, compass, radar and target progress remain available while downed. They hide in purgatory and during carries and jumpscares.
 
-An **inverted pentagram inside a circle** marks all offerings on the compass and radar. These include goats, rats, spider eggs, ritual books, pigs, wandering and cleaned heads, Carnival dolls with or without heads, and loose doll heads. Bait and ordinary supplies stay under Regular items. Collectables such as Inn petals use a four-pointed star. A newly dropped object can take about 0.75 seconds to appear. Picking up, consuming or losing a tracked object removes its marker when the local game reports the change.
+An **inverted pentagram inside a circle** marks all offerings on the compass and radar. These include goats, rats, spider eggs, ritual books, pigs, wandering and cleaned heads, assembled Carnival dolls, and loose doll heads. Headless dolls use the minion settings until a head is attached. Bait and ordinary supplies stay under Regular items. Collectables such as Inn petals use a four-pointed star. A newly dropped object can take about 0.75 seconds to appear. Picking up, consuming or losing a tracked object removes its marker when the local game reports the change.
 
 #### Pings
 

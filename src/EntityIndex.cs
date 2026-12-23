@@ -123,6 +123,19 @@ internal sealed class EntityIndex
     internal readonly List<WorldTarget> Items = new();
     private readonly Dictionary<int, WorldTarget> known = new();
     private readonly HashSet<int> outlines = new();
+    private readonly List<(DollBehaviour Doll, Key Kind)> dolls = new();
+
+    // VRM suppresses native draw calls via forceRenderingOff, not the authored head state.
+    private static Key DollKind(DollBehaviour doll) =>
+        doll.HeadRenderers is { Length: > 0 } heads && !heads.Any(h => h && h.enabled && h.gameObject.activeInHierarchy)
+            ? Key.Minions : Key.Offerings;
+
+    private bool DollChanged()
+    {
+        foreach (var (doll, kind) in dolls)
+            if (!doll || DollKind(doll) != kind) return true;
+        return false;
+    }
     private NolanBehaviour owner;
     private EntityMask selected;
     private int scene;
@@ -136,13 +149,14 @@ internal sealed class EntityIndex
         Items.Clear();
         known.Clear();
         outlines.Clear();
+        dolls.Clear();
         nextScan = 0;
     }
 
     internal void Update(NolanBehaviour local, EntityMask mask)
     {
         int current = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
-        if (owner == local && scene == current && selected == mask && Time.unscaledTime < nextScan) return;
+        if (owner == local && scene == current && selected == mask && Time.unscaledTime < nextScan && !DollChanged()) return;
         Clear();
         scene = current;
         owner = local;
@@ -165,10 +179,19 @@ internal sealed class EntityIndex
             ActorsOf<MonkeyBehaviour>(Key.Minions);
         }
         if (mask.Has(Key.Teammates)) ActorsOf<CharacterLoader>(Key.Teammates);
+        if (mask.Has(Key.Offerings) || mask.Has(Key.Minions))
+        {
+            foreach (var animal in Object.FindObjectsOfType<GoatBehaviour>())
+            {
+                if (!animal) continue;
+                var doll = animal.TryCast<DollBehaviour>();
+                var kind = doll ? DollKind(doll) : Key.Offerings;
+                if (doll) dolls.Add((doll, kind));
+                if (mask.Has(kind)) Actor(animal, kind);
+            }
+        }
         if (mask.Has(Key.Offerings))
         {
-            // Rat, goat, pig, wandering head and doll share this base class.
-            ActorsOf<GoatBehaviour>(Key.Offerings);
             foreach (var book in Object.FindObjectsOfType<SurvivalRitualBookController>())
                 if (book) Offering(book, book.outline);
             foreach (var egg in Object.FindObjectsOfType<SurvivalEggController>())
@@ -205,11 +228,14 @@ internal sealed class EntityIndex
     private void ActorsOf<T>(Key kind) where T : MonoBehaviour
     {
         foreach (var root in Object.FindObjectsOfType<T>())
-        {
-            if (!root || !root.gameObject.activeInHierarchy) continue;
-            var target = new WorldTarget(root, kind, root.GetComponent<BoltEntity>(), true);
-            if (known.TryAdd(target.Id, target)) Actors.Add(target);
-        }
+            Actor(root, kind);
+    }
+
+    private void Actor(MonoBehaviour root, Key kind)
+    {
+        if (!root || !root.gameObject.activeInHierarchy) return;
+        var target = new WorldTarget(root, kind, root.GetComponent<BoltEntity>(), true);
+        if (known.TryAdd(target.Id, target)) Actors.Add(target);
     }
 
     private void Offering(MonoBehaviour root, Outline outline) =>

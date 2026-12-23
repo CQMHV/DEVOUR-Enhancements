@@ -424,7 +424,7 @@ internal class GoatBehaviour : MonoBehaviour
 {
     public Photon.Bolt.BoltEntity entity { get; set; }
 }
-internal class DollBehaviour : GoatBehaviour { }
+internal class DollBehaviour : GoatBehaviour { public SkinnedMeshRenderer[] HeadRenderers = [new()]; }
 internal class DollHeadBehaviour : MonoBehaviour { }
 internal class SurvivalRitualBookController : MonoBehaviour { public Outline outline = new(); }
 internal class ManorHeadController : MonoBehaviour { public Outline outline = new(); }
