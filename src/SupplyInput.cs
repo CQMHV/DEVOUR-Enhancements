@@ -97,7 +97,7 @@ internal static partial class SurvivalTools
                 for (int i = 0; i < limits.Slots; i++)
                     if (Input.GetKeyDown(Digit(i))) { slot = i; break; }
             float wheel = Input.mouseScrollDelta.y;
-            if (slot < 0 && wheel != 0)
+            if (slot < 0 && wheel != 0 && !Input.GetKey(KeyCode.LeftAlt) && !Input.GetKey(KeyCode.RightAlt))
             {
                 slot = view.Next(wheel > 0 ? -1 : 1, limits, allowDrop);
                 if (slot < 0 && !allowDrop && view.Destination(limits) < 0) fullUntil = Time.unscaledTime + 1.5f;

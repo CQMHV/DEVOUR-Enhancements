@@ -211,6 +211,12 @@ internal static partial class SupplyTests
         Press(KeyCode.Alpha1);
         check(player.state.CarryObjectName == Pig && Widget(1, "Mark").GetComponent<Image>().sprite ==
             ui.heldItemEggTypeSprites[2], "full pack exchanges single offering and preserves egg metadata");
+        foreach (var alt in new[] { KeyCode.LeftAlt, KeyCode.RightAlt })
+        foreach (float direction in new[] { -1f, 1f })
+        {
+            Press(alt, direction);
+            check(player.state.CarryObjectName == Pig, "Alt wheel never switches inventory");
+        }
         Press(KeyCode.None, -1);
         check(player.state.CarryObjectName == "Egg-Clean-2", "wheel reaches only different item across identical pigs");
         player.Crawling = true;
