@@ -152,9 +152,11 @@ internal static partial class SurvivalTools
         // The restraint timer ends in a knockout task, without a poison write.
         // Only release this attacker if its own network state names this victim.
         if (demon && demon.entity && demon.entity.IsAttached && victim.entity &&
-            demon.GetHeldPlayer() == victim.entity &&
-            (Protected(victim, Key.NonInstantImmunity, ProtectionFlags.Gradual) || ImmuneToInstant(victim)))
+            demon.GetHeldPlayer() == victim.entity)
         {
+            // A completed restraint is accumulated damage, even though the
+            // final ability is also used by attacks that knock out immediately.
+            if (!Protected(victim, Key.NonInstantImmunity, ProtectionFlags.Gradual)) return true;
             demon.LetGoOfPlayer();
             __result = TaskStatus.Failure;
             return false;

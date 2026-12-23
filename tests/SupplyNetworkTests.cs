@@ -94,6 +94,9 @@ internal static partial class SupplyTests
         check(!SurvivalTools.ImmuneToInstant(other), "only the controlling peer can opt in");
         Send(protect);
         check(SurvivalTools.ImmuneToInstant(other) && !SurvivalTools.ImmuneToInstant(owner), "independent guest immunity");
+        demon.victim = other.entity;
+        check(demonGrab(grip, ref gripStatus) && demon.victim == other.entity,
+            "guest instant immunity alone cannot prevent timed restraint damage");
         policy.Value = Policy.Disabled;
         check(!SurvivalTools.ImmuneToInstant(other), "host restriction takes effect immediately");
         policy.Value = Policy.Free;

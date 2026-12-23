@@ -234,8 +234,9 @@ internal static partial class SupplyTests
             check(timer(wait, ref status), "new hold runs a fresh timer");
             task.m_CharacterLocomotion.Component = demon;
             status = TaskStatus.Running;
-            check(demonGrab(task, ref status) == !(gradual || instant) &&
-                (!(gradual || instant) || (status == TaskStatus.Failure && !demon.victim)), "timed restraint knockout and release");
+            check(demonGrab(task, ref status) == !gradual &&
+                (gradual ? status == TaskStatus.Failure && !demon.victim : demon.victim == player.entity),
+                "only non-instant immunity cancels a completed restraint");
             demon.victim = stranger.entity;
             check(demonGrab(task, ref status) == !instant && demon.victim == stranger.entity,
                 "do not release a different victim");
