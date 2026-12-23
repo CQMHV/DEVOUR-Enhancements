@@ -323,7 +323,7 @@ internal static partial class SurvivalTools
             }
             var player = entity.GetComponent<NolanBehaviour>();
             if (player && player != local && request.Action == SupplyRequest.Protection)
-                ReceiveProtection(player, __0, request.Item != 0);
+                ReceiveProtection(player, __0, (ProtectionFlags)request.Item);
             else if (player && player != local) Handle(player, __0, request);
             else TraceSupply("host missing remote player");
         }

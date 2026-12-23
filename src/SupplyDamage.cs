@@ -4,13 +4,16 @@ using HarmonyLib;
 using Photon.Bolt;
 using UnityEngine;
 using TaskStatus = BehaviorDesigner.Runtime.Tasks.TaskStatus;
+using Wait = BehaviorDesigner.Runtime.Tasks.Wait;
 using Occupants = Il2CppSystem.Collections.Generic.List<UnityEngine.GameObject>;
 
 namespace Devour.Enhancements;
 
 internal static partial class SurvivalTools
 {
-    private static readonly Dictionary<ulong, (NolanBehaviour Player, BoltConnection Peer, float Until)> protection = new();
+    private static readonly Dictionary<ulong, (NolanBehaviour Player, BoltConnection Peer, float Until, ProtectionFlags Flags)> protection = new();
+    private static ProtectionFlags sentProtection;
+    private static readonly Dictionary<int, float> releasedGrips = new();
     private static nint protectionServer;
     private static ulong protectedId;
     private static float nextProtection;
@@ -21,6 +24,8 @@ internal static partial class SurvivalTools
             hooks.Patch(AccessTools.DeclaredMethod(type, method), prefix: new HarmonyMethod(typeof(SurvivalTools), name));
         Before(typeof(StartStopKnockoutAbility), "OnUpdate", nameof(BeforeGrab));
         Before(typeof(StartStopDemonKnockoutAbility), "OnUpdate", nameof(BeforeDemonGrab));
+        Before(typeof(HoldPlayerTrigger), "OnTriggerExit", nameof(ExitGrip));
+        Before(typeof(Wait), "OnUpdate", nameof(CheckGripTimer));
         Before(typeof(KnockoutBox), "OnTriggerEnter", nameof(BeforeHazard));
         Before(typeof(ManorLumpController), "OnTriggerEnter", nameof(BeforeHazard));
         Before(typeof(NolanBehaviour), "OnExplode", nameof(BeforeExplosion));
@@ -32,8 +37,10 @@ internal static partial class SurvivalTools
     private static void ResetProtection()
     {
         protection.Clear();
+        releasedGrips.Clear();
         protectionServer = 0;
         protectedId = 0;
+        sentProtection = 0;
         nextProtection = 0;
     }
 
@@ -55,29 +62,35 @@ internal static partial class SurvivalTools
             return;
         }
         ulong id = player.entity.NetworkId.PackedValue;
-        bool enabled = Settings.Flag(Key.InstantImmunity);
-        if (id == 0 || (!enabled && protectedId != id) ||
-            (enabled && protectedId == id && Time.unscaledTime < nextProtection)) return;
-        Request(SupplyRequest.Protection, enabled ? 1UL : 0UL);
-        protectedId = enabled ? id : 0;
+        var flags = (Settings.Flag(Key.InstantImmunity) ? ProtectionFlags.Instant : 0) |
+            (Settings.Flag(Key.NonInstantImmunity) ? ProtectionFlags.Gradual : 0) |
+            (Settings.Flag(Key.SlowImmunity) ? ProtectionFlags.Slow : 0);
+        if (id == 0 || (flags == 0 && protectedId != id) ||
+            (flags == sentProtection && protectedId == id && Time.unscaledTime < nextProtection)) return;
+        Request(SupplyRequest.Protection, (ulong)flags);
+        sentProtection = flags;
+        protectedId = flags != 0 ? id : 0;
         nextProtection = Time.unscaledTime + 2;
     }
 
-    private static void ReceiveProtection(NolanBehaviour player, BoltConnection peer, bool enabled)
+    private static void ReceiveProtection(NolanBehaviour player, BoltConnection peer, ProtectionFlags flags)
     {
         var id = player.entity.NetworkId.PackedValue;
-        if (enabled) protection[id] = (player, peer, Time.unscaledTime + 6);
+        if (flags != 0) protection[id] = (player, peer, Time.unscaledTime + 6, flags);
         else protection.Remove(id);
     }
 
-    internal static bool ImmuneToInstant(NolanBehaviour target)
+    internal static bool ImmuneToInstant(NolanBehaviour target) =>
+        Protected(target, Key.InstantImmunity, ProtectionFlags.Instant);
+
+    private static bool Protected(NolanBehaviour target, Key key, ProtectionFlags flag)
     {
         if (!Simulating || !target || target.m_Survival != match) return false;
-        if (target == local) return Settings.Flag(Key.InstantImmunity);
+        if (target == local) return Settings.Flag(key);
         var entity = target.entity;
         if (!entity || !entity.IsAttached || !protection.TryGetValue(entity.NetworkId.PackedValue, out var entry)) return false;
         return entry.Player == target && Time.unscaledTime < entry.Until && OwnsPlayer(entity, entry.Peer) &&
-            Settings.Allowed(Key.InstantImmunity, 1) != 0;
+            (entry.Flags & flag) != 0 && Settings.Allowed(key, 1) != 0;
     }
 
     private static bool ProtectedTarget(GameObject target) =>
@@ -88,8 +101,54 @@ internal static partial class SurvivalTools
     private static bool BeforeGrab(StartStopKnockoutAbility __instance, ref TaskStatus __result) =>
         AllowGrab(__instance.m_Start?.Value == true, __instance.m_ChasedPlayer?.Value, ref __result);
 
-    private static bool BeforeDemonGrab(StartStopDemonKnockoutAbility __instance, ref TaskStatus __result) =>
-        AllowGrab(__instance.m_Start?.Value == true, __instance.m_ChasedPlayer?.Value, ref __result);
+    // Check membership before DEVOUR removes the character from its own list.
+    // The original trigger callback must still perform its bookkeeping.
+    internal static void ExitGrip(HoldPlayerTrigger __instance, Collider __0)
+    {
+        if (!Simulating || !__0 || __instance.playersInsideTrigger?.Contains(__0.gameObject) != true) return;
+        var demon = __instance.behaviour;
+        if (!demon || !demon.entity || !demon.entity.IsAttached) return;
+        var victim = __0.gameObject.GetComponentInParent<NolanBehaviour>();
+        if (!victim || !victim.entity || !victim.entity.IsAttached || demon.GetHeldPlayer() != victim.entity ||
+            !Protected(victim, Key.SlowImmunity, ProtectionFlags.Slow)) return;
+        demon.LetGoOfPlayer();
+        releasedGrips[demon.GetInstanceID()] = Time.time;
+    }
+
+    // The behavior tree can still be waiting on a previous grip when the
+    // player crosses back into the trigger. Cancel just that wait.
+    private static bool CheckGripTimer(Wait __instance, ref TaskStatus __result)
+    {
+        if (releasedGrips.Count == 0 || __instance.waitTime?.Name != "DemonKnockoutDelay" || !Simulating) return true;
+        var owner = __instance.Owner;
+        var demon = owner ? owner.GetComponent<SurvivalDemonBehaviour>() : null;
+        if (!demon || !releasedGrips.Remove(demon.GetInstanceID(), out float exit) || __instance.startTime > exit)
+            return true;
+        __result = TaskStatus.Failure;
+        return false;
+    }
+
+    private static bool BeforeDemonGrab(StartStopDemonKnockoutAbility __instance, ref TaskStatus __result)
+    {
+        if (__instance.m_Start?.Value != true || !Simulating) return true;
+        var target = __instance.m_ChasedPlayer?.Value;
+        if (!target) return true;
+        var victim = target.GetComponentInParent<NolanBehaviour>();
+        if (!victim) return true;
+        var motor = __instance.m_CharacterLocomotion;
+        var demon = motor ? motor.GetComponent<SurvivalDemonBehaviour>() : null;
+        // The restraint timer ends in a knockout task, without a poison write.
+        // Only release this attacker if its own network state names this victim.
+        if (demon && demon.entity && demon.entity.IsAttached && victim.entity &&
+            demon.GetHeldPlayer() == victim.entity &&
+            (Protected(victim, Key.NonInstantImmunity, ProtectionFlags.Gradual) || ImmuneToInstant(victim)))
+        {
+            demon.LetGoOfPlayer();
+            __result = TaskStatus.Failure;
+            return false;
+        }
+        return AllowGrab(true, target, ref __result);
+    }
 
     private static bool AllowGrab(bool start, GameObject target, ref TaskStatus result)
     {

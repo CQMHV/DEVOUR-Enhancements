@@ -135,10 +135,26 @@ namespace BehaviorDesigner.Runtime.Tasks.UltimateCharacterController
         public SharedBool m_Start = new();
         public AttributeValue<GameObject> m_ChasedPlayer = new();
     }
-    internal class StartStopDemonKnockoutAbility : StartStopKnockoutAbility { }
+    internal class StartStopDemonKnockoutAbility : StartStopKnockoutAbility
+    {
+        public Opsive.UltimateCharacterController.Character.UltimateCharacterLocomotion m_CharacterLocomotion = new();
+    }
+}
+internal class HoldPlayerTrigger : MonoBehaviour
+{
+    public SurvivalDemonBehaviour behaviour;
+    public Il2CppSystem.Collections.Generic.List<GameObject> playersInsideTrigger = new();
+}
+internal class BeingHeld
+{
+    public nint Pointer = 1;
+    public bool AllowPositionalInput;
+    public bool CenterPlayerOnHeldBy = true;
 }
 internal partial class NolanBehaviour
 {
+    public int m_numDemonsHoldingPlayer;
+    public BeingHeld m_beingHeldAbility;
     public float explosionKnockoutRadius = 2;
     public GameObject gameObject => transform.gameObject;
     public GameObject cameraAnchor { get; set; } = new("CameraAnchor");

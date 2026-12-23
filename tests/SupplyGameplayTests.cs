@@ -180,6 +180,8 @@ internal static partial class SupplyTests
         var write = Hook<AttributeWrite>("Attribute.set_Value");
         var bossGrab = Hook<StartGrab<StartStopKnockoutAbility>>("StartStopKnockoutAbility.OnUpdate");
         var demonGrab = Hook<StartGrab<StartStopDemonKnockoutAbility>>("StartStopDemonKnockoutAbility.OnUpdate");
+        var exitGrip = Hook<Action<HoldPlayerTrigger, Collider>>("HoldPlayerTrigger.OnTriggerExit");
+        var timer = Hook<StartGrab<BehaviorDesigner.Runtime.Tasks.Wait>>("Wait.OnUpdate");
         var boxHit = Hook<Func<Collider, bool>>("KnockoutBox.OnTriggerEnter");
         var lumpHit = Hook<Func<Collider, bool>>("ManorLumpController.OnTriggerEnter");
         var explosion = Hook<Func<NolanBehaviour, GameObject, bool>>("NolanBehaviour.OnExplode");
@@ -209,6 +211,35 @@ internal static partial class SupplyTests
             check(bossGrab(task, ref status) == !instant && status == (instant ? TaskStatus.Failure : TaskStatus.Running),
                 "reject the targeted boss grab before knockout begins");
             check(demonGrab(task, ref status) == !instant, "demon knockout follows instant toggle");
+            var demon = new SurvivalDemonBehaviour { entity = new BoltEntity { IsAttached = true }, victim = player.entity };
+            var trigger = new HoldPlayerTrigger { behaviour = demon, playersInsideTrigger = { player.gameObject, stranger.gameObject } };
+            var wait = new BehaviorDesigner.Runtime.Tasks.Wait
+            {
+                Owner = new BehaviorDesigner.Runtime.Behavior { Component = demon },
+                startTime = Time.time - 1
+            };
+            wait.waitTime.Name = "DemonKnockoutDelay";
+            check(timer(wait, ref status) && demon.victim, "restraint timer runs while inside");
+            exitGrip(trigger, new Collider { gameObject = stranger.gameObject });
+            check(demon.victim == player.entity, "other player's exit does not free victim");
+            exitGrip(trigger, hitbox);
+            check((demon.victim == null) == slow, "only movement immunity releases on exit");
+            wait.waitTime.Name = "Wander";
+            check(timer(wait, ref status), "no effect on unrelated timers");
+            wait.waitTime.Name = "DemonKnockoutDelay";
+            demon.victim = player.entity;
+            check(timer(wait, ref status) == !slow && (!slow || status == TaskStatus.Failure),
+                "immediate reentry cannot inherit previous grip timer");
+            wait.startTime = Time.time + .1f;
+            check(timer(wait, ref status), "new hold runs a fresh timer");
+            task.m_CharacterLocomotion.Component = demon;
+            status = TaskStatus.Running;
+            check(demonGrab(task, ref status) == !(gradual || instant) &&
+                (!(gradual || instant) || (status == TaskStatus.Failure && !demon.victim)), "timed restraint knockout and release");
+            demon.victim = stranger.entity;
+            check(demonGrab(task, ref status) == !instant && demon.victim == stranger.entity,
+                "do not release a different victim");
+            task.m_CharacterLocomotion.Component = null;
             task.m_Start.Value = false;
             check(bossGrab(task, ref status) && demonGrab(task, ref status), "never prevent stop tasks");
             check(boxHit(hitbox) == !instant && lumpHit(hitbox) == !instant, "trap and lump follow instant toggle");
@@ -467,7 +498,7 @@ internal static partial class SupplyTests
         SurvivalTools.Reset();
         check(SupplyBar.Bottom == 0 && hand.anchoredPosition == home, "shutdown releases UI");
         BoltNetwork.Destroyed.Clear();
-        Network(check, start, drop, receive);
+        Network(check, start, drop, receive, demonGrab);
         (Time.time, Time.unscaledTime, Object.Scene, LocalizationApi.LanguageFont,
             BoltNetwork.IsRunning, BoltNetwork.IsSinglePlayer, BoltNetwork.IsServer) = old;
         Plugin.Options = null;

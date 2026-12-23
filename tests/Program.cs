@@ -382,8 +382,15 @@ Sample(2, 3, "owner walk");
     var manager = StateManager.Instance;
     Check(!settings.Flag(Key.SlowImmunity) && !poison.IsBlocked() && perk.IsBlocked(), "native slowdown by default");
     Set(Key.SlowImmunity, 1);
+    owner.Held = true;
+    owner.m_beingHeldAbility = new BeingHeld();
+    player.Tick();
+    Check(!owner.m_beingHeldAbility.AllowPositionalInput, "non-demon abilities unchanged");
+    owner.m_numDemonsHoldingPlayer = 1;
     player.Tick();
     player.Tick();
+    Check(owner.IsBeingHeld() && owner.m_beingHeldAbility.AllowPositionalInput &&
+        !owner.m_beingHeldAbility.CenterPlayerOnHeldBy, "move during restraint without cancelling the hold");
     Check(poison.IsBlocked() && cold.IsBlocked() && !perk.IsBlocked() && !posture.IsBlocked() &&
         poison.Active && cold.Active && manager.Refreshes == 1 && !settings.Flag(Key.NonInstantImmunity), "only local slowdown presets blocked once");
     resist.m_Active = true;
@@ -392,11 +399,17 @@ Sample(2, 3, "owner walk");
     Sample(2, 3, "independent speed multipliers");
     Set(Key.SlowImmunity, 0);
     player.Tick();
+    Check(!owner.m_beingHeldAbility.AllowPositionalInput && owner.m_beingHeldAbility.CenterPlayerOnHeldBy,
+        "turning immunity off restores the active grip");
     Check(poison.m_BlockStates == originalBlocks && !resist.IsBlocked() && perk.IsBlocked() && manager.Refreshes == 2,
         "mid-effect restore");
     Set(Key.SlowImmunity, 1);
     player.Tick();
     player.Release();
+    Check(!owner.m_beingHeldAbility.AllowPositionalInput && owner.m_beingHeldAbility.CenterPlayerOnHeldBy,
+        "release restores grip behavior");
+    owner.Held = false;
+    owner.m_numDemonsHoldingPlayer = 0;
     Check(poison.m_BlockStates == originalBlocks && cold.m_BlockStates == null && perk.IsBlocked(), "release restores native blocks");
     Set(Key.SlowImmunity, 0);
     player.Tick();

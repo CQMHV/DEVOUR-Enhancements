@@ -148,10 +148,10 @@ Use the same build on all players. Each player sends their injury percentage dir
 
 Everyone can walk through an open door. If the game unlocks it on opening, everyone can also operate it afterward. Story doors that stay locked still check each player's permission when closed.
 
-- **Slowdown immunity** prevents poison and cold rooms from slowing your movement or suppressing movement perks. It does not prevent damage, grabs or physical barriers. Off by default.
-- **Non-instant damage immunity** stops accumulated damage from increasing, even on a hit that would cross the knockout threshold. Recovery, hit reactions and slowdowns still apply.
+- **Slowdown immunity** prevents poison and cold rooms from slowing movement or suppressing movement perks. You can move while restrained by a wheelchair inmate or another grabbing minion. Its timer runs while you remain in reach. Leaving its grab trigger releases that minion's grip and resets the timer. Off by default.
+- **Non-instant damage immunity** stops accumulated damage and releases a timed minion grip at expiry without knocking you down. On its own it leaves the restraint in place until then. Recovery, hit reactions and slowdowns still apply.
 - **Instant knockout immunity** blocks monster takedowns before the grab, lethal trigger zones, Manor lump grabs and the lethal radius of music box explosions. Monsters still chase you. Executions already underway and team defeat rules are unchanged.
-- Both damage options default to off and have individual multiplayer rules. In co-op, instant knockout protection requires the same build on the host and the protected player. It works with the backpack disabled.
+- Both damage options default to off. Each immunity has its own multiplayer rule. In co-op, release on exit, timed knockout protection and instant knockout protection require matching builds on the host and the affected player. These features work with the backpack disabled.
 - **Stack limit** starts at 1. Choose up to 20 or move one step farther for ∞. Stack medkits, batteries, gasoline, bleach, fuses, hay, rotten food, bones or cake.
 - **Backpack slots** defaults to 0 for native play. Choose up to 10 extra slots. The original hand holds one item and never stacks. The small icons below it count only stored items. Each is half the native icon’s width and height.
 - Picking up a new item stores the previous hand. Full stacks can spill into a free slot. Each offering needs its own slot, including identical animals. Eggs and books retain their metadata. Keys stay on the native key list.

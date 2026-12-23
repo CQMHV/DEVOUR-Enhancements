@@ -19,6 +19,26 @@ internal sealed class Player(Settings settings)
     private Override<float> force;
     private readonly List<(MotorPreset Target, Il2CppReferenceArray<MotorPreset> Original)> blocked = new();
     private bool slowImmune;
+    private BeingHeld movableGrip;
+    private bool originalInput, originalCenter;
+
+    // Keep the native ability, hit feedback and host timer running. Only the
+    // local positional input gate and automatic pull belong to this override.
+    private void SetGripMovement(BeingHeld grip)
+    {
+        if (movableGrip?.Pointer == grip?.Pointer) return;
+        if (movableGrip != null)
+        {
+            movableGrip.AllowPositionalInput = originalInput;
+            movableGrip.CenterPlayerOnHeldBy = originalCenter;
+        }
+        movableGrip = grip;
+        if (grip == null) return;
+        originalInput = grip.AllowPositionalInput;
+        originalCenter = grip.CenterPlayerOnHeldBy;
+        grip.AllowPositionalInput = true;
+        grip.CenterPlayerOnHeldBy = false;
+    }
 
     // Block only the locomotion presets. Keep native activation and expiry intact,
     // including FreezerRoom's role as a blocker of other movement states.
@@ -95,7 +115,10 @@ internal sealed class Player(Settings settings)
         binding = loader;
         if (!motor) return;
         active = this;
-        SetSlowImmunity(settings.Flag(Key.SlowImmunity));
+        bool ignoreSlow = settings.Flag(Key.SlowImmunity);
+        SetSlowImmunity(ignoreSlow);
+        SetGripMovement(ignoreSlow && player.m_numDemonsHoldingPlayer > 0 && player.IsBeingHeld()
+            ? player.m_beingHeldAbility : null);
         if (jump == null && settings[Key.Jump] != 1 && motor.Abilities is { } abilities)
             foreach (var ability in abilities)
                 if (ability?.TryCast<Jump>() is { } found) { jump = found; break; }
@@ -208,6 +231,7 @@ internal sealed class Player(Settings settings)
     public void Release()
     {
         if (active == this) active = null;
+        SetGripMovement(null);
         SetSlowImmunity(false);
         binding = null;
         Entities.Clear();

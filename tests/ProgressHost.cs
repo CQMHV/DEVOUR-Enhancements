@@ -284,6 +284,7 @@ internal partial class SurvivalDemonBehaviour
     public BoltEntity entity, victim;
     public bool staggered { get; set; }
     public BoltEntity GetHeldPlayer() => victim;
+    public void LetGoOfPlayer() => victim = null;
 }
 internal partial class SurvivalAzazelBehaviour
 {
@@ -375,6 +376,7 @@ namespace BehaviorDesigner.Runtime.Tasks
     internal class Task { public T TryCast<T>() where T : class => this as T; }
     internal class Wait : Task
     {
+        public Behavior Owner { get; set; }
         public AttributeValue<float> waitTime = new();
         public float startTime, waitDuration;
     }

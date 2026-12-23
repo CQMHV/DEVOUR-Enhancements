@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using BepInEx.Configuration;
+using BehaviorDesigner.Runtime.Tasks.UltimateCharacterController;
+using TaskStatus = BehaviorDesigner.Runtime.Tasks.TaskStatus;
 using Devour.Enhancements;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Photon.Bolt;
@@ -12,7 +14,7 @@ using Object = UnityEngine.Object;
 internal static partial class SupplyTests
 {
     private static void Network(Action<bool, string> check, Action start, Drop drop,
-        Action<BoltConnection, UdpStreamData> receive)
+        Action<BoltConnection, UdpStreamData> receive, StartGrab<StartStopDemonKnockoutAbility> demonGrab)
     {
         var old = (PhotonPoller._instance, BoltNetwork.Server, Plugin.Options, Physics.Obstacle);
         var config = new ConfigFile();
@@ -59,6 +61,35 @@ internal static partial class SupplyTests
             "one-slot host allows ten guest slots and unlimited stacks");
         var protect = request with { Action = SupplyRequest.Protection, Item = 1 };
         var policy = (ConfigEntry<Policy>)config.Entries[("HostRules", "InstantImmunity")];
+        var gradualPolicy = (ConfigEntry<Policy>)config.Entries[("HostRules", "NonInstantImmunity")];
+        var demon = new SurvivalDemonBehaviour { entity = new BoltEntity { IsAttached = true }, victim = other.entity };
+        var grip = new StartStopDemonKnockoutAbility();
+        other.gameObject.Component = other;
+        grip.m_Start.Value = true;
+        grip.m_ChasedPlayer.Value = other.gameObject;
+        grip.m_CharacterLocomotion.Component = demon;
+        var gripStatus = TaskStatus.Running;
+        var gradual = protect with { Item = (ulong)ProtectionFlags.Gradual };
+        var trigger = new HoldPlayerTrigger { behaviour = demon, playersInsideTrigger = { other.gameObject } };
+        var exiting = new Collider { gameObject = other.gameObject };
+        var slowPolicy = (ConfigEntry<Policy>)config.Entries[("HostRules", "SlowImmunity")];
+        Send(protect with { Item = (ulong)ProtectionFlags.Slow });
+        slowPolicy.Value = Policy.Disabled;
+        SurvivalTools.ExitGrip(trigger, exiting);
+        check(demon.victim == other.entity, "host can forbid guest restraint escape");
+        slowPolicy.Value = Policy.Free;
+        SurvivalTools.ExitGrip(trigger, exiting);
+        check(!demon.victim && !SurvivalTools.ImmuneToInstant(other), "guest escape leaves instant damage intact");
+        demon.victim = other.entity;
+        Send(gradual, stranger);
+        check(demonGrab(grip, ref gripStatus), "cannot request another player's timed protection");
+        Send(gradual);
+        gradualPolicy.Value = Policy.Disabled;
+        check(demonGrab(grip, ref gripStatus) && demon.victim, "room rule can forbid restraint immunity");
+        gradualPolicy.Value = Policy.Free;
+        check(!demonGrab(grip, ref gripStatus) && !demon.victim && !SurvivalTools.ImmuneToInstant(other),
+            "guest avoids restraint knockout without gaining boss immunity");
+        Send(protect with { Item = 0 });
         Send(protect, stranger);
         check(!SurvivalTools.ImmuneToInstant(other), "only the controlling peer can opt in");
         Send(protect);
@@ -365,6 +396,13 @@ internal static partial class SupplyTests
         Tick(other);
         check(SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var enable) &&
             enable.Action == SupplyRequest.Protection && enable.Item == 1, "guest without backpack requests immunity");
+        guest.Set(Option.All[(int)Key.SlowImmunity], 1);
+        guest.Set(Option.All[(int)Key.NonInstantImmunity], 1);
+        Tick(other);
+        check(SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var allFlags) &&
+            allFlags.Action == SupplyRequest.Protection && allFlags.Item == 7, "host receives three independent protections immediately");
+        guest.Set(Option.All[(int)Key.SlowImmunity], 0);
+        guest.Set(Option.All[(int)Key.NonInstantImmunity], 0);
         guest.Set(Option.All[(int)Key.InstantImmunity], 0);
         Tick(other);
         check(SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var disable) &&

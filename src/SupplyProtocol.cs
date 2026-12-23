@@ -4,6 +4,15 @@ using System.Text;
 
 namespace Devour.Enhancements;
 
+[Flags]
+internal enum ProtectionFlags : ulong
+{
+    Instant = 1,
+    Gradual = 2,
+    Slow = 4,
+    All = Instant | Gradual | Slow
+}
+
 internal readonly record struct SupplyRequest(byte Action, ulong Player, ulong Item, SupplyLimits Limits,
     bool Rescue, uint Revision, bool DropOnSwitch = false)
 {
@@ -34,7 +43,8 @@ internal readonly record struct SupplyRequest(byte Action, ulong Player, ulong I
         ulong item = BinaryPrimitives.ReadUInt64LittleEndian(data[13..]);
         uint revision = BinaryPrimitives.ReadUInt32LittleEndian(data[24..]);
         byte action = data[4];
-        if (!limits.Valid || player == 0 || action is < Pickup or > Protection || action == Protection && item > 1 ||
+        if (!limits.Valid || player == 0 || action is < Pickup or > Protection ||
+            action == Protection && (item & ~(ulong)ProtectionFlags.All) != 0 ||
             action == Pickup && item == 0 || action == Sync && item != 0 ||
             action == Select && item >= (ulong)limits.Slots) return false;
         request = new(action, player, item, limits, (data[23] & 1) != 0, revision, (data[23] & 2) != 0);
