@@ -42,7 +42,7 @@ internal sealed class BossFrame
     internal int Count { get; private set; }
     internal BossPlan this[int index] => plans[index];
     internal readonly List<(ulong Boss, ulong Player)> Seen = new();
-    internal const int MaxSeen = Capacity * 4;
+    internal const int MaxSeen = Capacity * 8;
     internal void Clear() { Count = 0; Seen.Clear(); }
 
     internal BossPlan Find(ulong boss)

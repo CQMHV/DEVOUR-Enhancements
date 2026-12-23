@@ -18,6 +18,12 @@ internal static class PursuitNetworkTests
         check(guest != null && channel.Join(guest, 2, server.Offer, "farm") == null &&
             channel.Join(guest, 1, server.Offer, "asylum") == null, "discovery is per host and room");
         var frame = new BossFrame();
+        var expanded = new BossFrame();
+        for (ulong boss = 21; boss < 24; boss++)
+            for (ulong player = 100; player < 108; player++) expanded.Seen.Add((boss, player));
+        var sightings = server.Encode(expanded, PursuitInfo.Target);
+        check(guest.Receive(1, sightings, 0) && guest.Current.Seen.SequenceEqual(expanded.Seen),
+            "three bosses can simultaneously see all eight players");
         var chase = frame.Add(21, Intent.Chase, 33);
         chase.Points[chase.Count++] = new Vector3(1.5f, -3, 3);
         chase.Points[chase.Count++] = new Vector3(-1, 2.625f, 5);
