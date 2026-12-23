@@ -106,7 +106,7 @@ internal sealed class NavigationLayer : IDisposable
     internal readonly RectTransform Root;
     private readonly Pool backdrop, symbols, labels;
     private readonly NavigationArt art;
-    private float unit, originX, originY;
+    private float unit, labelUnit, originX, originY;
     private Font face;
     private FontStyle style;
     private bool visible;
@@ -135,7 +135,7 @@ internal sealed class NavigationLayer : IDisposable
         return rect;
     }
 
-    internal void Begin(Font font, FontStyle weight, float x, float y, float scale)
+    internal void Begin(Font font, FontStyle weight, float x, float y, float scale, float? textScale = null)
     {
         if (!visible) { Root.gameObject.SetActive(true); visible = true; }
         face = font;
@@ -143,6 +143,7 @@ internal sealed class NavigationLayer : IDisposable
         originX = x;
         originY = y;
         unit = scale;
+        labelUnit = textScale ?? scale;
     }
 
     internal float DotSize(float size) => EvenPixels(size * unit) / unit;
@@ -172,8 +173,8 @@ internal sealed class NavigationLayer : IDisposable
     internal void Label(string text, float x, float y, float width, int size, Color color)
     {
         var node = labels.Take();
-        node.SetLabel(text, face, style, Math.Max(9, (int)MathF.Round(size * unit)));
-        node.Place(originX + x * unit, originY + y * unit, width * unit, (size + 6) * unit, color);
+        node.SetLabel(text, face, style, Math.Max(9, (int)MathF.Round(size * labelUnit)));
+        node.Place(originX + x * unit, originY + y * unit, width * labelUnit, (size + 6) * labelUnit, color);
     }
 
     internal void End()

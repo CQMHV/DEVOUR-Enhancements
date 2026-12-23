@@ -178,7 +178,7 @@
         "radar.TopRight": "Top right",
         "radar.BottomLeft": "Bottom left",
         "radar.BottomRight": "Bottom right",
-        "radar.size": "Diameter",
+        "radar.scalePercent": "Radar size",
         "view.opacity": "Opacity",
         "rule.cap": "Limit maximum",
         "rule.limit": "Maximum · {0}",
@@ -368,7 +368,7 @@
         "radar.TopRight": "右上",
         "radar.BottomLeft": "左下",
         "radar.BottomRight": "右下",
-        "radar.size": "直径",
+        "radar.scalePercent": "レーダーの大きさ",
         "view.opacity": "不透明度"
     },
     "chinese": {
@@ -550,7 +550,7 @@
         "radar.TopRight": "右上角",
         "radar.BottomLeft": "左下角",
         "radar.BottomRight": "右下角",
-        "radar.size": "直径",
+        "radar.scalePercent": "雷达大小",
         "view.opacity": "不透明度",
         "rule.cap": "限制上限",
         "rule.limit": "上限 · {0}",
@@ -740,7 +740,7 @@
         "radar.TopRight": "Справа сверху",
         "radar.BottomLeft": "Слева снизу",
         "radar.BottomRight": "Справа снизу",
-        "radar.size": "Диаметр",
+        "radar.scalePercent": "Размер радара",
         "view.opacity": "Непрозрачность"
     },
     "polish": {
@@ -926,7 +926,7 @@
         "radar.TopRight": "Prawy górny",
         "radar.BottomLeft": "Lewy dolny",
         "radar.BottomRight": "Prawy dolny",
-        "radar.size": "Średnica",
+        "radar.scalePercent": "Rozmiar radaru",
         "view.opacity": "Krycie"
     },
     "german": {
@@ -1112,7 +1112,7 @@
         "radar.TopRight": "Oben rechts",
         "radar.BottomLeft": "Unten links",
         "radar.BottomRight": "Unten rechts",
-        "radar.size": "Durchmesser",
+        "radar.scalePercent": "Radargröße",
         "view.opacity": "Deckkraft"
     },
     "spanish-sp": {
@@ -1298,7 +1298,7 @@
         "radar.TopRight": "Arriba derecha",
         "radar.BottomLeft": "Abajo izquierda",
         "radar.BottomRight": "Abajo derecha",
-        "radar.size": "Diámetro",
+        "radar.scalePercent": "Tamaño del radar",
         "view.opacity": "Opacidad"
     },
     "french": {
@@ -1484,7 +1484,7 @@
         "radar.TopRight": "En haut à droite",
         "radar.BottomLeft": "En bas à gauche",
         "radar.BottomRight": "En bas à droite",
-        "radar.size": "Diamètre",
+        "radar.scalePercent": "Taille du radar",
         "view.opacity": "Opacité"
     },
     "italian": {
@@ -1670,7 +1670,7 @@
         "radar.TopRight": "In alto a destra",
         "radar.BottomLeft": "In basso a sinistra",
         "radar.BottomRight": "In basso a destra",
-        "radar.size": "Diametro",
+        "radar.scalePercent": "Dimensioni radar",
         "view.opacity": "Opacità"
     },
     "korean": {
@@ -1856,7 +1856,7 @@
         "radar.TopRight": "오른쪽 위",
         "radar.BottomLeft": "왼쪽 아래",
         "radar.BottomRight": "오른쪽 아래",
-        "radar.size": "지름",
+        "radar.scalePercent": "레이더 크기",
         "view.opacity": "불투명도"
     },
     "turkish": {
@@ -2042,7 +2042,7 @@
         "radar.TopRight": "Sağ üst",
         "radar.BottomLeft": "Sol alt",
         "radar.BottomRight": "Sağ alt",
-        "radar.size": "Çap",
+        "radar.scalePercent": "Radar boyutu",
         "view.opacity": "Opaklık"
     },
     "spanish-la": {
@@ -2228,7 +2228,7 @@
         "radar.TopRight": "Arriba a la derecha",
         "radar.BottomLeft": "Abajo a la izquierda",
         "radar.BottomRight": "Abajo a la derecha",
-        "radar.size": "Diámetro",
+        "radar.scalePercent": "Tamaño del radar",
         "view.opacity": "Opacidad"
     },
     "portuguese": {
@@ -2414,7 +2414,7 @@
         "radar.TopRight": "Superior direito",
         "radar.BottomLeft": "Inferior esquerdo",
         "radar.BottomRight": "Inferior direito",
-        "radar.size": "Diâmetro",
+        "radar.scalePercent": "Tamanho do radar",
         "view.opacity": "Opacidade"
     },
     "thai": {
@@ -2600,7 +2600,7 @@
         "radar.TopRight": "ขวาบน",
         "radar.BottomLeft": "ซ้ายล่าง",
         "radar.BottomRight": "ขวาล่าง",
-        "radar.size": "เส้นผ่านศูนย์กลาง",
+        "radar.scalePercent": "ขนาดเรดาร์",
         "view.opacity": "ความทึบ"
     },
     "czech": {
@@ -2786,7 +2786,7 @@
         "radar.TopRight": "Vpravo nahoře",
         "radar.BottomLeft": "Vlevo dole",
         "radar.BottomRight": "Vpravo dole",
-        "radar.size": "Průměr",
+        "radar.scalePercent": "Velikost radaru",
         "view.opacity": "Krytí"
     },
     "hungary": {
@@ -2972,7 +2972,7 @@
         "radar.TopRight": "Jobb felső",
         "radar.BottomLeft": "Bal alsó",
         "radar.BottomRight": "Jobb alsó",
-        "radar.size": "Átmérő",
+        "radar.scalePercent": "Radar mérete",
         "view.opacity": "Átlátszatlanság"
     },
     "Romanian": {
@@ -3158,7 +3158,7 @@
         "radar.TopRight": "Dreapta sus",
         "radar.BottomLeft": "Stânga jos",
         "radar.BottomRight": "Dreapta jos",
-        "radar.size": "Diametru",
+        "radar.scalePercent": "Dimensiunea radarului",
         "view.opacity": "Opacitate"
     },
     "slovak": {
@@ -3344,7 +3344,7 @@
         "radar.TopRight": "Vpravo hore",
         "radar.BottomLeft": "Vľavo dole",
         "radar.BottomRight": "Vpravo dole",
-        "radar.size": "Priemer",
+        "radar.scalePercent": "Veľkosť radaru",
         "view.opacity": "Krytie"
     },
     "dutch": {
@@ -3530,7 +3530,7 @@
         "radar.TopRight": "Rechtsboven",
         "radar.BottomLeft": "Linksonder",
         "radar.BottomRight": "Rechtsonder",
-        "radar.size": "Diameter",
+        "radar.scalePercent": "Radargrootte",
         "view.opacity": "Dekking"
     },
     "norwegian": {
@@ -3716,7 +3716,7 @@
         "radar.TopRight": "Øverst til høyre",
         "radar.BottomLeft": "Nederst til venstre",
         "radar.BottomRight": "Nederst til høyre",
-        "radar.size": "Diameter",
+        "radar.scalePercent": "Radarstørrelse",
         "view.opacity": "Ugjennomsiktighet"
     },
     "portuguese-br": {
@@ -3902,7 +3902,7 @@
         "radar.TopRight": "Superior direito",
         "radar.BottomLeft": "Inferior esquerdo",
         "radar.BottomRight": "Inferior direito",
-        "radar.size": "Diâmetro",
+        "radar.scalePercent": "Tamanho do radar",
         "view.opacity": "Opacidade"
     },
     "indonesian": {
@@ -4088,7 +4088,7 @@
         "radar.TopRight": "Kanan atas",
         "radar.BottomLeft": "Kiri bawah",
         "radar.BottomRight": "Kanan bawah",
-        "radar.size": "Diameter",
+        "radar.scalePercent": "Ukuran radar",
         "view.opacity": "Opasitas"
     },
     "finnish": {
@@ -4274,7 +4274,7 @@
         "radar.TopRight": "Oikea yläkulma",
         "radar.BottomLeft": "Vasen alakulma",
         "radar.BottomRight": "Oikea alakulma",
-        "radar.size": "Halkaisija",
+        "radar.scalePercent": "Tutkan koko",
         "view.opacity": "Peittävyys"
     },
     "ukrainian": {
@@ -4460,7 +4460,7 @@
         "radar.TopRight": "Угорі праворуч",
         "radar.BottomLeft": "Унизу ліворуч",
         "radar.BottomRight": "Унизу праворуч",
-        "radar.size": "Діаметр",
+        "radar.scalePercent": "Розмір радара",
         "view.opacity": "Непрозорість"
     }
 }

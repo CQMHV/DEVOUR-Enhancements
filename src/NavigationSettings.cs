@@ -77,14 +77,15 @@ internal sealed partial class Settings
     private const Corner DefaultCorner = Corner.TopRight;
     private ConfigEntry<Corner> corner;
     private ConfigEntry<bool> north, radarDots;
-    private ConfigEntry<float> diameter, opacity, mapRadius;
+    private ConfigEntry<float> radarScale, opacity, mapRadius;
     internal float MapRadius => float.IsFinite(mapRadius.Value)
         ? Math.Clamp(MathF.Round(mapRadius.Value / 5) * 5, 5, 100) : 20;
 
     internal Corner Position => corner.Value;
     internal bool RadarDots => radarDots.Value;
     internal bool NorthUp => north.Value;
-    internal float Diameter => float.IsFinite(diameter.Value) ? Math.Clamp(diameter.Value, 140, 340) : 200;
+    internal float RadarScalePercent => float.IsFinite(radarScale.Value)
+        ? Math.Clamp(MathF.Round(radarScale.Value / 5) * 5, 25, 250) : 100;
     internal float Opacity => float.IsFinite(opacity.Value) ? Math.Clamp(opacity.Value, 30, 100) / 100 : .85f;
 
     private ConfigEntry<bool> pings, pingWalls, pingCompass, pingRadar, sharePings;
@@ -142,11 +143,11 @@ internal sealed partial class Settings
         mapRadius = config.Bind("Radar", "MapRadius", 20f,
             new ConfigDescription(string.Empty, new AcceptableValueRange<float>(5, 100)));
         entries.Add((mapRadius, Text["radar.mapRadius"]));
-        diameter = config.Bind("Radar", "Size", 200f, new ConfigDescription(string.Empty, new AcceptableValueRange<float>(140, 340)));
+        radarScale = config.Bind("Radar", "ScalePercent", 100f, new ConfigDescription(string.Empty, new AcceptableValueRange<float>(25, 250)));
         opacity = config.Bind("Radar", "Opacity", 85f, new ConfigDescription(string.Empty, new AcceptableValueRange<float>(30, 100)));
         entries.Add((corner, Text["radar.position"]));
         entries.Add((north, Text["radar.north"]));
-        entries.Add((diameter, Text["radar.size"]));
+        entries.Add((radarScale, Text["radar.scalePercent"]));
         entries.Add((opacity, Text["view.opacity"]));
     }
 
@@ -173,7 +174,8 @@ internal sealed partial class Settings
                 () => NorthUp ? 1 : 0, value => north.Value = value == 1);
             child.AddChoice(Text["radar.position"], Enum.GetValues<Corner>().Select(c => Text["radar." + c]).ToArray(),
                 (int)DefaultCorner, () => (int)Position, i => corner.Value = (Corner)i);
-            child.AddSlider(Text["radar.size"], 140, 340, 10, 200, () => Diameter, v => diameter.Value = v);
+            child.AddFormattedSlider(Text["radar.scalePercent"], 25, 250, 5, 100, () => RadarScalePercent,
+                v => radarScale.Value = v, v => $"{v:0}%");
             child.AddFormattedSlider(Text["view.opacity"], 30, 100, 5, 85, () => Opacity * 100,
                 v => opacity.Value = v, v => $"{v:0}%");
             child.AddToggle(Text["radar.dots"], false, () => RadarDots, v => radarDots.Value = v);

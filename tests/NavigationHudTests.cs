@@ -595,7 +595,7 @@ internal static class NavigationHudTests
         Tick();
         var leftRadar = MapIcons().First().rectTransform.anchoredPosition;
         check(settings.Position == Settings.Corner.TopLeft && leftRadar.x < 0 &&
-            bounds.rect.height / 2 - leftRadar.y - settings.Diameter / 2 - 24 >= SupplyBar.Bottom,
+            bounds.rect.height / 2 - leftRadar.y - settings.RadarScalePercent - 24 >= SupplyBar.Bottom,
             "a manually placed left radar keeps its heading outside the inventory quantities");
         corner.Reset();
         Tick();
@@ -617,7 +617,31 @@ internal static class NavigationHudTests
             "toggling measurement rings leaves the rim, player and target");
         rings.Reset();
         Set(Key.Compass, 0);
-        var diameter = mapBasic.Items.OfType<SliderSetting>().Single(s => s.Label.Key == "radar.size");
+        var zoom = mapBasic.Items.OfType<SliderSetting>().Single(s => s.Label.Key == "radar.scalePercent");
+        check(zoom.Count == 45 && zoom.Display(0) == "25%" && zoom.Display(zoom.Count) == "250%" &&
+            zoom.Display(zoom.Tick) == "100%", "radar size uses 5 percent increments with a 100 percent default");
+        boss.transform.position = new(5, 4, 0);
+        for (int i = 0; i <= zoom.Count; i++)
+        {
+            zoom.Change(i);
+            float factor = (25 + 5 * i) / 100f;
+            Tick();
+            var rendered = MapIcons().ToArray();
+            check(zoom.Display(i) == $"{25 + 5 * i}%" &&
+                Math.Abs(Backdrop().First().rectTransform.sizeDelta.x * NavigationBrush.Radius - 200 * factor) < .001f &&
+                Math.Abs(rendered[1].rectTransform.sizeDelta.x - 15 * factor) < .001f &&
+                Math.Abs(rendered.Last().rectTransform.sizeDelta.y - 10 * factor) < .001f,
+                "radar disc, entity icon and height arrow scale together");
+            dots.Advance();
+            Tick();
+            check(Math.Abs(MapIcons().ElementAt(1).rectTransform.sizeDelta.x - 7.5f * factor) <= 1 &&
+                Math.Abs(MapIcons().Last().rectTransform.sizeDelta.y - 10 * factor) < .001f,
+                "scaled dots stay on the pixel grid");
+            dots.Reset();
+        }
+        zoom.Reset();
+        boss.transform.position = new(5, 0, 0);
+        Tick();
         var captions = GameObject.Widgets.Where(g => g.Name == "Label" && g.activeInHierarchy &&
             g.transform.IsChildOf(map.transform)).ToArray();
         var scale = (RectTransform)captions.Single(g => g.GetComponent<Text>().text == "20" + Settings.Metres).transform;
@@ -629,9 +653,9 @@ internal static class NavigationHudTests
             Math.Abs(t.anchoredPosition.x - scale.anchoredPosition.x) * 2 >= t.sizeDelta.x + scale.sizeDelta.x ||
             Math.Abs(t.anchoredPosition.y - scale.anchoredPosition.y) * 2 >= t.sizeDelta.y + scale.sizeDelta.y;
         check(headings.Length == 4, "four moving headings and one stationary range label");
-        foreach (int size in new[] { 0, diameter.Tick, diameter.Count })
+        foreach (int size in new[] { 0, zoom.Tick, zoom.Count })
         {
-            diameter.Change(size);
+            zoom.Change(size);
             for (int quadrant = 0; quadrant < 4; quadrant++)
             {
                 for (int angle = 0; angle < 360; angle++)
@@ -645,7 +669,7 @@ internal static class NavigationHudTests
                 corner.Advance();
             }
         }
-        diameter.Reset();
+        zoom.Reset();
         player.Camera.transform.forward = new(1, 0, 0);
         corner.Advance();
         check(settings.Position == Settings.Corner.BottomLeft, "manual radar position remains independent");

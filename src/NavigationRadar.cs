@@ -13,19 +13,22 @@ internal sealed partial class NavigationHud
         var style = settings.RadarStyle;
         bool dots = settings.RadarDots;
         float alpha = settings.Opacity;
-        float diameter = Math.Min(settings.Diameter, Math.Min(height, width) * .48f / unit);
-        float radius = diameter / 2;
+        // Project everything in a 200-unit disc. Only captions keep the HUD font scale.
+        const float diameter = 200, radius = diameter / 2;
+        float hudUnit = unit;
+        unit *= settings.RadarScalePercent / 100;
+        float textRatio = hudUnit / unit;
         bool left = settings.Position is Corner.TopLeft or Corner.BottomLeft;
         bool upper = settings.Position is Corner.TopLeft or Corner.TopRight;
         float outside = detection > range ? NavigationLayout.RimPadding(radius, unit) + (dots ? 9 : 17) : 0;
-        float headingRadius = radius + outside + 17;
-        float diagonal = (headingRadius + 2) * .70710678f;
-        float inset = Math.Max(headingRadius + 15, diagonal + 31) * unit;
-        float drop = top && upper && 2 * inset > width * .215f ? 126 * unit : 0;
+        float headingRadius = radius + outside + 17 * textRatio;
+        float diagonal = (headingRadius + 2 * textRatio) * .70710678f;
+        float inset = Math.Max(headingRadius + 15 * textRatio, diagonal + 31 * textRatio) * unit;
+        float drop = top && upper && 2 * inset > width * .215f ? 126 * hudUnit : 0;
         if (left && upper) drop = Math.Max(drop, SupplyBar.Bottom);
         float x = (left ? -1 : 1) * (width / 2 - inset);
         float y = upper ? Math.Max(-height / 2 + inset, height / 2 - inset - drop) : -height / 2 + inset;
-        radar.Begin(face, monitor.m_Text.fontStyle, x, y, unit);
+        radar.Begin(face, monitor.m_Text.fontStyle, x, y, unit, hudUnit);
         var white = new Color(Ivory.r, Ivory.g, Ivory.b, alpha);
         float canvas = diameter / NavigationBrush.Radius;
         radar.Image(Glyph.Shade, 0, 0, canvas, canvas, new Color(.025f, .02f, .018f, .76f * alpha), background: true);
@@ -56,7 +59,7 @@ internal sealed partial class NavigationHud
         {
             // Keep the entire range caption outside the path of all four
             // rotating labels, even on the smallest radar in a lower corner.
-            radar.Label(metres[(int)range], (left ? 1 : -1) * (diagonal + 40), -diagonal - 20, 52, 13, white);
+            radar.Label(metres[(int)range], (left ? 1 : -1) * (diagonal + 40 * textRatio), -diagonal - 20 * textRatio, 52, 13, white);
         }
         layout.Radar(tracker.Radar, radius, range, detection, north, dots, unit);
         DrawRoutes(radius, range, detection, north, alpha, now, unit);
