@@ -39,11 +39,11 @@ internal sealed class ItemHighlights(Player player, Settings settings) : CameraE
         owner = local;
         if (collectables != HighlightMode.GameDefault)
         {
-            if (petalRevision != index.Revision)
+            if (petalRevision != index.ItemRevision)
             {
                 foreach (var t in index.Items)
                     if (t.Petal && t.Root) petals.Include(t.Root.TryCast<CollectableInteractable>(), t.Petal);
-                petalRevision = index.Revision;
+                petalRevision = index.ItemRevision;
             }
             petals.Show(origin, appliedDistance, MaxDistance, NativeMode(collectables), settings.Tint(Key.Collectables));
         }

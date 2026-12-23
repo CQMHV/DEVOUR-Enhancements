@@ -5,84 +5,6 @@ using Object = UnityEngine.Object;
 
 namespace Devour.Enhancements;
 
-// The key is the gameplay entity, never an outfit, LOD, outline or VRM renderer.
-internal sealed class WorldTarget
-{
-    internal readonly int Id;
-    internal readonly Key Kind;
-    internal readonly MonoBehaviour Root;
-    internal readonly Transform Anchor;
-    internal readonly CharacterLoader Loader;
-    internal readonly SurvivalInteractable Pickup;
-    internal readonly AmplifyOutline Petal;
-    internal readonly List<Outline> Outlines;
-    private readonly BoltEntity entity;
-    private readonly Collider body;
-    private readonly MeshRenderer petalSurface;
-    private bool attached;
-
-    internal WorldTarget(MonoBehaviour root, Key kind, BoltEntity owner, bool actor,
-        SurvivalInteractable pickup = null, AmplifyOutline petal = null)
-    {
-        Id = owner ? owner.gameObject.GetInstanceID() : root.gameObject.GetInstanceID();
-        Kind = kind;
-        Root = root;
-        Anchor = root.transform;
-        entity = owner;
-        body = root.GetComponent<Collider>();
-        attached = owner && owner.IsAttached;
-        if (kind == Key.Teammates) Loader = root.TryCast<CharacterLoader>();
-        Pickup = pickup;
-        Petal = petal;
-        if (petal) petalSurface = petal.GetComponent<MeshRenderer>();
-        if (!actor) Outlines = new();
-    }
-
-    internal bool Down => Loader && Loader.behaviour && Loader.behaviour.IsCrawling();
-    internal ulong ActorId => Kind is Key.Bosses or Key.Teammates && entity && entity.IsAttached
-        ? entity.NetworkId.PackedValue : 0;
-
-    internal Bounds Shape(Vector3 foot)
-    {
-        // The original controller remains the anchor with a VRM equipped.
-        // Ignore large interaction triggers and stale or degenerate bounds.
-        if (body && body.enabled && !body.isTrigger)
-        {
-            var box = body.bounds;
-            var size = box.size;
-            if (size.x > .02f && size.y > .02f && size.z > .02f && size.sqrMagnitude < 40 &&
-                (box.center - foot).sqrMagnitude < 9)
-                return box;
-        }
-        bool human = Kind is Key.Bosses or Key.Teammates && !Down;
-        float height = human ? 1.9f : Outlines == null ? 1.1f : .4f;
-        float width = human ? .85f : Outlines == null ? 1.2f : .5f;
-        var center = Outlines == null ? new Vector3(foot.x, foot.y + height * .5f, foot.z) : foot;
-        return new Bounds(center, new Vector3(width, height, width));
-    }
-
-    internal bool Available(NolanBehaviour local)
-    {
-        if (!Root || !Root.gameObject.activeInHierarchy) return false;
-        if (Kind == Key.Teammates)
-        {
-            var remote = Loader ? Loader.entity : null;
-            return remote && remote.IsAttached && Loader.behaviour && Loader.behaviour != local &&
-                Loader.hasLoadedOutfit && !Rules.Local(remote.HasControl, remote.IsOwner, remote.IsControlled);
-        }
-        if (entity && entity.IsAttached) attached = true;
-        else if (attached) return false;
-        if (Kind == Key.Minions && EntityLife.Gone(Root)) return false;
-        if (Kind == Key.Bosses && Root is SurvivalAzazelBehaviour boss &&
-            boss.entity && boss.entity.IsAttached && boss.state.IsHidden) return false;
-        if (Outlines == null) return true;
-        if (!Root.isActiveAndEnabled || Pickup is not null && (!Pickup || !Pickup.isActiveAndEnabled ||
-            Pickup.startingCarry || Pickup.interactObjectState?.DisableInteract == true || !Pickup.IsInteractable())) return false;
-        return Petal is null || Petal && Petal.isActiveAndEnabled && petalSurface &&
-            petalSurface.enabled && !petalSurface.forceRenderingOff;
-    }
-}
-
 internal readonly record struct EntityMask(int Bits)
 {
     private static int Bit(Key key) => 1 << (key - Key.Items);
@@ -123,24 +45,33 @@ internal sealed class EntityIndex
     internal readonly List<WorldTarget> Items = new();
     private readonly Dictionary<int, WorldTarget> known = new();
     private readonly HashSet<int> outlines = new();
-    private readonly List<(DollBehaviour Doll, Key Kind)> dolls = new();
+    private readonly List<(DollBehaviour Doll, WorldTarget Target)> dolls = new();
+    private int dollFrame;
 
-    // VRM suppresses native draw calls via forceRenderingOff, not the authored head state.
-    private static Key DollKind(DollBehaviour doll) =>
-        doll.HeadRenderers is { Length: > 0 } heads && !heads.Any(h => h && h.enabled && h.gameObject.activeInHierarchy)
-            ? Key.Minions : Key.Offerings;
-
-    private bool DollChanged()
+    private void RefreshDolls()
     {
-        foreach (var (doll, kind) in dolls)
-            if (!doll || DollKind(doll) != kind) return true;
-        return false;
+        if (dolls.Count == 0 || dollFrame == Time.frameCount) return;
+        dollFrame = Time.frameCount;
+        bool changed = false;
+        foreach (var (doll, target) in dolls)
+        {
+            if (!doll || !doll.gameObject.activeInHierarchy) continue;
+            var before = target.Kind;
+            target.ClassifyDoll(doll);
+            if (target.Kind == before) continue;
+            if (!selected.Has(target.Kind)) Actors.Remove(target);
+            else if (!selected.Has(before)) Actors.Add(target);
+            changed = true;
+        }
+        if (changed) Revision++;
     }
+
     private NolanBehaviour owner;
     private EntityMask selected;
     private int scene;
     private float nextScan;
     internal int Revision { get; private set; }
+    internal int ItemRevision { get; private set; }
 
     internal void Clear()
     {
@@ -156,12 +87,18 @@ internal sealed class EntityIndex
     internal void Update(NolanBehaviour local, EntityMask mask)
     {
         int current = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
-        if (owner == local && scene == current && selected == mask && Time.unscaledTime < nextScan && !DollChanged()) return;
+        if (owner == local && scene == current && selected == mask && Time.unscaledTime < nextScan)
+        {
+            RefreshDolls();
+            return;
+        }
         Clear();
         scene = current;
         owner = local;
         selected = mask;
         Revision++;
+        ItemRevision++;
+        dollFrame = Time.frameCount;
         nextScan = Time.unscaledTime + .75f;
         if (!local) return;
         EntityLife.Prune();
@@ -185,9 +122,17 @@ internal sealed class EntityIndex
             {
                 if (!animal) continue;
                 var doll = animal.TryCast<DollBehaviour>();
-                var kind = doll ? DollKind(doll) : Key.Offerings;
-                if (doll) dolls.Add((doll, kind));
-                if (mask.Has(kind)) Actor(animal, kind);
+                if (!doll)
+                {
+                    if (mask.Has(Key.Offerings)) Actor(animal, Key.Offerings);
+                    continue;
+                }
+                // Keep the same identity even when only one of the two modes is enabled.
+                var target = new WorldTarget(animal, Key.Offerings, animal.GetComponent<BoltEntity>(), true);
+                if (!known.TryAdd(target.Id, target)) continue;
+                target.ClassifyDoll(doll);
+                dolls.Add((doll, target));
+                if (mask.Has(target.Kind)) Actors.Add(target);
             }
         }
         if (mask.Has(Key.Offerings))
@@ -261,27 +206,4 @@ internal sealed class EntityIndex
         if (target != null && outline && outlines.Add(outline.GetInstanceID()))
             target.Outlines.Add(outline);
     }
-}
-
-// Death animations can keep their active GameObject for several seconds.
-// Do not treat a later pooled spawn of that object as a corpse.
-internal static class EntityLife
-{
-    private static readonly Dictionary<int, MonoBehaviour> dying = new();
-    internal static void End(MonoBehaviour __instance)
-    {
-        if (__instance) dying[__instance.GetInstanceID()] = __instance;
-    }
-    internal static void Begin(MonoBehaviour __instance)
-    {
-        if (__instance) dying.Remove(__instance.GetInstanceID());
-    }
-    internal static bool Gone(MonoBehaviour root) =>
-        dying.TryGetValue(root.GetInstanceID(), out var item) && item && item == root;
-    internal static void Prune()
-    {
-        foreach (var pair in dying)
-            if (!pair.Value) dying.Remove(pair.Key);
-    }
-    internal static void Clear() => dying.Clear();
 }

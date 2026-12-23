@@ -70,6 +70,7 @@ internal static class EntityTests
         targets.Update(owner, minions);
         check(targets.Actors.Single().Kind == Key.Minions && targets.Items.Count == 0, "minions discover headless doll alone");
         dollHead.enabled = true;
+        Time.frameCount++;
         targets.Update(owner, minions);
         check(targets.Actors.Count == 0, "reattachment removes minion even with offerings disabled");
         dollHead.enabled = false;
@@ -86,11 +87,23 @@ internal static class EntityTests
         looseHead.Available = false;
         dollHead.enabled = true;
         dollHead.forceRenderingOff = true;
+        Time.frameCount++;
         targets.Update(owner, both);
+        check(ReferenceEquals(targets.Items.Single(), loose), "reattachment preserves unrelated pickup index");
         body = targets.Actors.Single();
         check(!loose.Available(owner) && body.Available(owner) && body.Kind == Key.Offerings,
             "one offering after the head is installed");
         looseHead.Available = true;
+        int attachedRevision = targets.Revision;
+        int itemsRevision = targets.ItemRevision;
+        dollHead.enabled = false;
+        Time.frameCount++;
+        targets.Update(owner, both);
+        check(targets.Revision == attachedRevision + 1 && targets.Actors.Single().Kind == Key.Minions &&
+            targets.ItemRevision == itemsRevision && ReferenceEquals(targets.Actors.Single(), body) &&
+            ReferenceEquals(targets.Items.Single(), loose), "losing the head updates only the actor list");
+        targets.Update(owner, both);
+        check(targets.Revision == attachedRevision + 1, "HUD and outlines share one doll refresh");
         targets.Update(owner, new EntityMask().With(Key.Items));
         check(targets.Items.Single().Root == item && targets.Actors.Count == 0,
             "regular items never include either Carnival ritual part");
