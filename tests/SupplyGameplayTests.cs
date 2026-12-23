@@ -18,7 +18,7 @@ internal static partial class SupplyTests
     private delegate void CanInteract(ObjectInteractable item, GameObject player, ref bool result);
     private delegate void AttributeWrite(Opsive.UltimateCharacterController.Traits.Attribute target, ref float value);
     private delegate bool StartGrab<T>(T task, ref TaskStatus result);
-    private delegate void SaveHand(NolanBehaviour player, out string hand);
+    private delegate void SaveHand(NolanBehaviour player, BoltEntity victim, out string hand);
     private delegate bool Drop(string name, BoltEntity owner, bool knockout, BoltEntity attacker);
 
     internal static GameUI Interface()
@@ -399,13 +399,17 @@ internal static partial class SupplyTests
         var save = Hook<SaveHand>("NolanBehaviour.OnKnockoutEvent");
         var restore = typeof(SurvivalTools).GetMethod("ReturnHand", BindingFlags.NonPublic | BindingFlags.Static)
             .CreateDelegate<Action<NolanBehaviour, string>>();
-        save(player, out var saved);
+        save(player, stranger.entity, out var another);
+        check(another == null, "knockout events for another player cannot capture the local hand");
+        save(player, player.entity, out var saved);
         player.state.CarryObjectName = "";
         restore(player, saved);
         check(player.state.CarryObjectName == Oil, "restore the native owner hand after knockout clears it");
         player.Crawling = true;
         for (int i = 0; i < 15; i++) Tick();
-        check(drops.Count == 0 && player.state.CarryObjectName == Oil, "retain inventory throughout knockout");
+        Set(Key.KeepInventory, 0);
+        Tick();
+        check(drops.Count == 0 && player.state.CarryObjectName == Oil, "retention settings take effect on the next knockout");
         player.Crawling = false;
         Tick();
         CheckBar(3);

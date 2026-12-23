@@ -117,6 +117,7 @@ internal static partial class SurvivalTools
         requested = acknowledged = default;
         resting.Clear();
         ResetProtection();
+        knockouts.Clear();
         nextSync = fullUntil = 0;
         mismatchSince = -1;
         lastGuestStatus = null;
@@ -240,19 +241,6 @@ internal static partial class SurvivalTools
             return false;
         }
         catch (Exception e) { Report(e); return false; }
-    }
-
-    private static bool Knockout(NolanBehaviour __instance)
-    {
-        try
-        {
-            if (KeepInventory(__instance)) return false;
-            if (Authority && __instance && __instance.entity && __instance.entity.IsAttached &&
-                bags.TryGetValue(__instance.entity.NetworkId.PackedValue, out var bag) &&
-                bag.Owner == __instance) bag.BeginDrop();
-        }
-        catch (Exception e) { Report(e); }
-        return true;
     }
 
     private static bool BeforeDrop(string __2, BoltEntity __3, bool __4, BoltEntity __5)
@@ -487,6 +475,7 @@ internal static partial class SurvivalTools
         local = player;
         if (!Simulating || !Settings.PreventOfferingEscape) resting.Clear();
         if (!Available) { ResetRescue(); label.Clear(); bar.Clear(); return; }
+        UpdateKnockouts();
         SyncProtection(player);
         TickInventory(player);
         TickRescue(player);

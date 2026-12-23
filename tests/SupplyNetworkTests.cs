@@ -148,6 +148,16 @@ internal static partial class SupplyTests
         Tick(owner);
         check(InGameHelpers.Drops.Count == 0 && Last()[0].Name == Pig && Last().Revision == snapshot.Revision &&
             BoltNetwork.Destroyed.Count == 0, "neither a stale settings packet nor a hand command can reduce capacity");
+        Send(protect with { Item = (ulong)ProtectionFlags.Keep });
+        other.Crawling = true;
+        Tick(owner);
+        Tick(owner, 6.1f);
+        Send(protect with { Item = 0 });
+        Tick(owner);
+        check(InGameHelpers.Drops.Count == 0 && Last()[0].Name == Pig,
+            "no setting refresh or opt-out can start draining an already retained backpack");
+        other.Crawling = false;
+        Tick(owner);
         var pickup = request with { Action = SupplyRequest.Pickup, Item = 411, Revision = snapshot.Revision };
         Physics.Obstacle = _ => new BoxCollider();
         Send(pickup);
