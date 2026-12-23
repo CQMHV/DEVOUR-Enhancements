@@ -403,12 +403,27 @@ internal static partial class SupplyTests
             Widget(2, "Item").GetComponent<UnityEngine.UI.Image>().sprite == other.gameUI.heldItemGasolineIcon.GetComponent<UnityEngine.UI.Image>().sprite &&
             ((RectTransform)other.gameUI.heldItemCanvasGroup.transform).anchoredPosition == new Vector2(15, -15),
             "guest sees just the two stored cans, without moving the hand");
+        var prompt = new GameObject("message", typeof(RectTransform));
+        var monitor = prompt.AddComponent<Opsive.UltimateCharacterController.UI.SurvivalMessageMonitor>();
+        var group = other.gameUI.messageMonitorCanvasGroup = prompt.AddComponent<CanvasGroup>();
+        group.Component = monitor;
+        monitor.m_Ability = new() { IsActive = true };
+        monitor.m_LongInteractIcon = prompt.AddComponent<UnityEngine.UI.Image>();
+        monitor.m_LongInteractIcon.fillAmount = 1;
+        int beforeLongAction = server.Sent.Count;
         Input.Digit = KeyCode.Alpha2;
         Tick(other);
+        monitor.m_Ability.IsActive = false;
+        other.devourInput.Held = true;
+        Tick(other);
+        check(server.Sent.Count == beforeLongAction, "real long interactions still prevent slot changes");
+        other.devourInput.Held = false;
+        Tick(other);
         Input.Digit = KeyCode.None;
+        other.gameUI.messageMonitorCanvasGroup = null;
         check(other.state.CarryObjectName == Pig && SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var next) &&
             next.Action == SupplyRequest.Select && next.Item == 1 && next.Revision > 0,
-            "client sends selection without directly changing state");
+            "a stale filled icon cannot block guest selection or change the hand without approval");
         var reply = server.Sent.Last();
         receive(stranger, reply);
         check(other.state.CarryObjectName == Pig, "foreign approval ignored");

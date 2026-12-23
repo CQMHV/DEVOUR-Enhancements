@@ -191,6 +191,8 @@ namespace Opsive.UltimateCharacterController.UI
     internal class SurvivalMessageMonitor : MonoBehaviour
     {
         public UnityEngine.UI.Image m_LongInteractIcon, m_LongInteractIconBG;
+        public Character.Abilities.Ability m_Ability;
+        public bool IsLongInteractAbility(Character.Abilities.Ability ability) => ability == m_Ability;
         public UnityEngine.UI.Text m_Text;
     }
 }

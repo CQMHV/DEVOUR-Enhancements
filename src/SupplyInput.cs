@@ -25,6 +25,17 @@ internal static partial class SurvivalTools
         return true;
     }
 
+    // The message icon can retain a filled image after a long action fades.
+    // Check the active ability and its input instead of the rendered pixels.
+    private static bool LongInteraction(NolanBehaviour player)
+    {
+        var group = player.gameUI?.messageMonitorCanvasGroup;
+        var monitor = group ? group.GetComponent<SurvivalMessageMonitor>() : null;
+        if (!monitor || monitor.m_Ability is not { } ability || !monitor.IsLongInteractAbility(ability)) return false;
+        var input = player.devourInput;
+        return ability.IsActive || input && input.GetButton("Action") && input.GetButtonDownProgress("Action") > 0;
+    }
+
     private static void TickInventory(NolanBehaviour player)
     {
         ulong id = player && player.entity && player.entity.IsAttached ? player.entity.NetworkId.PackedValue : 0;
@@ -103,19 +114,13 @@ internal static partial class SurvivalTools
                 if (slot < 0 && !allowDrop && view.Destination(limits) < 0) fullUntil = Time.unscaledTime + 1.5f;
             }
             if (slot >= 0 && slot < limits.Slots && view[slot].Name != view.Hand &&
-                view.MatchesHand(player.state.CarryObjectName) && SwitchingAllowed(player))
+                view.MatchesHand(player.state.CarryObjectName) && SwitchingAllowed(player) && !LongInteraction(player))
             {
-                var group = player.gameUI.messageMonitorCanvasGroup;
-                var monitor = group ? group.GetComponent<SurvivalMessageMonitor>() : null;
-                var progress = monitor?.m_LongInteractIcon;
-                if (!progress || !progress.isActiveAndEnabled || progress.fillAmount <= 0)
+                if (!allowDrop && view[slot].Count > 0 && view.Destination(limits, slot) < 0) fullUntil = Time.unscaledTime + 1.5f;
+                else
                 {
-                    if (!allowDrop && view[slot].Count > 0 && view.Destination(limits, slot) < 0) fullUntil = Time.unscaledTime + 1.5f;
-                    else
-                    {
-                        fullUntil = 0;
-                        Request(SupplyRequest.Select, (ulong)slot);
-                    }
+                    fullUntil = 0;
+                    Request(SupplyRequest.Select, (ulong)slot);
                 }
             }
         }
