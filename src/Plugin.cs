@@ -5,7 +5,6 @@ using BepInEx.Unity.IL2CPP;
 using Devour.LocalizationAPI;
 using Devour.ModSettingsMenu;
 using HarmonyLib;
-using Photon.Bolt;
 using Opsive.UltimateCharacterController.Character;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -116,20 +115,13 @@ public sealed class Plugin : BasePlugin
 public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
 {
     private Player player;
-    private Beam beam;
-    private ItemHighlights items;
-    private ActorHighlights actors;
-    private Effects effects;
-    private TonePass tone;
-    private bool toneFailed;
-    private ProgressHud progress;
-    private NavigationHud navigation;
-    private bool navigationFailed;
-    private bool stopped, effectsFailed, beamFailed, playerFailed, itemsFailed, actorsFailed, progressFailed;
+    private ClientFeatures features;
+    private bool stopped, playerFailed;
 
     private void Update()
     {
         if (stopped) return;
+        features ??= new ClientFeatures();
         Plugin.Options.PollRules(Time.unscaledTime);
         if (!playerFailed)
         {
@@ -140,14 +132,9 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
             }
             catch (Exception e)
             {
-                playerFailed = beamFailed = true;
+                playerFailed = true;
                 Plugin.LogError(e);
-                beam?.Dispose();
-                beam = null;
-                items?.Dispose();
-                items = null;
-                actors?.Dispose();
-                actors = null;
+                features.StopPlayerFeatures();
                 player?.Release();
             }
         }
@@ -155,181 +142,16 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
         catch (Exception e) { SurvivalTools.Report(e); }
         try { SurvivalTools.Tick(player?.Owner); }
         catch (Exception e) { SurvivalTools.Report(e); }
-        if (!beamFailed)
-        {
-            try
-            {
-                beam ??= new Beam(player, Plugin.Options);
-                beam.Restore();
-            }
-            catch (Exception e)
-            {
-                beamFailed = true;
-                Plugin.LogError(e);
-                beam?.Dispose();
-                beam = null;
-            }
-        }
-        if (!playerFailed && !itemsFailed)
-        {
-            try
-            {
-                if (Plugin.Options.AnyItems && player.Owner)
-                {
-                    items ??= new ItemHighlights(player, Plugin.Options);
-                    items.Restore();
-                }
-                else if (items != null)
-                {
-                    items.Dispose();
-                    items = null;
-                }
-            }
-            catch (Exception e)
-            {
-                itemsFailed = true;
-                Plugin.LogError(e);
-                items?.Dispose();
-                items = null;
-            }
-        }
-        if (!playerFailed && !actorsFailed)
-        {
-            try
-            {
-                if (Plugin.Options.AnyActors && player.Owner)
-                {
-                    actors ??= new ActorHighlights(player, Plugin.Options);
-                    actors.Restore();
-                }
-                else if (actors != null)
-                {
-                    actors.Dispose();
-                    actors = null;
-                }
-            }
-            catch (Exception e)
-            {
-                actorsFailed = true;
-                Plugin.LogError(e);
-                actors?.Dispose();
-                actors = null;
-            }
-        }
-        if (!navigationFailed)
-        {
-            try
-            {
-                bool serving = (navigation != null || player?.Owner) && BoltNetwork.IsRunning &&
-                    BoltNetwork.IsServer && !BoltNetwork.IsSinglePlayer;
-                if (!playerFailed && (serving || player.Owner && (Plugin.Options.CenterAllowed || Plugin.Options.Flag(Key.Compass) ||
-                    Plugin.Options.Flag(Key.Radar) || Plugin.Options.Pings || Plugin.Options.SceneEnabled)))
-                {
-                    navigation ??= new NavigationHud(player, Plugin.Options);
-                    navigation.Tick();
-                }
-                else if (navigation != null)
-                {
-                    navigation.Dispose();
-                    navigation = null;
-                }
-            }
-            catch (Exception e)
-            {
-                navigationFailed = true;
-                Plugin.LogError(e);
-                navigation?.Dispose();
-                navigation = null;
-            }
-        }
-        if (!progressFailed)
-        {
-            try
-            {
-                // Guests also report their injury while their own HUD is off.
-                bool serving = BoltNetwork.IsRunning && !BoltNetwork.IsSinglePlayer &&
-                    (player?.Owner || (progress != null && BoltNetwork.IsServer));
-                bool show = !playerFailed && (serving || (player.Owner && Plugin.Options.AnyProgress));
-                if (progress != null && (!show || (!serving && progress.Owner != player.Owner)))
-                {
-                    progress.Dispose();
-                    progress = null;
-                }
-                if (show)
-                {
-                    progress ??= new ProgressHud(player, Plugin.Options);
-                    progress.Tick();
-                }
-            }
-            catch (Exception e)
-            {
-                progressFailed = true;
-                Plugin.LogError(e);
-                progress?.Dispose();
-                progress = null;
-            }
-        }
-        if (!toneFailed)
-        {
-            try
-            {
-                if (Plugin.Options.AnyTone)
-                {
-                    tone ??= new TonePass(player, Plugin.Options);
-                    tone.Restore();
-                }
-                else if (tone != null)
-                {
-                    tone.Dispose();
-                    tone = null;
-                }
-            }
-            catch (Exception e)
-            {
-                toneFailed = true;
-                Plugin.LogError(e);
-                tone?.Dispose();
-                tone = null;
-            }
-        }
-        if (!effectsFailed)
-        {
-            try
-            {
-                if (Plugin.Options.AnyEffects)
-                {
-                    effects ??= new Effects(player, Plugin.Options);
-                    effects.Restore();
-                }
-                else
-                {
-                    effects?.Dispose();
-                    effects = null;
-                }
-            }
-            catch (Exception e)
-            {
-                effectsFailed = true;
-                Plugin.LogError(e);
-                effects?.Dispose();
-                effects = null;
-            }
-        }
+        features.Tick(player, Plugin.Options, playerFailed);
     }
 
     private void OnDestroy()
     {
         if (stopped) return;
         stopped = true;
-        tone?.Dispose();
+        features?.Dispose();
         PerkLoadout.Clear();
         SurvivalTools.Reset();
-        progress?.Dispose();
-        navigation?.Dispose();
-        actors?.Dispose();
-        items?.Dispose();
-        beam?.Dispose();
-        effects?.Dispose();
         player?.Release();
     }
 }

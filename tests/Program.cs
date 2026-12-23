@@ -518,6 +518,19 @@ RuleTests.Run(settings, mod, Check);
 ProgressTests.Run(player, settings, entity, Check);
 Check(Camera.onPreCull == null && Camera.onPostRender == null && Camera.onPreRender == null, "all render callbacks detached");
 
+using (var features = new ClientFeatures())
+{
+    features.Tick(player, settings, false);
+    features.Tick(player, settings, false);
+    Check(Camera.onPreCull != null, "runtime attaches camera callbacks");
+    features.StopPlayerFeatures();
+    features.StopPlayerFeatures();
+    features.Tick(player, settings, false);
+    Check(Camera.onPreCull != null, "runtime reattaches after player cleanup");
+}
+Check(Camera.onPreCull == null && Camera.onPostRender == null && Camera.onPreRender == null,
+    "runtime releases all callbacks after repeated activation");
+
 const UnityEngine.Rendering.CameraEvent earlyTone = UnityEngine.Rendering.CameraEvent.AfterForwardAlpha;
 const UnityEngine.Rendering.CameraEvent lateTone = UnityEngine.Rendering.CameraEvent.AfterImageEffects;
 UnityEngine.Rendering.CommandBuffer toneBuffer, hdrBuffer;
