@@ -7,7 +7,7 @@ namespace Devour.Enhancements;
 internal readonly record struct SupplyRequest(byte Action, ulong Player, ulong Item, SupplyLimits Limits,
     bool Rescue, uint Revision, bool DropOnSwitch = false)
 {
-    internal const byte Pickup = 1, Hold = 2, Sync = 3, Select = 4;
+    internal const byte Pickup = 1, Hold = 2, Sync = 3, Select = 4, Protection = 5;
     internal const int Size = 28;
     private const uint Magic = 0x04505553; // SUP4
 
@@ -34,7 +34,7 @@ internal readonly record struct SupplyRequest(byte Action, ulong Player, ulong I
         ulong item = BinaryPrimitives.ReadUInt64LittleEndian(data[13..]);
         uint revision = BinaryPrimitives.ReadUInt32LittleEndian(data[24..]);
         byte action = data[4];
-        if (!limits.Valid || player == 0 || action is < Pickup or > Select ||
+        if (!limits.Valid || player == 0 || action is < Pickup or > Protection || action == Protection && item > 1 ||
             action == Pickup && item == 0 || action == Sync && item != 0 ||
             action == Select && item >= (ulong)limits.Slots) return false;
         request = new(action, player, item, limits, (data[23] & 1) != 0, revision, (data[23] & 2) != 0);

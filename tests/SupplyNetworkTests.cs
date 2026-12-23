@@ -57,6 +57,23 @@ internal static partial class SupplyTests
         check(host[Key.Stack] == 1 && host[Key.Slots] == 0 &&
             host.Allowed(Key.Stack, 21) == 21 && host.Allowed(Key.Slots, 10) == 10,
             "one-slot host allows ten guest slots and unlimited stacks");
+        var protect = request with { Action = SupplyRequest.Protection, Item = 1 };
+        var policy = (ConfigEntry<Policy>)config.Entries[("HostRules", "InstantImmunity")];
+        Send(protect, stranger);
+        check(!SurvivalTools.ImmuneToInstant(other), "only the controlling peer can opt in");
+        Send(protect);
+        check(SurvivalTools.ImmuneToInstant(other) && !SurvivalTools.ImmuneToInstant(owner), "independent guest immunity");
+        policy.Value = Policy.Disabled;
+        check(!SurvivalTools.ImmuneToInstant(other), "host restriction takes effect immediately");
+        policy.Value = Policy.Free;
+        other.entity.Source = stranger;
+        check(!SurvivalTools.ImmuneToInstant(other), "protection cannot transfer to another peer");
+        other.entity.Source = peer;
+        Send(protect with { Item = 0 });
+        check(!SurvivalTools.ImmuneToInstant(other), "guest cancels immunity");
+        Send(protect);
+        Tick(owner, 7);
+        check(!SurvivalTools.ImmuneToInstant(other), "stale guest protection expires");
         other.entity.Source = null;
         Send(request);
         other.entity.Source = peer;
@@ -341,6 +358,17 @@ internal static partial class SupplyTests
         check(SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var stop) && stop.Action == SupplyRequest.Hold &&
             stop.Item == 0, "guest release cancels the hold");
         other.Crawling = false;
+        guest.Set(Option.All[(int)Key.Slots], 0);
+        guest.Set(Option.All[(int)Key.Stack], 1);
+        Tick(other);
+        guest.Set(Option.All[(int)Key.InstantImmunity], 1);
+        Tick(other);
+        check(SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var enable) &&
+            enable.Action == SupplyRequest.Protection && enable.Item == 1, "guest without backpack requests immunity");
+        guest.Set(Option.All[(int)Key.InstantImmunity], 0);
+        Tick(other);
+        check(SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var disable) &&
+            disable.Action == SupplyRequest.Protection && disable.Item == 0, "guest cancels without a backpack");
         client.CurrentRoom = null;
         guest.PollRules(3);
         Tick(other);

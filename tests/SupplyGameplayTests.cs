@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using System.Reflection;
+using BehaviorDesigner.Runtime.Tasks.UltimateCharacterController;
+using TaskStatus = BehaviorDesigner.Runtime.Tasks.TaskStatus;
 using BepInEx.Configuration;
 using Devour.Enhancements;
 using Devour.LocalizationAPI;
@@ -13,6 +15,8 @@ using Object = UnityEngine.Object;
 internal static partial class SupplyTests
 {
     private delegate void CanInteract(ObjectInteractable item, GameObject player, ref bool result);
+    private delegate void AttributeWrite(Opsive.UltimateCharacterController.Traits.Attribute target, ref float value);
+    private delegate bool StartGrab<T>(T task, ref TaskStatus result);
     private delegate bool Drop(string name, BoltEntity owner, bool knockout, BoltEntity attacker);
 
     internal static GameUI Interface()
@@ -80,7 +84,6 @@ internal static partial class SupplyTests
         void Set(Key key, int n) => settings.Set(Option.All[(int)key], n);
         var hooks = new Harmony();
         SurvivalTools.Install(hooks);
-        check(!hooks.Hooks.ContainsKey("NolanBehaviour.OnPoisonDamage"), "damage toggle never skips native hit reactions");
         T Hook<T>(string name) where T : Delegate
         {
             var method = hooks.Hooks[name];
@@ -173,6 +176,56 @@ internal static partial class SupplyTests
         }
         player.state.CarryObjectName = Pig;
         Tick();
+        check(!hooks.Hooks.ContainsKey("NolanBehaviour.OnPoisonDamage"), "damage toggle never skips native hit reactions");
+        var write = Hook<AttributeWrite>("Attribute.set_Value");
+        var bossGrab = Hook<StartGrab<StartStopKnockoutAbility>>("StartStopKnockoutAbility.OnUpdate");
+        var demonGrab = Hook<StartGrab<StartStopDemonKnockoutAbility>>("StartStopDemonKnockoutAbility.OnUpdate");
+        var boxHit = Hook<Func<Collider, bool>>("KnockoutBox.OnTriggerEnter");
+        var lumpHit = Hook<Func<Collider, bool>>("ManorLumpController.OnTriggerEnter");
+        var explosion = Hook<Func<NolanBehaviour, GameObject, bool>>("NolanBehaviour.OnExplode");
+        player.gameObject.Component = player;
+        var hitbox = new Collider { gameObject = player.gameObject };
+        var task = new StartStopDemonKnockoutAbility();
+        task.m_ChasedPlayer.Value = player.gameObject;
+        var bomb = new GameObject("box");
+        var stranger = Character(404, player.m_Survival);
+        stranger.gameObject.Component = stranger;
+        var trap = new KnockoutBox { playersInsideTrigger = { player.gameObject, stranger.gameObject } };
+        player.poisonAttribute.Value = 55;
+        foreach (bool gradual in new[] { false, true })
+        foreach (bool instant in new[] { false, true })
+        foreach (bool slow in new[] { false, true })
+        {
+            Set(Key.NonInstantImmunity, gradual ? 1 : 0);
+            Set(Key.InstantImmunity, instant ? 1 : 0);
+            Set(Key.SlowImmunity, slow ? 1 : 0);
+            float damage = 105, healing = 20, foreign = 100;
+            write(player.poisonAttribute, ref damage);
+            write(player.poisonAttribute, ref healing);
+            write(stranger.poisonAttribute, ref foreign);
+            check(damage == (gradual ? 55 : 105) && healing == 20 && foreign == 100, "gradual damage independent of lethal hits and slow");
+            var status = TaskStatus.Running;
+            task.m_Start.Value = true;
+            check(bossGrab(task, ref status) == !instant && status == (instant ? TaskStatus.Failure : TaskStatus.Running),
+                "reject the targeted boss grab before knockout begins");
+            check(demonGrab(task, ref status) == !instant, "demon knockout follows instant toggle");
+            task.m_Start.Value = false;
+            check(bossGrab(task, ref status) && demonGrab(task, ref status), "never prevent stop tasks");
+            check(boxHit(hitbox) == !instant && lumpHit(hitbox) == !instant, "trap and lump follow instant toggle");
+            bomb.transform.position = player.transform.position;
+            check(explosion(player, bomb) == !instant, "close explosion knockout");
+            bomb.transform.position += new Vector3(3,0,0);
+            check(explosion(player, bomb), "outer explosion damage remains a native hit");
+            SurvivalTools.BeforeAltar(trap, out var savedOccupants);
+            check(trap.playersInsideTrigger.Count == (instant ? 1 : 2) && trap.playersInsideTrigger.Contains(stranger.gameObject),
+                "altar only excludes protected occupants");
+            SurvivalTools.AfterAltar(trap, savedOccupants);
+            check(trap.playersInsideTrigger.Count == 2, "restore trigger membership");
+        }
+        player.poisonAttribute.Value = 0;
+        Set(Key.NonInstantImmunity, 0);
+        Set(Key.InstantImmunity, 0);
+        Set(Key.SlowImmunity, 0);
         Input.Digit = KeyCode.Alpha1;
         check(emote(shortcut) && SupplyBar.Bottom == 0, "one slot preserves native input and native UI");
         Input.Digit = KeyCode.None;

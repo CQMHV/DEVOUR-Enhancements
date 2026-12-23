@@ -124,8 +124,22 @@ internal class DevourInput : MonoBehaviour
     public bool GetButton(string key) => key == "Change Speeds" ? SprintHeld : key == "Action" && Held;
 }
 
+internal class KnockoutBox : MonoBehaviour
+{
+    public Il2CppSystem.Collections.Generic.List<GameObject> playersInsideTrigger = new();
+}
+namespace BehaviorDesigner.Runtime.Tasks.UltimateCharacterController
+{
+    internal class StartStopKnockoutAbility
+    {
+        public SharedBool m_Start = new();
+        public AttributeValue<GameObject> m_ChasedPlayer = new();
+    }
+    internal class StartStopDemonKnockoutAbility : StartStopKnockoutAbility { }
+}
 internal partial class NolanBehaviour
 {
+    public float explosionKnockoutRadius = 2;
     public GameObject gameObject => transform.gameObject;
     public GameObject cameraAnchor { get; set; } = new("CameraAnchor");
     public Collider Body { get; } = new Collider();

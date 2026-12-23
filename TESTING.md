@@ -2,6 +2,11 @@
 
 Run the Release builds and tests in the [build guide](README.md#build-and-test). The tests use simulated scenes and Photon peers. They do not exercise the native renderer, actual map colliders or a live lobby.
 
+## Damage immunity
+
+- [x] Exercise all eight combinations of accumulated damage, instant knockout and slowdown immunity. Check owner validation, host restrictions, cancellation and expiry with no backpack.
+- [ ] Compare movement speed on the same poison hit with only non-instant immunity enabled, then with slowdown immunity too. Verify hit reactions and recovery. Test host and guest separately with a chasing boss, a hiding spot, a Manor lump, a lethal trigger and both explosion ranges. Confirm that the other player remains vulnerable.
+
 ## Scene camera checks
 
 - [x] Use the active crawl ability and knockout input lock independently. Render the execution and downed cameras in one frame and check both possible ending policies before the actor is assigned.

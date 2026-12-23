@@ -58,6 +58,7 @@ internal static partial class SurvivalTools
         hooks.Patch(AccessTools.DeclaredMethod(typeof(Attribute), "UpdateValue"),
             prefix: new HarmonyMethod(typeof(SurvivalTools), nameof(BeforeDrain)),
             finalizer: new HarmonyMethod(typeof(SurvivalTools), nameof(AfterDrain)));
+        InstallDamage(hooks);
         Prefix(typeof(SurvivalInteractable), "Interact", nameof(Interact));
         After(typeof(SurvivalInteractable), "CanInteract", nameof(CanInteract));
         After(typeof(SurvivalMetadataInteractable), "CanInteract", nameof(CanInteract));
@@ -110,6 +111,7 @@ internal static partial class SurvivalTools
         viewer = 0;
         requested = default;
         resting.Clear();
+        ResetProtection();
         nextSync = fullUntil = 0;
         mismatchSince = -1;
         lastGuestStatus = null;
@@ -320,7 +322,9 @@ internal static partial class SurvivalTools
                 return;
             }
             var player = entity.GetComponent<NolanBehaviour>();
-            if (player && player != local) Handle(player, __0, request);
+            if (player && player != local && request.Action == SupplyRequest.Protection)
+                ReceiveProtection(player, __0, request.Item != 0);
+            else if (player && player != local) Handle(player, __0, request);
             else TraceSupply("host missing remote player");
         }
         catch (Exception e) { Report(e); }
@@ -483,6 +487,7 @@ internal static partial class SurvivalTools
         local = player;
         if (!Simulating || !Settings.PreventOfferingEscape) resting.Clear();
         if (!Available) { label.Clear(); bar.Clear(); return; }
+        SyncProtection(player);
         TickInventory(player);
         if (!player || !player.entity || !player.entity.IsAttached || !player.gameUI || player.gameUI.UIOpen())
         {
