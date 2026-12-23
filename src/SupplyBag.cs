@@ -10,9 +10,12 @@ internal static partial class SurvivalTools
     private static SupplyLimits Personal => new((int)Settings[Key.Stack], (int)Settings[Key.Slots]);
 
     private static bool SwitchingAllowed(NolanBehaviour player) =>
+        HandAvailable(player) && string.IsNullOrEmpty(player.pendingCarryObjectNameHost);
+
+    private static bool HandAvailable(NolanBehaviour player) =>
         ProgressSource.Ready(player) && player.purgatoryState?.Active != true && !player.IsBeingHeld() &&
         !player.IsHiding() && !player.IsPlacingObject() && !player.emoteStateActive && !player.isUsingSpade &&
-        !player.pendingPlopObject && string.IsNullOrEmpty(player.pendingCarryObjectNameHost) &&
+        !player.pendingPlopObject &&
         player.dropObjectAbility?.IsActive != true && !player.state.Reviving &&
         (!player.survivalPlopLongInteractable || !player.survivalPlopLongInteractable.IsInteracting(player)) &&
         (!player.manorFountainInteractable || !player.manorFountainInteractable.IsInteracting(player)) &&
@@ -23,7 +26,8 @@ internal static partial class SurvivalTools
         internal readonly NolanBehaviour Owner = owner;
         internal readonly BoltConnection Peer = peer;
         internal readonly SupplyInventory Pack = new();
-        internal SupplyLimits Requested = new(1, 0);
+        private SupplyLimits requestedLimits = new(1, 0);
+        private uint lastSync, lastAction;
         internal bool Releasing => releasing;
         private Vector3 position = owner.transform.position;
         private int reserved;
@@ -34,21 +38,104 @@ internal static partial class SurvivalTools
         private bool releasing;
 
         private SupplyLimits Limits => Peer == null ? Personal : new(
-            (int)Settings.Allowed(Key.Stack, Requested.Stack), (int)Settings.Allowed(Key.Slots, Requested.Slots));
+            (int)Settings.Allowed(Key.Stack, requestedLimits.Stack), (int)Settings.Allowed(Key.Slots, requestedLimits.Slots));
 
         private bool Attached => Owner && OwnsPlayer(Owner.entity, Peer) && Owner.entity.NetworkId.PackedValue == id;
         private SupplyRequest approved;
+        private bool applied;
         private string expected;
         private float deadline;
+        private string pendingNative, pendingHand;
+        private float nativeSince;
+
+        // OnCarryObjectName normally clears the host flag. A pickup followed
+        // by use/drop between Bolt updates can leave the replicated name
+        // unchanged, so the host never receives that callback.
+        private void ObserveNativePickup(bool ready, string held)
+        {
+            string pending = ready && Peer != null && (requestedLimits.Enabled || outgoing != null) &&
+                approved == default ? Owner.pendingCarryObjectNameHost : null;
+            if (string.IsNullOrEmpty(pending) || SupplyItem.Identify(pending) == SupplyKind.None ||
+                !HandAvailable(Owner))
+            {
+                pendingNative = pendingHand = null;
+                return;
+            }
+            if (pendingNative == pending && pendingHand == held) return;
+            pendingNative = pending;
+            pendingHand = held;
+            nativeSince = Time.unscaledTime;
+        }
+
+        private bool ReconcileNativePickup(SupplyRequest frame, float age)
+        {
+            // Time alone is never proof. Require a fresh, owner-authenticated
+            // observation made after the same hand and flag stayed unchanged.
+            if (pendingNative == null || approved != default || !Attached ||
+                Time.unscaledTime - age - nativeSince < SupplyRequest.Window ||
+                Owner.pendingCarryObjectNameHost != pendingNative || Owner.state.CarryObjectName != pendingHand ||
+                !HandAvailable(Owner)) return false;
+            bool agreed = string.IsNullOrEmpty(pendingHand) ? frame.Hand == HandObservation.Empty :
+                frame.Hand == HandObservation.MatchesSnapshot && frame.Revision == Pack.Revision &&
+                Pack.MatchesHand(pendingHand);
+            if (!agreed) return false;
+            Owner.pendingCarryObjectNameHost = null;
+            pendingNative = pendingHand = null;
+            TraceSupply("host reconciled unchanged native pickup with owner");
+            return true;
+        }
+
+        // Settings and hand transactions are independent streams. In particular,
+        // a delayed pickup must never shrink a bag or undo a capacity change.
+        internal bool Prepare(SupplyRequest frame)
+        {
+            if (frame.Action == SupplyRequest.Sync)
+            {
+                if (RoomClock.Newer(frame.Sequence, lastSync))
+                {
+                    lastSync = frame.Sequence;
+                    if (RoomClock.TryNow(out int stamp) &&
+                        RoomClock.TryAge(frame.SentAt, stamp, out float elapsed, SupplyRequest.WindowMs))
+                        ReconcileNativePickup(frame, elapsed);
+                    requestedLimits = frame.Limits;
+                }
+                Update(true);
+                return false;
+            }
+            if (Peer == null) return true;
+            if (approved != default) return false;
+            if (RoomClock.Newer(frame.Sequence, lastAction))
+            {
+                lastAction = frame.Sequence;
+                if (lastSync != 0 && frame.Limits == requestedLimits && RoomClock.TryNow(out int now) &&
+                    RoomClock.TryAge(frame.SentAt, now, out float age, SupplyRequest.WindowMs))
+                {
+                    if (ReconcileNativePickup(frame, age)) Update();
+                    deadline = Time.unscaledTime + (SupplyRequest.Window - age);
+                    return true;
+                }
+            }
+            Notify(true);
+            return false;
+        }
 
         private void Approve(SupplyRequest frame, string name, int destination)
         {
             approved = frame;
             expected = name;
             reserved = destination;
-            deadline = Time.unscaledTime + 5;
             Peer.StreamBytes(channel, new Il2CppStructArray<byte>(frame.Encode()));
             TraceSupply($"host approved hand action={frame.Action}");
+        }
+
+        internal void ConfirmApplied(SupplyRequest proof)
+        {
+            // A one-shot owner receipt is useful only when a second hand
+            // change overtook the first. It can only settle an existing grant.
+            if (approved == default || proof != (approved with { Action = SupplyRequest.Applied }) ||
+                !Attached || Time.unscaledTime >= deadline) return;
+            applied = true;
+            Update(true);
         }
 
         // The guest owns the player state. Keep stock reserved until Bolt
@@ -57,7 +144,7 @@ internal static partial class SurvivalTools
         {
             if (approved == default) return true;
             bool pickup = approved.Action == SupplyRequest.Pickup;
-            if (attached && (string.IsNullOrEmpty(held) ? null : held) == expected)
+            if (attached && (applied || (string.IsNullOrEmpty(held) ? null : held) == expected))
             {
                 if (reserved < 0)
                 {
@@ -70,12 +157,13 @@ internal static partial class SurvivalTools
             }
             else
             {
-                if (ready && Pack.MatchesHand(held) && Time.unscaledTime < deadline) return false;
+                if (ready && Time.unscaledTime < deadline) return false;
                 if (pickup && !Spawn(expected, attached, ready)) return false;
                 sent = 0;
                 TraceSupply("host cancelled unconfirmed hand");
             }
             approved = default;
+            applied = false;
             expected = null;
             return true;
         }
@@ -83,7 +171,7 @@ internal static partial class SurvivalTools
         internal void Notify(bool force = false)
         {
             if (Peer == null || approved != default || !force && sent == Pack.Revision || !Attached || outgoing != null) return;
-            Peer.StreamBytes(channel, new Il2CppStructArray<byte>(SupplySnapshot.Encode(id, Pack)));
+            Peer.StreamBytes(channel, new Il2CppStructArray<byte>(SupplySnapshot.Encode(id, Pack, lastAction, requestedLimits)));
             TraceSupply($"host snapshot sent used={Pack.Used} stack={Limits.Stack} slots={Limits.Slots}");
             sent = Pack.Revision;
         }
@@ -100,6 +188,7 @@ internal static partial class SurvivalTools
             if (Pack.Hand != previous || (reserved = Pack.Destination(Limits)) < 0) return false;
             outgoing = previous;
             incoming = next;
+            pendingNative = pendingHand = null;
             return true;
         }
 
@@ -199,13 +288,14 @@ internal static partial class SurvivalTools
             var limits = Limits;
             string held = attached ? Owner.state.CarryObjectName : null;
             if (!ResolveApproval(attached, ready, held)) return true;
+            ObserveNativePickup(ready, held);
             if (outgoing != null)
             {
                 // Identical animals have the same Bolt name. The accepted
                 // native pickup still represents a second physical object.
                 bool identical = incoming == outgoing;
                 if (ready && !identical && (held == outgoing || string.IsNullOrEmpty(held)) &&
-                    !string.IsNullOrEmpty(Owner.pendingCarryObjectNameHost)) return true;
+                    Owner.pendingCarryObjectNameHost == incoming) return true;
                 if (identical || held != outgoing) Pack.Exchange(held, reserved);
                 // No Bolt property change means OnCarryObjectName cannot
                 // clear the host lock for a second animal with the same name.

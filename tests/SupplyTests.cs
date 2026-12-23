@@ -26,8 +26,9 @@ internal static partial class SupplyTests
         pack.Exchange(pack[2].Name, 2, 2);
         pack.Observe("Egg-Clean-2");
         check(pack[2].Name == "Egg-Clean-1" && pack.Hand == "Egg-Clean-2", "clean only the held egg");
-        var snapshot = SupplySnapshot.Encode(7, pack);
-        check(SupplySnapshot.TryRead(snapshot, 7, 0, out var restored) && restored[0] == restored[1] &&
+        var snapshot = SupplySnapshot.Encode(7, pack, 17, Three);
+        check(SupplySnapshot.TryRead(snapshot, 7, 0, out var restored, out var receipt) && receipt == (17u, Three) &&
+            restored[0] == restored[1] &&
             restored.Hand == pack.Hand && restored.Cursor == 2, "duplicate animals survive network roundtrip");
         check(pack.Next(1, Three) == 0 && pack.Next(-1, Three) == 1, "skip hand, wrap both ways");
         pack.Observe("");
@@ -79,19 +80,24 @@ internal static partial class SupplyTests
             for (int i = 0; i < 500; i++) inventory.Exchange(Kit, inventory.Destination(limits));
             check(inventory.CanStack(Kit, limits), "unlimited stack");
             inventory.Exchange(name, inventory.Destination(limits, 0), 0);
-            var state = SupplySnapshot.Encode(12, inventory);
-            check(SupplySnapshot.TryRead(state, 12, inventory.Revision, out var copy) &&
+            var state = SupplySnapshot.Encode(12, inventory, 0, limits);
+            check(SupplySnapshot.TryRead(state, 12, inventory.Revision, out var copy, out _) &&
                 copy.Hand == name && copy[1] == new SupplyItem(Kit, 501), "owner snapshot includes metadata " + name);
-            check(!SupplySnapshot.TryRead(state, 13, 0, out _) && !SupplySnapshot.TryRead(state, 12, inventory.Revision + 1, out _) &&
-                !SupplySnapshot.TryRead(state.AsSpan(0, state.Length - 1), 12, 0, out _), "wrong player, old or truncated snapshot");
-            state[18 + state[17]] = 10;
-            check(!SupplySnapshot.TryRead(state, 12, 0, out _), "invalid slot");
+            check(!SupplySnapshot.TryRead(state, 13, 0, out _, out _) && !SupplySnapshot.TryRead(state, 12, inventory.Revision + 1, out _, out _) &&
+                !SupplySnapshot.TryRead(state.AsSpan(0, state.Length - 1), 12, 0, out _, out _), "wrong player, old or truncated snapshot");
+            state[23] = 11;
+            check(!SupplySnapshot.TryRead(state, 12, 0, out _, out _), "invalid echoed slot limit");
+            state[23] = (byte)limits.Slots;
+            state[SupplySnapshot.Header + state[17]] = 10;
+            check(!SupplySnapshot.TryRead(state, 12, 0, out _, out _), "invalid slot");
         }
         check(SupplyItem.Identify("Key-Farm") == SupplyKind.None && SupplyItem.Identify("Door") == SupplyKind.None, "keys and interactions excluded");
-        var pickup = new SupplyRequest(SupplyRequest.Pickup, 22, 33, Three, 123, true);
+        var pickup = new SupplyRequest(SupplyRequest.Pickup, 22, 33, Three, 123, 19, -50, HandObservation.MatchesSnapshot, true);
         var bytes = pickup.Encode();
         check(SupplyRequest.TryRead(bytes, out var received) && received == pickup, "stack request roundtrip");
         check(!SupplyRequest.TryRead(bytes.AsSpan(1), out _) &&
+            !SupplyRequest.TryRead((pickup with { Hand = (HandObservation)3 }).Encode(), out _) &&
+            !SupplyRequest.TryRead((pickup with { Sequence = 0 }).Encode(), out _) &&
             !SupplyRequest.TryRead((pickup with { Player = 0 }).Encode(), out _) &&
             !SupplyRequest.TryRead((pickup with { Limits = new(22, 10) }).Encode(), out _) &&
             !SupplyRequest.TryRead((pickup with { Limits = new(5, 11) }).Encode(), out _) &&

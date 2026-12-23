@@ -529,7 +529,7 @@ internal static partial class SupplyTests
         SurvivalTools.Reset();
         check(SupplyBar.Bottom == 0 && hand.anchoredPosition == home, "shutdown releases UI");
         BoltNetwork.Destroyed.Clear();
-        Network(check, start, drop, receive, demonGrab);
+        Network(check, start, drop, receive, demonGrab, can, pickup);
         (Time.time, Time.unscaledTime, Object.Scene, LocalizationApi.LanguageFont,
             BoltNetwork.IsRunning, BoltNetwork.IsSinglePlayer, BoltNetwork.IsServer) = old;
         Plugin.Options = null;

@@ -14,12 +14,18 @@ internal enum ProtectionFlags : ulong
     All = Instant | Gradual | Slow | Keep
 }
 
+// Only evidence of the owner's existing Bolt hand, never an instruction
+// to spawn an object or write another player's state.
+internal enum HandObservation : byte { Unknown, Empty, MatchesSnapshot }
+
 internal readonly record struct SupplyRequest(byte Action, ulong Player, ulong Item, SupplyLimits Limits,
-    uint Revision, bool DropOnSwitch = false)
+    uint Revision, uint Sequence, int SentAt, HandObservation Hand, bool DropOnSwitch = false)
 {
-    internal const byte Pickup = 1, Sync = 2, Select = 3, Protection = 4;
-    internal const int Size = 28;
-    private const uint Magic = 0x05505553; // SUP5
+    internal const byte Pickup = 1, Sync = 2, Select = 3, Protection = 4, Applied = 5;
+    internal const int Size = 36;
+    internal const int WindowMs = 5000;
+    internal const float Window = WindowMs * .001f;
+    private const uint Magic = 0x06505553; // SUP6
 
     internal byte[] Encode()
     {
@@ -30,25 +36,30 @@ internal readonly record struct SupplyRequest(byte Action, ulong Player, ulong I
         BinaryPrimitives.WriteUInt64LittleEndian(data.AsSpan(13), Item);
         data[21] = checked((byte)Limits.Stack);
         data[22] = checked((byte)Limits.Slots);
-        data[23] = (byte)(DropOnSwitch ? 1 : 0);
+        data[23] = (byte)(((byte)Hand << 1) | (DropOnSwitch ? 1 : 0));
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(24), Revision);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(28), Sequence);
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(32), SentAt);
         return data;
     }
 
     internal static bool TryRead(ReadOnlySpan<byte> data, out SupplyRequest request)
     {
         request = default;
-        if (data.Length != Size || BinaryPrimitives.ReadUInt32LittleEndian(data) != Magic || data[23] > 1) return false;
+        if (data.Length != Size || BinaryPrimitives.ReadUInt32LittleEndian(data) != Magic || (data[23] >> 1) > (int)HandObservation.MatchesSnapshot) return false;
         var limits = new SupplyLimits(data[21], data[22]);
         ulong player = BinaryPrimitives.ReadUInt64LittleEndian(data[5..]);
         ulong item = BinaryPrimitives.ReadUInt64LittleEndian(data[13..]);
         uint revision = BinaryPrimitives.ReadUInt32LittleEndian(data[24..]);
+        uint sequence = BinaryPrimitives.ReadUInt32LittleEndian(data[28..]);
+        int sentAt = BinaryPrimitives.ReadInt32LittleEndian(data[32..]);
         byte action = data[4];
-        if (!limits.Valid || player == 0 || action is < Pickup or > Protection ||
+        if (!limits.Valid || sequence == 0 || player == 0 || action is < Pickup or > Applied ||
             action == Protection && (item & ~(ulong)ProtectionFlags.All) != 0 ||
             action == Pickup && item == 0 || action == Sync && item != 0 ||
             action == Select && item >= (ulong)limits.Slots) return false;
-        request = new(action, player, item, limits, revision, data[23] == 1);
+        request = new(action, player, item, limits, revision, sequence, sentAt,
+            (HandObservation)(data[23] >> 1), (data[23] & 1) != 0);
         return true;
     }
 }
@@ -57,12 +68,13 @@ internal readonly record struct SupplyRequest(byte Action, ulong Player, ulong I
 // revision, never an item name, a prefab, or a quantity to spawn.
 internal static class SupplySnapshot
 {
-    private const uint Magic = 0x04474142; // BAG4
-    private const int Header = 18, Row = 6, MaxName = 96;
+    private const uint Magic = 0x05474142; // BAG5
+    internal const int Header = 24;
+    private const int Row = 6, MaxName = 96;
     internal const int MaxSize = Header + MaxName + Supplies.MaxSlots * (Row + MaxName);
     private static readonly UTF8Encoding Utf8 = new(false, true);
 
-    internal static byte[] Encode(ulong player, SupplyInventory pack)
+    internal static byte[] Encode(ulong player, SupplyInventory pack, uint settled, SupplyLimits requested)
     {
         int handSize = Utf8.GetByteCount(pack.Hand ?? "");
         if (handSize > MaxName) throw new InvalidDataException("Carry metadata exceeds the hand limit.");
@@ -80,6 +92,11 @@ internal static class SupplySnapshot
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(12), pack.Revision);
         data[16] = (byte)(pack.Cursor + 1);
         data[17] = (byte)handSize;
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(18), settled);
+        // A settings-only change can leave both the revision and the hand
+        // unchanged. Echo the request before applying the host's limits.
+        data[22] = checked((byte)requested.Stack);
+        data[23] = checked((byte)requested.Slots);
         int pos = Header + Utf8.GetBytes(pack.Hand ?? "", data.AsSpan(Header));
         for (int i = 0; i < Supplies.MaxSlots; i++)
         {
@@ -94,11 +111,15 @@ internal static class SupplySnapshot
         return data;
     }
 
-    internal static bool TryRead(ReadOnlySpan<byte> data, ulong player, uint last, out SupplyInventory inventory)
+    internal static bool TryRead(ReadOnlySpan<byte> data, ulong player, uint last,
+        out SupplyInventory inventory, out (uint Settled, SupplyLimits Limits) receipt)
     {
         inventory = null;
+        receipt = default;
         if (player == 0 || data.Length is < Header or > MaxSize || BinaryPrimitives.ReadUInt32LittleEndian(data) != Magic ||
             BinaryPrimitives.ReadUInt64LittleEndian(data[4..]) != player || data[16] > Supplies.MaxSlots) return false;
+        var limits = new SupplyLimits(data[22], data[23]);
+        if (!limits.Valid) return false;
         var revision = BinaryPrimitives.ReadUInt32LittleEndian(data[12..]);
         if (unchecked((int)(revision - last)) < 0) return false;
         if (data[17] > MaxName || Header + data[17] > data.Length) return false;
@@ -125,6 +146,7 @@ internal static class SupplySnapshot
         }
         result.Finish(hand, data[16] - 1, revision);
         inventory = result;
+        receipt = (BinaryPrimitives.ReadUInt32LittleEndian(data[18..]), limits);
         return true;
     }
 }

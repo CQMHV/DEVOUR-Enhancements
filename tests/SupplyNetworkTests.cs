@@ -14,7 +14,8 @@ using Object = UnityEngine.Object;
 internal static partial class SupplyTests
 {
     private static void Network(Action<bool, string> check, Action start, Drop drop,
-        Action<BoltConnection, UdpStreamData> receive, StartGrab<StartStopDemonKnockoutAbility> demonGrab)
+        Action<BoltConnection, UdpStreamData> receive, StartGrab<StartStopDemonKnockoutAbility> demonGrab,
+        CanInteract can, Func<SurvivalInteractable, GameObject, bool> interact)
     {
         var old = (PhotonPoller._instance, BoltNetwork.Server, Plugin.Options, Physics.Obstacle);
         var config = new ConfigFile();
@@ -48,12 +49,20 @@ internal static partial class SupplyTests
         host.PollRules(1);
         Tick(owner);
         other.state.CarryObjectName = Pig;
-        var request = new SupplyRequest(SupplyRequest.Sync, id, 0, Three, 0);
-        void Send(SupplyRequest frame, BoltConnection from = null)
+        var request = new SupplyRequest(SupplyRequest.Sync, id, 0, Three, 0, 0, 0, HandObservation.Unknown);
+        uint serial = 0;
+        int Now() => client.LoadBalancingPeer.timeInt;
+        void Deliver(SupplyRequest frame, BoltConnection from = null)
             => receive(from ?? peer, new(BoltNetwork.Channel, new Il2CppStructArray<byte>(frame.Encode())));
+        SupplyRequest Send(SupplyRequest frame, BoltConnection from = null)
+        {
+            var sent = frame with { Sequence = ++serial, SentAt = Now() };
+            Deliver(sent, from);
+            return sent;
+        }
         SupplyInventory Last()
         {
-            if (!SupplySnapshot.TryRead(peer.Sent.Last().Data.Data, id, 0, out var pack)) throw new Exception("host snapshot invalid");
+            if (!SupplySnapshot.TryRead(peer.Sent.Last().Data.Data, id, 0, out var pack, out _)) throw new Exception("host snapshot invalid");
             return pack;
         }
         check(host[Key.Stack] == 1 && host[Key.Slots] == 0 &&
@@ -122,7 +131,7 @@ internal static partial class SupplyTests
         Send(request with { Player = 201 });
         Send(request with { Limits = new(3, 50) });
         check(peer.Sent.Count == 0 && stranger.Sent.Count == 0, "foreign controllers and invalid limits rejected");
-        Send(request);
+        var initialLimits = Send(request);
         check(peer.Sent.Count == 1 && Last().Hand == Pig, "one reply to authorized owner, independent of host's empty backpack");
         other.pendingCarryObjectNameHost = Oil;
         check(!drop(Pig, other.entity, false, null), "modded guest can stow a pig");
@@ -132,6 +141,12 @@ internal static partial class SupplyTests
         Tick(owner);
         var snapshot = Last();
         check(snapshot.Used == 1 && snapshot.Hand == Oil && snapshot[0].Name == Pig, "remote pickup committed after native acceptance");
+        Send(request);
+        Deliver(initialLimits with { Limits = new(1, 0) });
+        Send(request with { Action = SupplyRequest.Pickup, Item = 411, Revision = snapshot.Revision, Limits = new(1, 0) });
+        Tick(owner);
+        check(InGameHelpers.Drops.Count == 0 && Last()[0].Name == Pig && Last().Revision == snapshot.Revision &&
+            BoltNetwork.Destroyed.Count == 0, "neither a stale settings packet nor a hand command can reduce capacity");
         var pickup = request with { Action = SupplyRequest.Pickup, Item = 411, Revision = snapshot.Revision };
         Physics.Obstacle = _ => new BoxCollider();
         Send(pickup);
@@ -145,8 +160,9 @@ internal static partial class SupplyTests
         other.pendingPlopObject = false;
         check(BoltNetwork.Destroyed.Count == 0 && Last()[1].Count == 0,
             "a delayed request cannot take an item during a revival or placement");
-        Send(pickup);
-        Send(pickup);
+        Deliver(pickup with { Sequence = ++serial, SentAt = Now() - SupplyRequest.WindowMs });
+        check(BoltNetwork.Destroyed.Count == 0, "expired pickup never touches the world");
+        Deliver(Send(pickup));
         check(Last()[1].Count == 1 && BoltNetwork.Destroyed.Count == 1, "duplicate request consumes one physical pickup");
         var select = request with { Action = SupplyRequest.Select, Item = 0, Revision = snapshot.Revision };
         Send(select);
@@ -165,9 +181,9 @@ internal static partial class SupplyTests
         Send(select);
         check(other.state.CarryObjectName == Oil, "cannot switch midway through a revival");
         other.state.Reviving = null;
-        Send(select);
+        var selection = Send(select);
         check(other.state.CarryObjectName == Oil && SupplyRequest.TryRead(peer.Sent.Last().Data.Data, out var approval) &&
-            approval == select, "host approves only, without writing remote Bolt state");
+            approval == selection, "host approves only, without writing remote Bolt state");
         other.state.CarryObjectName = Pig;
         Tick(owner);
         check(Last().Hand == Pig && Last()[1].Count == 2 && other.state.CarryObjectName == Pig,
@@ -198,11 +214,11 @@ internal static partial class SupplyTests
             "disabled pickup boxes and a completely occluded crouched view cannot change the guest hand");
         other.Body.bounds = standing;
         int replies = peer.Sent.Count;
-        Send(nextCan);
-        Send(nextCan);
+        var acceptedRequest = Send(nextCan);
+        Deliver(acceptedRequest);
         Physics.Segment = null;
         check(peer.Sent.Count == replies + 1 && SupplyRequest.TryRead(peer.Sent.Last().Data.Data, out var accepted) &&
-            accepted == nextCan && other.state.CarryObjectName == Pig, "one approval per guest pickup");
+            accepted == acceptedRequest && other.state.CarryObjectName == Pig, "one approval per guest pickup");
         other.state.CarryObjectName = Oil;
         Tick(owner);
         check(peer.Sent.Count == replies + 2 && Last().Hand == Oil && Last().Used == 2 &&
@@ -211,8 +227,10 @@ internal static partial class SupplyTests
             "one guest pickup commits count and auto-equip together even just after a manual switch");
         var collected = peer.Sent.Last();
         var unconfirmed = select with { Revision = Last().Revision };
-        Send(unconfirmed);
-        Tick(owner, 6);
+        var reserved = unconfirmed with { Sequence = ++serial, SentAt = Now() - 2000 };
+        Deliver(reserved);
+        Tick(owner, 3.1f);
+        Deliver(reserved);
         check(Last().Hand == Oil && Last()[0].Name == Pig && Last().Revision == unconfirmed.Revision,
             "expired approval cannot spend or duplicate the reserved item");
         Tick(owner);
@@ -237,23 +255,70 @@ internal static partial class SupplyTests
         Tick(owner);
         other.state.CarryObjectName = "";
         Tick(owner);
-        var fromEmpty = select with { Revision = Last().Revision };
-        Send(fromEmpty);
-        Send(fromEmpty);
+        // Reproduce the 1.4.0 lock: a kit is taken and used between host
+        // updates. The Bolt hand is still empty so no name callback fires.
+        var evidence = request with { Revision = Last().Revision, Hand = HandObservation.Empty };
+        other.pendingCarryObjectNameHost = Kit;
+        Tick(owner);
+        Tick(owner, 4);
+        Send(evidence);
+        check(other.pendingCarryObjectNameHost == Kit, "leave an in-flight native exchange alone");
+        Tick(owner, 2);
+        Send(evidence, stranger);
+        Send(evidence with { Hand = HandObservation.MatchesSnapshot });
+        Deliver(evidence with { Sequence = ++serial, SentAt = Now() - 2500 });
+        check(other.pendingCarryObjectNameHost == Kit && Last()[0].Name == Pig,
+            "time, foreign, mismatched and pre-timeout observations cannot clear a pickup");
+        var fromEmpty = select with { Revision = Last().Revision, Hand = HandObservation.Empty };
+        var approvedEmpty = Send(fromEmpty);
+        check(other.pendingCarryObjectNameHost == null && InGameHelpers.Drops.Count == 0 &&
+            SupplyRequest.TryRead(peer.Sent.Last().Data.Data, out var unlocked) && unlocked == approvedEmpty,
+            "unchanged owner and host hands recover on selection without dropping the pack");
+        Deliver(approvedEmpty);
         other.state.CarryObjectName = Pig;
         Tick(owner);
         check(Last().Hand == Pig && Last().Used == 0 && other.state.CarryObjectName == Pig,
             "remote empty hand retrieves last slot once even with replay");
         other.pendingCarryObjectNameHost = Kit;
-        check(!drop(Pig, other.entity, false, null), "store animal after retrieval");
-        other.state.CarryObjectName = Kit;
-        other.pendingCarryObjectNameHost = null;
         Tick(owner);
+        Tick(owner, 6);
+        Send(evidence with { Revision = fromEmpty.Revision, Hand = HandObservation.MatchesSnapshot });
+        Send(evidence with { Revision = Last().Revision, Hand = HandObservation.Empty });
+        check(other.pendingCarryObjectNameHost == Kit,
+            "a nonempty hand requires evidence for the current inventory revision");
+        Send(evidence with { Revision = Last().Revision, Hand = HandObservation.MatchesSnapshot });
+        check(other.pendingCarryObjectNameHost == null && Last().Hand == Pig && Last().Used == 0 &&
+            InGameHelpers.Drops.Count == 0, "matching nonempty hands recover without a second item");
+        other.pendingCarryObjectNameHost = Kit;
+        check(!drop(Pig, other.entity, false, null), "store animal after retrieval");
+        other.state.CarryObjectName = "";
+        Tick(owner);
+        Tick(owner, 6);
+        Send(evidence with { Revision = fromEmpty.Revision });
+        check(other.pendingCarryObjectNameHost == null && Last().Hand == null && Last().Used == 1 &&
+            Last()[0] == new SupplyItem(Pig, 1) && InGameHelpers.Drops.Count == 0,
+            "resync preserves exactly one reserved animal when the incoming kit was used immediately");
+        other.state.CarryObjectName = Kit;
+        Tick(owner);
+        var rapid = Send(select with { Revision = Last().Revision });
+        int beforeUse = peer.Sent.Count;
+        other.state.CarryObjectName = ""; // Kit -> Pig -> empty in one Bolt interval.
+        Tick(owner);
+        var proof = rapid with { Action = SupplyRequest.Applied };
+        Deliver(proof, stranger);
+        Deliver(proof with { Item = 1 });
+        Deliver(proof with { Sequence = proof.Sequence - 1 });
+        check(peer.Sent.Count == beforeUse, "an unrelated receipt cannot settle a selection");
+        Deliver(proof);
+        Deliver(proof);
+        check(Last().Hand == null && Last().Used == 1 && Last()[0] == new SupplyItem(Kit, 1) &&
+            peer.Sent.Count == beforeUse + 1 && InGameHelpers.Drops.Count == 0,
+            "a rapid use consumes the approved item once and retains the old hand");
         Send(select with { Revision = Last().Revision });
         other.entity.IsAttached = false;
         Tick(owner);
         Tick(owner);
-        check(InGameHelpers.Drops.SequenceEqual([Pig]), "disconnect with unconfirmed hand returns reserve once, native hand remains the game's responsibility");
+        check(InGameHelpers.Drops.SequenceEqual([Kit]), "disconnect with unconfirmed hand returns reserve once, native hand remains the game's responsibility");
         InGameHelpers.Drops.Clear();
         other.entity.IsAttached = true;
         other.state.CarryObjectName = Pig;
@@ -403,6 +468,16 @@ internal static partial class SupplyTests
             Widget(2, "Item").GetComponent<UnityEngine.UI.Image>().sprite == other.gameUI.heldItemGasolineIcon.GetComponent<UnityEngine.UI.Image>().sprite &&
             ((RectTransform)other.gameUI.heldItemCanvasGroup.transform).anchoredPosition == new Vector2(15, -15),
             "guest sees just the two stored cans, without moving the hand");
+        client.LoadBalancingPeer.serverTimeOffsetIsAvailable = false;
+        var vanilla = false;
+        can(gas, other.gameObject, ref vanilla);
+        int beforeClock = server.Sent.Count;
+        Input.Digit = KeyCode.Alpha2;
+        Tick(other);
+        Input.Digit = KeyCode.None;
+        check(!vanilla && interact(gas, other.gameObject) && server.Sent.Count == beforeClock && SupplyBar.Bottom > 0,
+            "missing clock keeps backpack visible and leaves the native pickup path intact");
+        client.LoadBalancingPeer.serverTimeOffsetIsAvailable = true;
         var prompt = new GameObject("message", typeof(RectTransform));
         var monitor = prompt.AddComponent<Opsive.UltimateCharacterController.UI.SurvivalMessageMonitor>();
         var group = other.gameUI.messageMonitorCanvasGroup = prompt.AddComponent<CanvasGroup>();
@@ -424,11 +499,37 @@ internal static partial class SupplyTests
         check(other.state.CarryObjectName == Pig && SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var next) &&
             next.Action == SupplyRequest.Select && next.Item == 1 && next.Revision > 0,
             "a stale filled icon cannot block guest selection or change the hand without approval");
+        var expired = server.Sent.Last();
+        Tick(other, SupplyRequest.Window + .1f);
+        check(SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var reconcile) &&
+            reconcile.Action == SupplyRequest.Sync, "timeout reconciles without replaying the last action");
+        Input.Digit = KeyCode.Alpha2;
+        Tick(other);
+        Input.Digit = KeyCode.None;
         var reply = server.Sent.Last();
+        receive(server, expired);
+        check(other.state.CarryObjectName == Pig, "old approval cannot authorize a second identical selection");
         receive(stranger, reply);
         check(other.state.CarryObjectName == Pig, "foreign approval ignored");
         receive(server, reply);
         check(other.state.CarryObjectName == Oil, "guest owner applies the approved selection");
+        other.state.CarryObjectName = Pig;
+        receive(server, reply);
+        check(other.state.CarryObjectName == Pig, "a repeated approval cannot re-equip a used item");
+        int beforeReport = server.Sent.Count;
+        Tick(other);
+        Tick(other);
+        check(server.Sent.Count == beforeReport + 1 &&
+            SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var reported) &&
+            SupplyRequest.TryRead(reply.Data.Data, out var original) &&
+            reported == (original with { Action = SupplyRequest.Applied }),
+            "a rapid change reports only the approved transaction, once");
+        int waiting = server.Sent.Count;
+        Tick(other, SupplyRequest.Window + .1f);
+        check(server.Sent.Count == waiting + 1 &&
+            SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var missingFinal) &&
+            missingFinal.Action == SupplyRequest.Sync, "missing inventory result reconciles even if the hand matches again");
+        other.state.CarryObjectName = Oil;
         receive(server, collected);
         Tick(other);
         receive(server, selected);
@@ -443,6 +544,21 @@ internal static partial class SupplyTests
         check(SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var full) &&
             full.Limits == new SupplyLimits(Supplies.Unlimited, 10) && full.Action == SupplyRequest.Sync,
             "guest sends maximum capacity while host keeps native limits");
+        int outstandingLimits = server.Sent.Count;
+        Tick(other, .75f);
+        check(server.Sent.Count == outstandingLimits, "do not spam capacity changes");
+        Tick(other, .35f);
+        var maximum = new SupplyLimits(Supplies.Unlimited, 10);
+        check(server.Sent.Count == outstandingLimits + 1 &&
+            SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var syncOnly) &&
+            syncOnly.Action == SupplyRequest.Sync && syncOnly.Limits == maximum,
+            "retry unacknowledged settings without replaying an action even if the hand matches");
+        if (!SupplySnapshot.TryRead(collected.Data.Data, id, 0, out var inventory, out var received))
+            throw new Exception("invalid replay");
+        receive(server, new(BoltNetwork.Channel, new Il2CppStructArray<byte>(
+            SupplySnapshot.Encode(id, inventory, received.Settled, maximum))));
+        Tick(other, 1.5f);
+        check(server.Sent.Count == outstandingLimits + 1, "capacity acknowledgement stops repeated requests");
         guest.Set(Option.All[(int)Key.Slots], 1);
         Tick(other);
         check(SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var saved) && saved.Limits.Slots == 1 &&

@@ -12,7 +12,7 @@ namespace Devour.Enhancements;
 
 internal static partial class SurvivalTools
 {
-    private const string ChannelName = "Devour.Enhancements.Supplies.5";
+    private const string ChannelName = "Devour.Enhancements.Supplies.6";
     private static UdpChannelName channel;
     private static NolanBehaviour local;
     private static Survival match;
@@ -25,11 +25,15 @@ internal static partial class SurvivalTools
     private static SupplyRequest pendingRequest;
     private static string pendingName;
     private static float pendingUntil;
+    private enum HandPhase { AwaitApproval, Equipped, Reported }
+    private static HandPhase handPhase;
+    private static nint inventoryServer;
+    private static uint supplySequence;
 
     private static bool OwnsPlayer(BoltEntity entity, BoltConnection peer) =>
         entity && entity.IsAttached && (peer == null ? entity.IsOwner :
             !entity.IsOwner && entity.Source != null && entity.Source.Pointer == peer.Pointer);
-    private static SupplyLimits requested;
+    private static SupplyLimits requested, acknowledged;
     private static ulong viewer;
     private static float nextSync, fullUntil;
     private static float mismatchSince = -1;
@@ -110,7 +114,7 @@ internal static partial class SurvivalTools
         local = null;
         match = null;
         viewer = 0;
-        requested = default;
+        requested = acknowledged = default;
         resting.Clear();
         ResetProtection();
         nextSync = fullUntil = 0;
@@ -118,6 +122,7 @@ internal static partial class SurvivalTools
         lastGuestStatus = null;
         supplyEvents.Clear();
         pendingRequest = default;
+        inventoryServer = 0;
         pendingName = null;
         view = null;
         bar.Clear();
@@ -193,15 +198,20 @@ internal static partial class SurvivalTools
     private static bool Carries => Available && local && local.entity && local.entity.IsAttached &&
         (Authority || Settings.HasHostRules) && view != null && viewer == local.entity.NetworkId.PackedValue;
 
+    // Preserve ordinary interaction when the guest cannot issue a timed
+    // transaction. The last inventory stays visible during clock acquisition.
+    private static bool CanTransfer => Authority || channel != null && inventoryServer != 0 &&
+        BoltNetwork.Server?.Pointer == inventoryServer && RoomClock.TryNow(out _);
+
     private static bool StackTarget(SurvivalInteractable item, GameObject actor) =>
         Carries && actor == local.gameObject && view.CanStack(item.prefabName, Personal) &&
-        view.MatchesHand(local.state.CarryObjectName) && SwitchingAllowed(local) && Ground(item);
+        view.MatchesHand(local.state.CarryObjectName) && SwitchingAllowed(local) && CanTransfer && Ground(item);
 
     private static void CanInteract(ObjectInteractable __instance, GameObject __0, ref bool __result)
     {
         try
         {
-            if (!Carries || __0 != local.gameObject) return;
+            if (!Carries || __0 != local.gameObject || !CanTransfer) return;
             var pickup = __instance.TryCast<SurvivalInteractable>();
             if (pickup && StackTarget(pickup, __0)) { __result = true; return; }
             if (!__result || !Personal.Enabled) return;
@@ -260,17 +270,26 @@ internal static partial class SurvivalTools
 
     private static void Request(byte action, ulong item, string pickup = null)
     {
+        bool hand = action is SupplyRequest.Pickup or SupplyRequest.Select;
+        int stamp = 0;
+        if (!Authority && action != SupplyRequest.Protection)
+        {
+            bool timed = RoomClock.TryNow(out stamp);
+            if (hand && (!timed || pendingRequest != default)) return;
+        }
+        var observed = string.IsNullOrEmpty(local.state.CarryObjectName) ? HandObservation.Empty :
+            view?.MatchesHand(local.state.CarryObjectName) == true ? HandObservation.MatchesSnapshot : HandObservation.Unknown;
         var request = new SupplyRequest(action, local.entity.NetworkId.PackedValue, item, Personal,
-            view?.Revision ?? 0, Settings.Flag(Key.DropOnSwitch));
+            view?.Revision ?? 0, RoomClock.Next(ref supplySequence), stamp, observed, Settings.Flag(Key.DropOnSwitch));
         if (Authority) Handle(local, null, request);
         else if (Settings.HasHostRules && channel != null && BoltNetwork.Server is { } server)
         {
-            if (action is SupplyRequest.Pickup or SupplyRequest.Select)
+            if (hand)
             {
-                if (pendingRequest != default && Time.unscaledTime < pendingUntil) return;
                 pendingRequest = request;
+                handPhase = HandPhase.AwaitApproval;
                 pendingName = action == SupplyRequest.Select ? view[(int)item].Name : pickup;
-                pendingUntil = Time.unscaledTime + 3;
+                pendingUntil = Time.unscaledTime + SupplyRequest.Window;
             }
             server.StreamBytes(channel, new Il2CppStructArray<byte>(request.Encode()));
             TraceSupply($"guest sent action={action} stack={request.Limits.Stack} slots={request.Limits.Slots}");
@@ -295,25 +314,33 @@ internal static partial class SurvivalTools
             }
             if (!Authority)
             {
-                if (__0.Pointer == BoltNetwork.Server?.Pointer && Settings.HasHostRules && local && local.entity &&
+                if (__0.Pointer == inventoryServer && __0.Pointer == BoltNetwork.Server?.Pointer &&
+                    Settings.HasHostRules && local && local.entity &&
                     OwnsPlayer(local.entity, null) && viewer == local.entity.NetworkId.PackedValue)
                 {
                     // Only the player owner can replicate a new hand. An approval
                     // echoes the exact request, never an arbitrary item name.
                     if (SupplyRequest.TryRead(bytes, out var approval))
                     {
-                        if (approval == pendingRequest && approval.Player == viewer &&
+                        if (handPhase == HandPhase.AwaitApproval && approval == pendingRequest && approval.Player == viewer &&
                             Time.unscaledTime < pendingUntil && view?.Revision == approval.Revision &&
+                            Personal == approval.Limits && RoomClock.TryNow(out int now) &&
+                            RoomClock.TryAge(approval.SentAt, now, out _, SupplyRequest.WindowMs) &&
                             view.MatchesHand(local.state.CarryObjectName) && SwitchingAllowed(local))
                         {
-                            pendingRequest = default;
+                            // A fast use/drop can make the hand match the old
+                            // snapshot again. Keep waiting for the inventory result.
                             local.state.CarryObjectName = pendingName ?? "";
+                            if ((local.state.CarryObjectName ?? "") == (pendingName ?? ""))
+                                handPhase = HandPhase.Equipped;
                             TraceSupply("guest applied approved hand");
                         }
                         return;
                     }
-                    if (!SupplySnapshot.TryRead(bytes, viewer, view?.Revision ?? 0, out var updated)) return;
-                    if (updated.Revision != view?.Revision) pendingRequest = default;
+                    if (!SupplySnapshot.TryRead(bytes, viewer, view?.Revision ?? 0, out var updated, out var receipt)) return;
+                    acknowledged = receipt.Limits;
+                    if (updated.Revision != view?.Revision || receipt.Settled == pendingRequest.Sequence)
+                        pendingRequest = default;
                     view = updated;
                     TraceSupply($"guest snapshot accepted used={view.Used}");
                 }
@@ -404,14 +431,17 @@ internal static partial class SurvivalTools
     {
         if (!Available || !p || !OwnsPlayer(p.entity, peer) || p.entity.NetworkId.PackedValue != frame.Player) return;
         if (!bags.TryGetValue(frame.Player, out var bag))
-            bags.Add(frame.Player, bag = new Bag(p, peer, frame.Player));
-        if (bag.Owner != p || peer?.Pointer != bag.Peer?.Pointer) return;
-        bag.Requested = frame.Limits;
-        if (frame.Action == SupplyRequest.Sync)
         {
-            bag.Update(true);
+            if (frame.Action == SupplyRequest.Applied) return;
+            bags.Add(frame.Player, bag = new Bag(p, peer, frame.Player));
+        }
+        if (bag.Owner != p || peer?.Pointer != bag.Peer?.Pointer) return;
+        if (frame.Action == SupplyRequest.Applied)
+        {
+            bag.ConfirmApplied(frame);
             return;
         }
+        if (!bag.Prepare(frame)) return;
         if (frame.Action == SupplyRequest.Select)
         {
             bag.Switch(frame);
@@ -420,8 +450,8 @@ internal static partial class SurvivalTools
         }
         if (Time.time >= nextScan) Scan();
         var item = world.GetValueOrDefault(frame.Item);
-        if (!item || !item.m_BoltEntity || !item.m_BoltEntity.IsOwner || claimed.Contains(frame.Item)) return;
-        if (!bag.Accepts(item.prefabName, frame.Revision) || !CanReachPickup(p, item))
+        if (!item || !item.m_BoltEntity || !item.m_BoltEntity.IsOwner || claimed.Contains(frame.Item) ||
+            !bag.Accepts(item.prefabName, frame.Revision) || !CanReachPickup(p, item))
         {
             bag.Notify(true);
             return;

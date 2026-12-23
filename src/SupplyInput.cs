@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Opsive.UltimateCharacterController.UI;
+using Photon.Bolt;
 using UnityEngine;
 
 namespace Devour.Enhancements;
@@ -38,20 +40,36 @@ internal static partial class SurvivalTools
 
     private static void TickInventory(NolanBehaviour player)
     {
-        ulong id = player && player.entity && player.entity.IsAttached ? player.entity.NetworkId.PackedValue : 0;
+        ulong id = player && OwnsPlayer(player.entity, null) ? player.entity.NetworkId.PackedValue : 0;
         bool authority = Authority;
+        nint server = !authority && Settings.HasHostRules ? BoltNetwork.Server?.Pointer ?? IntPtr.Zero : IntPtr.Zero;
         var limits = Personal;
-        if (id != viewer || !authority && !Settings.HasHostRules)
+        if (id != viewer || server != inventoryServer || !authority && server == 0)
         {
             pendingRequest = default;
             viewer = id;
+            inventoryServer = server;
             view = null;
-            requested = default;
+            requested = acknowledged = default;
             nextSync = 0;
             mismatchSince = -1;
             bar.Clear();
         }
 
+        // A missing final reply can leave the hand unchanged (same-item
+        // stack). Reconcile once even when Bolt's hand name still matches.
+        bool expired = pendingRequest != default && Time.unscaledTime >= pendingUntil;
+        if (expired) pendingRequest = default;
+        else if (pendingRequest != default && handPhase == HandPhase.Equipped &&
+            (player.state.CarryObjectName ?? "") != (pendingName ?? "") &&
+            channel != null && BoltNetwork.Server is { } peer && peer.Pointer == inventoryServer)
+        {
+            // The player used or dropped the new hand before the host confirmed
+            // it. Bolt may coalesce the two state changes into a single update.
+            var proof = pendingRequest with { Action = SupplyRequest.Applied };
+            peer.StreamBytes(channel, new Il2CppStructArray<byte>(proof.Encode()));
+            handPhase = HandPhase.Reported;
+        }
         // Bolt replicates the hand separately from the inventory stream.
         // Allow normal delivery skew, then request only an authoritative snapshot.
         bool mismatch = !authority && id != 0 && limits.Enabled && view != null &&
@@ -64,7 +82,8 @@ internal static partial class SurvivalTools
         if (!authority)
         {
             string status = !Settings.HasHostRules ? Settings.SupplyStatus : id == 0 ? "no-player" :
-                !limits.Enabled ? "disabled" : view == null ? "waiting-snapshot" : stale ? "stale-hand" : "ready";
+                !limits.Enabled ? "disabled" : view == null ? "waiting-snapshot" : !CanTransfer ? "waiting-clock" :
+                acknowledged != limits ? "waiting-limits" : stale ? "stale-hand" : "ready";
             if (lastGuestStatus != status)
             {
                 lastGuestStatus = status;
@@ -79,8 +98,8 @@ internal static partial class SurvivalTools
                 if (!bag.Update()) bags.Remove(key);
             view = bags.GetValueOrDefault(id)?.Pack;
         }
-        else if (id != 0 && Settings.HasHostRules && (limits.Enabled || requested.Enabled) &&
-            (limits != requested || (view == null || stale) && Time.unscaledTime >= nextSync))
+        else if (id != 0 && server != 0 && (limits.Enabled || requested.Enabled || requested != acknowledged) &&
+            (limits != requested || expired || (view == null || stale || requested != acknowledged) && Time.unscaledTime >= nextSync))
         {
             Request(SupplyRequest.Sync, 0);
             nextSync = Time.unscaledTime + 1f;
@@ -100,7 +119,7 @@ internal static partial class SurvivalTools
             return;
         }
 
-        if (InventoryInput)
+        if (InventoryInput && CanTransfer)
         {
             bool allowDrop = Settings.Flag(Key.DropOnSwitch);
             int slot = -1;
