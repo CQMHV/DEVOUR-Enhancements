@@ -220,6 +220,7 @@ internal static partial class SurvivalTools
                 Pack.Observe(held);
             }
             if (!ready && Pack.Used > 0) draining = true;
+            if (ready && !draining) Pack.Repack(limits);
             int excess = Pack.Excess(limits, ready && !draining);
             if (excess >= 0) Release(excess, attached, ready && !draining);
             if (Pack.Used == 0)

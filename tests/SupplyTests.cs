@@ -42,6 +42,31 @@ internal static partial class SupplyTests
         check(pack[1] == new SupplyItem(Oil, 5) && pack.Hand == Bone && pack.Used == 3, "stack cap excludes hand");
         check(pack.Excess(new(4, 3), true) == 1 && pack.Excess(new(5, 2), true) == 2, "reduce stack and slots independently");
         check(!new SupplyLimits(21, 0).Enabled && new SupplyLimits(1, 1).Enabled, "zero slots means vanilla");
+        var changed = new SupplyInventory();
+        changed.Load(0, new(Oil, 9));
+        changed.Load(1, new(Pig, 1));
+        changed.Observe(Bone);
+        changed.Repack(Three);
+        check(changed[0] == new SupplyItem(Oil, 5) && changed[2] == new SupplyItem(Oil, 4) &&
+            changed.Hand == Bone && changed.Excess(Three, true) < 0, "lower stack cap splits into an available slot");
+        uint split = changed.Revision;
+        changed.Repack(Three);
+        check(changed.Revision == split, "valid layout does not churn revisions");
+        changed.Repack(new(9, 2));
+        check(changed.Used == 2 && changed[0].Count == 9 && changed[1].Name == Pig &&
+            changed.Revision > split, "slot reduction merges ordinary supplies before dropping items");
+        changed.Repack(new(4, 2));
+        check(changed.Excess(new(4, 2), true) == 0 && changed[0].Count == 9 &&
+            changed[1].Count == 1, "true overflow stays recorded until a world drop succeeds");
+        var mixed = new SupplyInventory();
+        mixed.Load(0, new(Bone, 1));
+        mixed.Load(1, new(Bone, 2));
+        mixed.Load(2, new(Bone, 1));
+        mixed.Load(8, new(Oil, 8));
+        mixed.Repack(Three);
+        check(mixed.Used == 3 && mixed[0] == new SupplyItem(Bone, 4) &&
+            mixed[1].Count + mixed[2].Count == 8 && mixed.Excess(Three, true) < 0,
+            "simultaneous slot and stack limits free space before splitting");
         foreach (string name in new[] { "SurvivalGoat", "SurvivalRat", Pig, "Egg-Clean-1", "Egg-Dirty-2",
             "Head-Dirty-Jane", "Head-Clean-Jane", "RitualBook-Inactive-2", "RitualBook-Active-1", "SurvivalDollHead",
             "MusicBox-Armed", "MusicBox-Idle", "Matchbox-3", "SurvivalSpade", "SurvivalCoin" })

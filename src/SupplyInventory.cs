@@ -125,6 +125,51 @@ internal sealed class SupplyInventory
         return -1;
     }
 
+    // Keep copies in the pack when a live rule change leaves enough space.
+    // Do not rearrange a legal layout or merge items with individual state.
+    internal void Repack(SupplyLimits limits)
+    {
+        if (!limits.Enabled || Excess(limits, true) < 0) return;
+        // Consolidate first. Several partial stacks can free a slot needed
+        // by a different item when both limits change in the same frame.
+        for (int source = items.Length - 1; source >= 0; source--)
+        {
+            var item = items[source];
+            if (!SupplyItem.Stackable(item.Kind)) continue;
+            int cap = limits.Capacity(item.Kind);
+            for (int i = 0; i < source && items[source].Count > 0; i++)
+                if (items[i].Name == item.Name && items[i].Count < cap)
+                    Transfer(source, i, Math.Min(items[source].Count, cap - items[i].Count));
+        }
+        for (int source = 0; source < items.Length; source++)
+        {
+            var item = items[source];
+            int cap = limits.Capacity(item.Kind);
+            if (item.Count <= cap) continue;
+            for (int i = source + 1; i < items.Length && items[source].Count > cap; i++)
+                if (items[i].Name == item.Name && items[i].Count < cap)
+                    Transfer(source, i, Math.Min(items[source].Count - cap, cap - items[i].Count));
+            for (int i = 0; i < limits.Slots && Used < limits.Slots && items[source].Count > cap; i++)
+                if (items[i].Count == 0)
+                    Transfer(source, i, Math.Min(items[source].Count - cap, cap));
+        }
+        Compact(limits.Slots);
+    }
+
+    private void Transfer(int source, int destination, int count)
+    {
+        var item = items[source];
+        if (items[destination].Count == 0) Used++;
+        items[destination] = new(item.Name, items[destination].Count + count);
+        items[source] = item.Count == count ? default : new(item.Name, item.Count - count);
+        if (items[source].Count == 0)
+        {
+            Used--;
+            if (Cursor == source) Cursor = destination;
+        }
+        Revision++;
+    }
+
     internal int Excess(SupplyLimits limits, bool ready)
     {
         for (int i = items.Length - 1; i >= 0; i--)
