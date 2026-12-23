@@ -70,6 +70,7 @@ namespace Photon.Bolt
     }
     internal class BoltConnection
     {
+        public float PingNetwork { get; set; }
         public nint Pointer => GetHashCode();
         public List<UdpStreamData> Sent = [];
         public void StreamBytes(UdpChannelName name, Il2CppStructArray<byte> data) => Sent.Add(new(name, data));

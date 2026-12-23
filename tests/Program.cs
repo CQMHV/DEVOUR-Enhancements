@@ -41,7 +41,7 @@ Check(Supplies.Battery(40, 36, 0, true) == 40 && Supplies.Battery(40, 36, .5f, t
     Supplies.Battery(40, 45, 0, true) == 45 && Supplies.Battery(40, 36, 0, false) == 36, "drain only");
 Check(Supplies.RescueRate(false, false, false) == 1f / 3 && Supplies.RescueRate(true, false, false) == 1 &&
     Supplies.RescueRate(true, true, false) == 2 && Supplies.RescueRate(true, true, true) == 2.5f, "native revive rates");
-var rescueFrame = new RescueFrame(RescueAction.Begin, 20, 17, 1);
+var rescueFrame = new RescueFrame(RescueAction.Begin, 20, 17, 1, int.MinValue);
 Check(RescueFrame.TryRead(rescueFrame.Encode(), out var decodedRescue) && decodedRescue == rescueFrame &&
     !RescueFrame.TryRead(rescueFrame.Encode()[1..], out _) &&
     !RescueFrame.TryRead((rescueFrame with { Attempt = 0 }).Encode(), out _) &&

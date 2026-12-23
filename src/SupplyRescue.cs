@@ -14,6 +14,15 @@ internal static partial class SurvivalTools
     {
         private float last = Time.time;
         internal float Work { get; private set; }
+        // UdpConnection.UpdatePing reports smoothed round-trip seconds. Only
+        // credit the first valid start, never a retry or a client's progress.
+        internal void StartRemote(NolanBehaviour actor, float age, float rtt)
+        {
+            if (!float.IsFinite(rtt) || rtt <= 0) return;
+            last -= Math.Min(age, Math.Min(.25f, rtt * .5f)) * Time.timeScale;
+            Advance(actor);
+        }
+
         internal void Advance(NolanBehaviour actor)
         {
             float elapsed = Time.time - last;
@@ -43,6 +52,7 @@ internal static partial class SurvivalTools
 
     private static readonly Dictionary<ulong, RescueSession> rescues = new();
     private static RescueFrame attempt;
+    private static nint rescueServer;
     private static uint sequence;
     private static RescueClock preview;
     private static float retryAt, abandonAt;
@@ -63,6 +73,7 @@ internal static partial class SurvivalTools
     {
         RestoreHand();
         rescues.Clear();
+        rescueServer = 0;
         attempt = default;
         rescuer = null;
         rescueRing = null;
@@ -82,7 +93,7 @@ internal static partial class SurvivalTools
     {
         if (!Authority)
         {
-            if (peer.Pointer == BoltNetwork.Server?.Pointer) AcceptReceipt(frame);
+            if (peer.Pointer == rescueServer && peer.Pointer == BoltNetwork.Server?.Pointer) AcceptReceipt(frame);
             return;
         }
         if (frame.Action > Finish) return;
@@ -107,7 +118,7 @@ internal static partial class SurvivalTools
         {
             if (request.Attempt == prior.Frame.Attempt)
             {
-                if (request.Kit != prior.Frame.Kit) return;
+                if (request.Kit != prior.Frame.Kit || request.BeganAt != prior.Frame.BeganAt) return;
                 if (prior.Frame.Action != Started) Reply(prior, prior.Frame.Action);
                 else if (request.Action == Cancel) ReleaseKit(prior);
                 else if (request.Action == Finish)
@@ -118,11 +129,20 @@ internal static partial class SurvivalTools
                 else Reply(prior, Started);
                 return;
             }
-            if (unchecked((int)(request.Attempt - prior.Frame.Attempt)) <= 0) return;
-            if (prior.Frame.Action == Started && !ReleaseKit(prior)) return;
+            if (!RoomClock.Newer(request.Attempt, prior.Frame.Attempt)) return;
         }
         if (request.Action == Finish) return;
         var session = new RescueSession { Actor = actor, Peer = peer, Frame = request, Position = actor.transform.position };
+        float age = 0;
+        if (request.Action == Begin && peer != null && (!RoomClock.TryNow(out int now) ||
+            !RoomClock.TryAge(request.BeganAt, now, out age, SupplyRequest.WindowMs)))
+        {
+            // A stale start must not release the kit in a live attempt.
+            if (prior?.Frame.Action != Started) rescues[request.Player] = session;
+            Reply(session, Rejected);
+            return;
+        }
+        if (prior?.Frame.Action == Started && !ReleaseKit(prior)) return;
         rescues[request.Player] = session;
         if (request.Action == Cancel) { Reply(session, Cancelled); return; }
         if (Time.time >= nextScan || !world.ContainsKey(request.Kit)) Scan();
@@ -133,6 +153,8 @@ internal static partial class SurvivalTools
             Reply(session, Rejected);
             return;
         }
+
+        if (peer != null) session.Clock.StartRemote(actor, age, peer.PingNetwork);
 
         // Same split as a backpack pickup: host removes the world entity,
         // only the owner writes the actual Bolt hand. Never stow in a bag slot.
@@ -219,7 +241,7 @@ internal static partial class SurvivalTools
         if (!player || !OwnsPlayer(player.entity, null)) return;
         // A lost terminal receipt must not leave the owner holding a temporary kit forever.
         if (attempt.Action is Begin or Started or Finish or Cancel &&
-            (Time.unscaledTime >= abandonAt || !Authority && BoltNetwork.Server == null))
+            (Time.unscaledTime >= abandonAt || (Authority ? rescueServer != 0 : BoltNetwork.Server?.Pointer != rescueServer)))
         {
             RestoreHand();
             attempt = attempt with { Action = Rejected };
@@ -274,10 +296,13 @@ internal static partial class SurvivalTools
         if (!kit || !CanReachKit(player, kit)) return;
         rescueRing = new(ProgressKind.Rescue, 0);
         if (!held) return;
-        if (++sequence == 0) sequence++;
+        int stamp = 0;
+        rescueServer = Authority ? IntPtr.Zero : BoltNetwork.Server?.Pointer ?? IntPtr.Zero;
+        if (!Authority && (rescueServer == 0 || channel == null || !RoomClock.TryNow(out stamp))) return;
         abandonAt = Time.unscaledTime + 25;
         preview = new();
-        attempt = new(Begin, player.entity.NetworkId.PackedValue, kit.m_BoltEntity.NetworkId.PackedValue, sequence);
+        attempt = new(Begin, player.entity.NetworkId.PackedValue, kit.m_BoltEntity.NetworkId.PackedValue,
+            RoomClock.Next(ref sequence), stamp);
         SendRescue(Begin);
     }
 }

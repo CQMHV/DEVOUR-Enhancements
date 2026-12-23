@@ -15,6 +15,7 @@ namespace UnityEngine
     internal static partial class Time
     {
         public static float time;
+        public static float timeScale = 1;
         public static int frameCount;
     }
     internal enum HumanBodyBones { Chest }

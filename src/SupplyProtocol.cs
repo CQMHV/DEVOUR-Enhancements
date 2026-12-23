@@ -153,10 +153,10 @@ internal static class SupplySnapshot
 
 internal enum RescueAction : byte { Begin = 1, Cancel, Finish, Started, Cancelled, Completed, Rejected }
 
-internal readonly record struct RescueFrame(RescueAction Action, ulong Player, ulong Kit, uint Attempt)
+internal readonly record struct RescueFrame(RescueAction Action, ulong Player, ulong Kit, uint Attempt, int BeganAt)
 {
-    internal const int Size = 25;
-    private const uint Magic = 0x01565352;
+    internal const int Size = 29;
+    private const uint Magic = 0x02565352;
 
     internal byte[] Encode()
     {
@@ -166,6 +166,7 @@ internal readonly record struct RescueFrame(RescueAction Action, ulong Player, u
         BinaryPrimitives.WriteUInt64LittleEndian(data.AsSpan(5), Player);
         BinaryPrimitives.WriteUInt64LittleEndian(data.AsSpan(13), Kit);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(21), Attempt);
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(25), BeganAt);
         return data;
     }
 
@@ -174,7 +175,8 @@ internal readonly record struct RescueFrame(RescueAction Action, ulong Player, u
         frame = default;
         if (data.Length != Size || BinaryPrimitives.ReadUInt32LittleEndian(data) != Magic) return false;
         frame = new((RescueAction)data[4], BinaryPrimitives.ReadUInt64LittleEndian(data[5..]),
-            BinaryPrimitives.ReadUInt64LittleEndian(data[13..]), BinaryPrimitives.ReadUInt32LittleEndian(data[21..]));
+            BinaryPrimitives.ReadUInt64LittleEndian(data[13..]), BinaryPrimitives.ReadUInt32LittleEndian(data[21..]),
+            BinaryPrimitives.ReadInt32LittleEndian(data[25..]));
         return frame.Action is >= RescueAction.Begin and <= RescueAction.Rejected &&
             frame.Player != 0 && frame.Kit != 0 && frame.Attempt != 0;
     }

@@ -349,20 +349,28 @@ internal static partial class SupplyTests
         check(!host.Flag(Key.Rescue) && host.Allowed(Key.Rescue, 1) == 1, "guest rescue independent of host toggle");
         void Rescue(RescueFrame f, BoltConnection from = null) =>
             receive(from ?? peer, new(BoltNetwork.Channel, new Il2CppStructArray<byte>(f.Encode())));
-        var begin = new RescueFrame(RescueAction.Begin, id, 412, 1);
+        var begin = new RescueFrame(RescueAction.Begin, id, 412, 1, Now());
         Rescue(begin, stranger);
         Rescue(begin with { Action = RescueAction.Cancel });
         Rescue(begin);
         check(BoltNetwork.Destroyed.Count == 2, "forged and cancelled starts never pick up");
-        begin = begin with { Attempt = 2 };
+        Rescue(begin with { Attempt = 2, BeganAt = Now() - 5100 });
+        check(BoltNetwork.Destroyed.Count == 2, "stale self-revive cannot take the kit");
+        peer.PingNetwork = .4f;
+        begin = begin with { Attempt = 3, BeganAt = Now() - 220 };
         Rescue(begin);
         other.state.CarryObjectName = Kit;
         Tick(owner, 2);
         Rescue(begin);
         Rescue(begin with { Action = RescueAction.Cancel, Attempt = 1 });
+        Rescue(begin with { Action = RescueAction.Finish, Attempt = 4 });
+        Rescue(begin with { Attempt = 4, BeganAt = Now() - 5100 });
+        check(InGameHelpers.Drops.Count == 0 && RescueFrame.TryRead(peer.Sent.Last().Data.Data, out var refused) &&
+            refused.Action == RescueAction.Rejected, "a stale start cannot evict an active rescue");
         Rescue(begin with { Action = RescueAction.Finish });
-        check(ReviveEvent.Sent.Count == 0, "early finish waits for server clock");
-        Tick(owner, 1.1f);
+        Tick(owner, .65f);
+        check(ReviveEvent.Sent.Count == 0, "early finish and retries cannot double-count transit");
+        Tick(owner, .16f);
         Rescue(begin with { Action = RescueAction.Finish });
         Rescue(begin with { Action = RescueAction.Cancel });
         other.state.CarryObjectName = "";
@@ -372,7 +380,7 @@ internal static partial class SupplyTests
         BoltNetwork.Destroyed.Clear();
         var expiredKit = Ground(416, Kit);
         Object.Scene = [owner.entity, other.entity, fellow, expiredKit];
-        var abandoned = begin with { Attempt = 3, Kit = 416 };
+        var abandoned = begin with { Attempt = 4, Kit = 416, BeganAt = Now() };
         Rescue(abandoned);
         Tick(owner, 21);
         Rescue(abandoned with { Action = RescueAction.Finish });
@@ -607,6 +615,22 @@ internal static partial class SupplyTests
         Rescue(finish with { Action = RescueAction.Completed }, server);
         check(other.state.CarryObjectName == "" && SurvivalTools.RescueProgress(other) is { Percent: 100 },
             "matching result closes rescue");
+        other.devourInput.Held = other.Crawling = false;
+        Tick(other);
+        other.devourInput.Held = other.Crawling = true;
+        other.state.CarryObjectName = Pig;
+        Tick(other);
+        if (!RescueFrame.TryRead(server.Sent.Last().Data.Data, out var interrupted))
+            throw new Exception("expected another self-revive start");
+        Rescue(interrupted with { Action = RescueAction.Started }, server);
+        check(other.state.CarryObjectName == Kit, "temporary kit replaces the held offering");
+        var replacement = BoltNetwork.Server = new BoltConnection();
+        Tick(other, 3.5f);
+        check(other.state.CarryObjectName == Pig && SurvivalTools.RescueProgress(other) == null &&
+            !replacement.Sent.Any(packet => RescueFrame.TryRead(packet.Data.Data, out _)),
+            "changing servers restores the hand and prevents forwarding an old rescue");
+        BoltNetwork.Server = server;
+        other.state.CarryObjectName = "";
         other.devourInput.Held = false;
         other.Crawling = false;
         guest.Set(Option.All[(int)Key.Slots], 0);
