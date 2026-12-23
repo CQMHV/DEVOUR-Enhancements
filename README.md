@@ -40,7 +40,7 @@ Missing a dependency prevents the plugin from loading. The settings follow the g
 | Category | Controls |
 | --- | --- |
 | Visual effects | Adjust shadow lift, highlight compression, local adaptation and detail protection independently (0–200%, all off by default). Under **Brightness and detail**, try all four at 100% as a starting point. Shadow lift protects near-black detail before grading and brightens shadows again afterward. Highlight compression protects the brightest RGB channel before grading and limits bright areas again after grading, before the HUD. At 200%, they substantially flatten contrast. Local adaptation samples brightness at two distances and reduces extra lift in uniform shadows. Detail protection softens faint dark grain and enhances texture while avoiding strong edges. These adjustments also cover intro, execution and ending cameras. Menus, previews, UI and reflections are excluded. Under **Individual effects**, disable grain, chromatic aberration, depth of field, distortion, vignette, bloom or radial blur individually |
-| Flashlight | Brightness, range, angle, red, green, blue, UV brightness and UV drain |
+| Flashlight | Brightness, range, angle, UV brightness and UV drain |
 | Entity indicators | Highlights, tactical compass, radar minimap, world routes and seven shared colors |
 | Action progress | Personal and teammate injuries and restraints, boss calming, UV damage to minions, obstacle destruction and calm status |
 | Movement and jump | Separate movement and sprint multipliers for standing, crouching, vents and downed crawling, plus air control and jump force |
@@ -65,7 +65,7 @@ Open **Entity indicators**. Highlights, Tactical compass and Radar minimap each 
 | Regular items | Visible only | Off | Clear line of sight | `#FFFFFF` |
 | Collectables | Game default | Off | Off | `#60FF80` |
 
-**Indicator colors** changes one category across all three displays. Choose a preset, use the RGB sliders or paste `#RRGGBB`. Confirm with **Apply**. Back discards the draft. Flashlight RGB multipliers remain separate.
+**Indicator colors** changes one category across all three displays. Choose a preset, use the RGB sliders or paste `#RRGGBB`. Confirm with **Apply**. Back discards the draft.
 
 **Highlights** cycle through Game default, Visible only and Through walls. Visible only uses the game's depth test. Transparent objects can still show outlines. Teammate, boss and minion widths default to 3, 6 and 5 and adjust from 1 to 10. The last metre fades actor outlines. The local character is excluded. Highlights, compass, radar and target progress remain available while downed. They hide in purgatory and during carries and jumpscares.
 

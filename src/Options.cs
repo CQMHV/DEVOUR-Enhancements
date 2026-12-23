@@ -8,7 +8,7 @@ internal enum CalmHintMode { Off, UV, Aim }
 
 internal enum Key
 {
-    Brightness, Range, Angle, Red, Green, Blue, UV,
+    Brightness, Range, Angle, UV,
     StandingWalk, StandingSprint, Crouch, CrouchSprint, VentSpeed, VentSprint, CrawlSpeed, CrawlSprint, Air, Jump,
     Grain, Aberration, Depth, Distortion, Vignette, Bloom, RadialBlur, ShadowLift, HighlightCompression, LocalAdaptation, DetailProtection,
     Items, Keys, Collectables, Offerings, Teammates, Bosses, Minions, HighlightDistance,
@@ -77,9 +77,6 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
         new(Key.Brightness, .1f, 5, .1f),
         new(Key.Range, .1f, 10, .1f),
         new(Key.Angle, .1f, 6, .1f),
-        new(Key.Red, 0, 2, .05f),
-        new(Key.Green, 0, 2, .05f),
-        new(Key.Blue, 0, 2, .05f),
         new(Key.UV, .1f, 5, .1f),
         new(Key.StandingWalk, .1f, 5, .1f),
         new(Key.StandingSprint, 1, 10, .1f),
