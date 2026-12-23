@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+using Il2CppInterop.Runtime;
 using UnityEngine;
 using UnityEngine.Rendering.PostProcessing;
 using Object = UnityEngine.Object;
@@ -7,9 +8,25 @@ namespace Devour.Enhancements;
 
 internal sealed class Effects : SceneCameraEffect
 {
-    internal Effects(Player player, Settings settings) : base(player) => this.settings = settings;
+    private static Effects current;
     private readonly Settings settings;
     private readonly List<ColorGradingController> controllers = new();
+    private readonly Dictionary<int, (ShotKind? Shot, bool Suppress, bool Fade, bool Before, bool After)> grades = new();
+    private readonly Dictionary<(int Camera, bool Depth), (ShotKind? Shot, bool Before, bool After)> blurChecks = new();
+    private readonly BoolParameter disabledGrade = new();
+    private readonly FloatParameter neutralSaturation = new();
+
+    internal Effects(Player player, Settings settings) : base(player)
+    {
+        this.settings = settings;
+        current = this;
+    }
+
+    protected override void Release()
+    {
+        if (current == this) current = null;
+    }
+
     private static bool Fading(ColorGradingController c, PostProcessEffectSettings effect) =>
         c && c.isActiveAndEnabled && c.fadeExposureCo != null && (!effect || c.colorGrading == effect);
 
@@ -23,6 +40,86 @@ internal sealed class Effects : SceneCameraEffect
 
     private bool Suppress(ShotKind? shot) => shot.HasValue ? settings.Suppress(shot.Value) :
         settings.Suppress(ShotKind.Victory) && settings.Suppress(ShotKind.Defeat);
+
+    // The game can re-enable depth of field after the volume mask was set.
+    // Change only the decision for this render, leaving shared settings intact.
+    internal static void AfterBlurCheck(PostProcessEffectSettings __instance, PostProcessRenderContext __0, ref bool __result)
+    {
+        var fx = current;
+        if (fx == null || __0 == null) return;
+        try
+        {
+            var camera = __0.camera;
+            if (!camera || !fx.Accepts(camera)) return;
+            bool depth = __instance.TryCast<DepthOfField>();
+            var shot = ViewContext.Resolve(camera, fx.CurrentMatch(), fx.Subject).Kind;
+            bool before = __result;
+            if (fx.Suppress(shot) || depth && fx.settings.Flag(Key.Depth)) __result = false;
+            var key = (camera.GetInstanceID(), depth);
+            var trace = (shot, before, __result);
+            if (fx.blurChecks.TryGetValue(key, out var last) && last == trace) return;
+            if (fx.blurChecks.Count >= 128) fx.blurChecks.Clear();
+            fx.blurChecks[key] = trace;
+            Plugin.LogInfo($"[SceneBlur] camera={camera.gameObject.name}#{key.Item1} shot={shot} effect={(depth ? "DepthOfField" : "MotionBlur")} enabled={before}->{__result}");
+        }
+        catch (Exception e) { Plugin.LogError(e); }
+    }
+
+    internal readonly record struct GradeState(ColorGrading Grade, BoolParameter Enabled, FloatParameter Saturation);
+
+    // Read the camera's blended settings at command recording time, independent
+    // of the order of Unity's pre-cull callbacks. Never edit a shared profile here.
+    internal static void BeforeBuiltins(PostProcessLayer __instance, PostProcessRenderContext __0, out GradeState __state)
+    {
+        __state = default;
+        var fx = current;
+        if (fx == null) return;
+        try
+        {
+            var camera = __0.camera;
+            if (!camera || !fx.Accepts(camera)) return;
+            var grade = __instance.GetBundle(Il2CppType.Of<ColorGrading>())?.settings?.TryCast<ColorGrading>();
+            if (!grade) return;
+            var game = fx.CurrentMatch();
+            var owner = fx.Subject;
+            var shot = ViewContext.Resolve(camera, game, owner).Kind;
+            bool suppress = fx.Suppress(shot);
+            bool fading = fx.HasFade(owner);
+            bool before = grade.IsEnabledAndSupported(__0);
+            // The IL2CPP generic ParameterOverride<T>.value accessor returned
+            // invalid data in game. Swap concrete parameters only while Unity
+            // records this camera's pass. Their default values are false and 0.
+            if (suppress)
+            {
+                __state = new(grade, grade.enabled, grade.saturation);
+                if (!fading) grade.enabled = fx.disabledGrade;
+                grade.saturation = fx.neutralSaturation;
+            }
+            bool after = suppress ? grade.IsEnabledAndSupported(__0) : before;
+            int id = camera.GetInstanceID();
+            var trace = (shot, suppress, fading, before, after);
+            if (!fx.grades.TryGetValue(id, out var last) || last != trace)
+            {
+                if (fx.grades.Count >= 64) fx.grades.Clear();
+                fx.grades[id] = trace;
+                Plugin.LogInfo($"[SceneGrade] camera={camera.gameObject.name}#{id} layer={__instance.GetInstanceID()} shot={shot} suppress={suppress} fade={fading} nativeGrade={before}->{after} neutralSaturation={suppress}");
+            }
+        }
+        catch (Exception e)
+        {
+            AfterBuiltins(ref __state);
+            Plugin.LogError(e);
+        }
+    }
+
+    internal static void AfterBuiltins(ref GradeState __state)
+    {
+        var state = __state;
+        __state = default;
+        if (!state.Grade) return;
+        state.Grade.saturation = state.Saturation;
+        state.Grade.enabled = state.Enabled;
+    }
 
     private readonly List<(PostProcessEffectSettings Effect, Key? Key)> effects = new();
     private readonly List<PostProcessEffectSettings> muted = new();

@@ -43,6 +43,15 @@ public sealed class Plugin : BasePlugin
             harmony.Patch(AccessTools.DeclaredMethod(typeof(UdpKit.Platform.Photon.PhotonPoller),
                 "OnEvent", [typeof(ExitGames.Client.Photon.EventData)]),
                 postfix: new HarmonyMethod(typeof(SnapshotEvents), nameof(SnapshotEvents.OnEvent)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(UnityEngine.Rendering.PostProcessing.PostProcessLayer),
+                "RenderBuiltins", [typeof(UnityEngine.Rendering.PostProcessing.PostProcessRenderContext), typeof(bool), typeof(int), typeof(int)]),
+                prefix: new HarmonyMethod(typeof(Effects), nameof(Effects.BeforeBuiltins)),
+                finalizer: new HarmonyMethod(typeof(Effects), nameof(Effects.AfterBuiltins)));
+            var blurCheck = new HarmonyMethod(typeof(Effects), nameof(Effects.AfterBlurCheck));
+            foreach (var type in new[] { typeof(UnityEngine.Rendering.PostProcessing.DepthOfField),
+                typeof(UnityEngine.Rendering.PostProcessing.MotionBlur) })
+                harmony.Patch(AccessTools.DeclaredMethod(type, "IsEnabledAndSupported",
+                    [typeof(UnityEngine.Rendering.PostProcessing.PostProcessRenderContext)]), postfix: blurCheck);
             SurvivalTools.Install(harmony);
             PerkLoadout.Install(harmony);
             harmony.Patch(AccessTools.DeclaredMethod(typeof(LockedInteractable), "CanInteract", [typeof(GameObject)]),

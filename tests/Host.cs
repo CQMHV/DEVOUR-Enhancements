@@ -533,11 +533,25 @@ internal class CollectableInteractable : MonoBehaviour
 internal class RadialBlur : UnityEngine.Object { public float blurStrength; }
 namespace UnityEngine.Rendering.PostProcessing
 {
-    internal class PostProcessLayer : Object { public LayerMask volumeLayer; }
+    internal class PostProcessRenderContext { public Camera camera; }
+    internal class PostProcessBundle { public PostProcessEffectSettings settings; }
+    internal class PostProcessLayer : Object
+    {
+        public LayerMask volumeLayer;
+        public PostProcessBundle Bundle = new();
+        public PostProcessBundle GetBundle(Type type) => type == typeof(ColorGrading) ? Bundle : null;
+    }
     internal class PostProcessVolume : Object { public PostProcessProfile profileRef; }
     internal class PostProcessProfile : Object { public PostProcessEffectSettings[] settings; }
     internal class PostProcessEffectSettings : Object { public bool active = true; }
-    internal class ColorGrading : PostProcessEffectSettings;
+    internal class BoolParameter { public bool value; }
+    internal class FloatParameter { public float value; }
+    internal class ColorGrading : PostProcessEffectSettings
+    {
+        public BoolParameter enabled = new();
+        public bool IsEnabledAndSupported(PostProcessRenderContext context) => enabled.value;
+        public FloatParameter saturation = new(), postExposure = new();
+    }
     internal class Grain : PostProcessEffectSettings;
     internal class ChromaticAberration : PostProcessEffectSettings;
     internal class DepthOfField : PostProcessEffectSettings;

@@ -815,8 +815,65 @@ Set(Key.Grain, 0);
     dropShot.gameObject.Children = [layer];
     Camera.onPreCull.Invoke(dropShot);
     Check(layer.volumeLayer.value == 0, "Nathan drop layer suppressed after scare with crawl active");
+    bool BlurAllowed(Camera view, PostProcessEffectSettings effect, bool enabled = true)
+    {
+        Effects.AfterBlurCheck(effect, new() { camera = view }, ref enabled);
+        return enabled;
+    }
+    var focusBlur = new DepthOfField();
+    Check(!BlurAllowed(dropShot, focusBlur) && !BlurAllowed(dropShot, nativeBlur),
+        "drop camera rejects late depth and motion blur");
+    Check(BlurAllowed(camera, focusBlur) && BlurAllowed(camera, nativeBlur),
+        "simultaneous downed camera keeps native blur");
+    Set(Key.Depth, 1);
+    Check(!BlurAllowed(camera, focusBlur) && BlurAllowed(camera, nativeBlur),
+        "independent focus switch leaves motion blur to the game");
+    Set(Key.Depth, 0);
+    Check(!BlurAllowed(camera, focusBlur, false) && !BlurAllowed(camera, nativeBlur, false),
+        "never activate disabled blur");
+    var merged = new ColorGrading();
+    merged.enabled.value = true;
+    merged.saturation.value = -100;
+    merged.postExposure.value = -6;
+    layer.Bundle.settings = merged;
+    var nativeSwitch = merged.enabled;
+    var nativeSaturation = merged.saturation;
+    Effects.BeforeBuiltins(layer, new() { camera = dropShot }, out var savedGrade);
+    Check(!merged.IsEnabledAndSupported(new() { camera = dropShot }) && nativeSwitch.value &&
+        nativeSaturation.value == -100 && merged.saturation != nativeSaturation, "swap concrete parameters without generic writes");
+    Check(!merged.enabled.value && merged.saturation.value == 0, "remove late merged monochrome on drop camera");
+    Effects.AfterBuiltins(ref savedGrade);
+    Check(merged.enabled == nativeSwitch && merged.saturation == nativeSaturation, "restore exact parameter references");
+    Check(merged.enabled.value && merged.saturation.value == -100, "restore merged grade on render exit");
+    Effects.BeforeBuiltins(layer, new() { camera = camera }, out savedGrade);
+    Check(merged.enabled.value && merged.saturation.value == -100, "native downed view independent of drop");
+    Effects.AfterBuiltins(ref savedGrade);
+    var mirrorShot = new Camera { targetTexture = new UnityEngine.Object() };
+    mirrorShot.gameObject.Component = new SurvivalAzazelBehaviour();
+    Check(BlurAllowed(mirrorShot, focusBlur) && BlurAllowed(mirrorShot, nativeBlur),
+        "offscreen render keeps both native effects");
+    Effects.BeforeBuiltins(layer, new() { camera = mirrorShot }, out savedGrade);
+    Check(merged.enabled.value && merged.saturation.value == -100, "mirror and preview textures untouched");
+    Effects.AfterBuiltins(ref savedGrade);
     Camera.onPostRender.Invoke(dropShot);
     Check(layer.volumeLayer.value == 123, "Nathan drop layer restored");
+    var extraFade = new ColorGradingController { colorGrading = grade, fadeExposureCo = new() };
+    var originalScene = UnityEngine.Object.Scene;
+    UnityEngine.Object.Scene = [.. originalScene, extraFade];
+    Time.unscaledTime += 1;
+    Camera.onPreCull.Invoke(dropShot);
+    Check(layer.volumeLayer.value == 123 && grade.active && !nativeBlur.active, "secondary transition keeps only its fade grade");
+    Effects.BeforeBuiltins(layer, new() { camera = dropShot }, out savedGrade);
+    Check(merged.enabled == nativeSwitch && merged.saturation != nativeSaturation, "swap only saturation during fade");
+    Check(merged.enabled.value && merged.saturation.value == 0 && merged.postExposure.value == -6,
+        "keep transition exposure without knockout desaturation");
+    Effects.AfterBuiltins(ref savedGrade);
+    Camera.onPostRender.Invoke(dropShot);
+    extraFade.fadeExposureCo = null;
+    Effects.BeforeBuiltins(layer, new() { camera = dropShot }, out savedGrade);
+    Check(!merged.enabled.value, "resume suppression as soon as fade ends before pre-cull");
+    Effects.AfterBuiltins(ref savedGrade);
+    UnityEngine.Object.Scene = originalScene;
     CheckGrade(camera, true, "simultaneous main camera remains downed");
     matchFx.m_Azazel.Component = new SurvivalAzazelBehaviour { knockoutRagdoll = new() { ragdollCamera = dropShot.gameObject } };
     Camera.onPreCull.Invoke(dropShot);
