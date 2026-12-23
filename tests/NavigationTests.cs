@@ -64,13 +64,23 @@ internal static class NavigationTests
         foreach (var (distance, expected) in new[] { (0f, Danger.Immediate), (5f, Danger.Immediate),
             (5.001f, Danger.Near), (10f, Danger.Near), (10.001f, Danger.None) })
             check((stairs with { Distance = distance }).Threat(top) == expected, "warning boundary " + distance);
-        var previous = stairs.Weight();
-        for (int i = 0; i <= 1000; i++)
+        foreach (float range in new[] { 5f, 10f, 20f, 45f, 100f })
         {
-            var weight = (stairs with { Distance = i / 10f }).Weight();
-            check(weight.Scale <= previous.Scale + .0001f && weight.Alpha <= previous.Alpha + .0001f &&
-                previous.Scale - weight.Scale < .005f && previous.Alpha - weight.Alpha < .005f, "continuous fade " + i);
-            previous = weight;
+            var previous = (stairs with { Distance = 0 }).Weight(range);
+            check(previous == (1.5f, 1f) && (stairs with { Distance = 5 }).Weight(range) == previous,
+                "full near weight including minimum range");
+            if (range == 5) continue;
+            check((stairs with { Distance = (range + 5) / 2 }).Weight(range) == (1f, .8f) &&
+                (stairs with { Distance = range }).Weight(range) == (.5f, .6f) &&
+                (stairs with { Distance = range + 1 }).Weight(range) == (.5f, .6f), "relative midpoint and endpoint");
+
+            for (int i = 0; i <= 1000; i++)
+            {
+                var weight = (stairs with { Distance = i * range / 1000f }).Weight(range);
+                check(weight.Scale <= previous.Scale + .0001f && weight.Alpha <= previous.Alpha + .0001f &&
+                    previous.Scale - weight.Scale < .005f && previous.Alpha - weight.Alpha < .005f, "continuous fade " + i);
+                previous = weight;
+            }
         }
 
         var probe = new NavigationSight();

@@ -11,6 +11,7 @@ namespace Devour.Enhancements;
 // Keep the native HUD coordinate space independently of prompt visibility.
 internal sealed partial class NavigationHud : IDisposable
 {
+    private const float CoveredOpacity = .4f;
     private readonly Player player;
     private readonly Settings settings;
     private readonly Callback render;
@@ -151,6 +152,7 @@ internal sealed partial class NavigationHud : IDisposable
     private void DrawCompass(Font face, float width, float height, float unit, float now)
     {
         var style = settings.CompassStyle;
+        float range = settings[Key.CompassDistance];
         float span = Math.Min(720, width * .57f / unit);
         float origin = height * .5f - 33 * unit;
         compass.Begin(face, monitor.m_Text.fontStyle, 0, origin, unit);
@@ -194,26 +196,41 @@ internal sealed partial class NavigationHud : IDisposable
             compass.Image(Glyph.Pointer, 0, -5, 14, 13, Brass);
         }
         bool distances = style[Detail.Distances];
-        layout.Compass(tracker.Compass, span, distances);
-        foreach (var item in layout.Markers)
+        const float rowY = -44;
+        if (settings.PingCompass && settings.Flag(Key.Compass))
+            foreach (var ping in pings.Visible)
+            {
+                var b = Bearing.From(player.Owner.transform.position, ping.Point, tracker.Yaw);
+                float x = Math.Clamp(b.Angle / 180, -.5f, .5f) * span;
+                compass.Image(Glyph.Ping, x, rowY, 14, 17, ping.Color);
+                if (Math.Abs(b.Angle) > 90)
+                    compass.Image(Glyph.Chevron, x + Math.Sign(b.Angle) * 12, rowY, 9, 9,
+                        ping.Color, -90 * Math.Sign(b.Angle));
+            }
+        layout.Compass(tracker.Compass, span, range, style[Detail.Scale]);
+        // Later siblings render on top, so draw high-priority targets last.
+        for (int i = layout.Markers.Count - 1; i >= 0; i--)
         {
+            var item = layout.Markers[i];
             var marker = item.Marker;
-            float x = item.X, y = item.Y - 44;
-            var tint = MarkerColor(marker, style, now);
-            float size = NavigationArt.MarkerSize(marker, 19, unit, style[Detail.Scale]);
+            float x = item.X, y = rowY;
+            var tint = MarkerColor(marker, style, now, range);
+            // Extend below the scale so nearby bearings remain readable under the center pointer.
+            if (ticks) compass.Image(Glyph.Tick, x, -10, 3, 14, tint, background: true);
+            float size = item.IconSize;
+            if (item.Covered) tint = new Color(tint.r, tint.g, tint.b, tint.a * CoveredOpacity);
             float side = marker.Kind == Key.Bosses || item.Edge > 0 ? -1 : 1;
             bool dripping = marker.Warning == Danger.Immediate;
             Symbol(compass, marker, x, y, size, tint, side, now);
-            float margin = marker.Kind == Key.Bosses ? 41 : 36;
+            float arrowScale = Math.Min(1, size / 19);
+            float margin = (marker.Kind == Key.Bosses ? 41 : 36) - (1 - arrowScale) * 14;
             if (item.Edge != 0)
-                compass.Image(Glyph.Chevron, x + margin * item.Edge, y, 14, 15, tint, -90 * item.Edge);
-            HeightArrow(compass, marker, x, y, size, tint);
-            float below = marker.Arrow < 0 ? 15 : 0;
+                compass.Image(Glyph.Chevron, x + margin * item.Edge, y, 14 * arrowScale, 15 * arrowScale, tint, -90 * item.Edge);
+            HeightArrow(compass, marker, x, y, size, tint, arrowScale);
+            float below = marker.Arrow < 0 ? 15 * arrowScale : 0;
             if (distances)
                 compass.Label(metres[Math.Clamp(marker.DisplayMetres, 0, metres.Length - 1)],
-                    x, y - 21 - below, 46, 12, new Color(.97f, .95f, .89f, tint.a));
-            if (item.Count > 1)
-                compass.Label(Numbers[Math.Min(item.Count, 359)], x + 25 * side, y + 2, 20, 12, Ivory);
+                    x, y - 21 - below, 46, 12, tint);
             if (marker.ChasedName != null)
                 compass.Label(marker.ChasedName, x, y - (dripping ? 54 : (distances ? 35 : 21) + below),
                     106, 13, new Color(1, .82f, .75f, tint.a));
@@ -221,29 +238,19 @@ internal sealed partial class NavigationHud : IDisposable
         }
         if (tracker.Center is { } center)
         {
-            float size = NavigationArt.MarkerSize(center, 19, unit, style[Detail.Scale]);
-            var color = MarkerColor(center, style, now);
+            float size = NavigationArt.MarkerSize(center, 19, range, style[Detail.Scale]);
+            var color = MarkerColor(center, style, now, range);
             Symbol(compass, center, 0, -origin / unit, size, color, 1, now);
-            HeightArrow(compass, center, 0, -origin / unit, size, color);
+            HeightArrow(compass, center, 0, -origin / unit, size, color, Math.Min(1, size / 19));
         }
-        if (settings.PingCompass && settings.Flag(Key.Compass))
-            foreach (var ping in pings.Visible)
-            {
-                var b = Bearing.From(player.Owner.transform.position, ping.Point, tracker.Yaw);
-                float x = Math.Clamp(b.Angle / 180, -.5f, .5f) * span;
-                compass.Image(Glyph.Ping, x, -9, 14, 17, ping.Color);
-                if (Math.Abs(b.Angle) > 90)
-                    compass.Image(Glyph.Chevron, x + Math.Sign(b.Angle) * 12, -9, 9, 9,
-                        ping.Color, -90 * Math.Sign(b.Angle));
-            }
         compass.End();
     }
 
     private static void HeightArrow(NavigationLayer layer, Marker marker, float x, float y,
-        float size, Color tint, float width = 12)
+        float size, Color tint, float scale, float width = 12, float arrowOffset = 7)
     {
         if (marker.Arrow == 0) return;
-        layer.Image(Glyph.Chevron, x, y + (size * .5f + 7) * marker.Arrow, width, 10, tint,
+        layer.Image(Glyph.Chevron, x, y + (size * .5f + arrowOffset * scale) * marker.Arrow, width * scale, 10 * scale, tint,
             marker.Arrow > 0 ? 0 : 180);
     }
 
@@ -268,10 +275,10 @@ internal sealed partial class NavigationHud : IDisposable
             Alert(layer, marker.Warning == Danger.Immediate, badgeX, y - rise, scale, now);
     }
 
-    private Color MarkerColor(Marker marker, Settings.ViewStyle style, float now)
+    private Color MarkerColor(Marker marker, Settings.ViewStyle style, float now, float range)
     {
         var tint = settings.Tint(marker.Kind);
-        float alpha = style[Detail.Fade] ? marker.Bearing.Weight().Alpha : 1;
+        float alpha = style[Detail.Fade] ? marker.Bearing.Weight(range).Alpha : 1;
         if (marker.Down) alpha *= .76f + .24f * MathF.Cos(now * 6);
         return new Color(tint.r, tint.g, tint.b, alpha);
     }

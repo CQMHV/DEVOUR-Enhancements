@@ -184,11 +184,13 @@ internal static class PursuitTests
             Image[] Lines() => Nodes(map, "Background").Skip(5).Select(o => o.GetComponent<Image>()).ToArray();
             Image[] Center() => Icons(top).Where(i => Math.Abs(i.rectTransform.anchoredPosition.y) < 60).ToArray();
             bool HasName() => Nodes(top, "Labels").Any(o => o.GetComponent<Text>().text == "江南");
+            Image[] CompassBoss(int count) => Icons(top)
+                .Where(i => Math.Abs(i.rectTransform.anchoredPosition.y) >= 60).TakeLast(count).ToArray();
             void Mirrored(int count)
             {
-                var originals = Icons(top).Skip(1).Take(count).ToArray();
+                var originals = CompassBoss(count);
                 var copies = Center();
-                check(copies.Length == count && originals.Zip(copies).All(pair =>
+                check(originals.Length == count && copies.Length == count && originals.Zip(copies).All(pair =>
                     pair.First.sprite == pair.Second.sprite && pair.First.color == pair.Second.color &&
                     pair.First.rectTransform.sizeDelta == pair.Second.rectTransform.sizeDelta &&
                     Math.Abs(pair.First.rectTransform.anchoredPosition.y - pair.Second.rectTransform.anchoredPosition.y - 283) < .0001f),
@@ -227,7 +229,7 @@ internal static class PursuitTests
                 boss.transform.position = new(direction, 2.5f, -3);
                 SightResult(BehaviorDesigner.Runtime.Tasks.TaskStatus.Success);
                 tick();
-                var rear = Icons(top).Skip(1).Take(9).ToArray();
+                var rear = CompassBoss(9);
                 check(rear[8].rectTransform.anchoredPosition.x == rear[0].rectTransform.anchoredPosition.x &&
                     rear[8].rectTransform.anchoredPosition.y > rear[0].rectTransform.anchoredPosition.y, "height stays above rear marker");
                 check(rear[1].rectTransform.anchoredPosition.x == rear[5].rectTransform.anchoredPosition.x &&
@@ -256,6 +258,12 @@ internal static class PursuitTests
                         (a.sizeDelta.y + b.sizeDelta.y) / 2, "skull, pursuit reticle, stain and edge have separate slots");
                 }
             }
+            boss.transform.position = new(0, 3, 19);
+            tick();
+            var farCenter = Center();
+            check(farCenter.Length >= 2 && farCenter[0].rectTransform.sizeDelta.x < 19 &&
+                Math.Abs(farCenter[^1].rectTransform.sizeDelta.y - 10 * (farCenter[0].rectTransform.sizeDelta.x / 19)) < .001f,
+                "central pursuit height arrow scales down with its icon");
             boss.transform.position = new(0, 0, 5);
             SightResult(BehaviorDesigner.Runtime.Tasks.TaskStatus.Failure);
             tick();
@@ -342,9 +350,9 @@ internal static class PursuitTests
             check(Center().Length == 0 && HasName() && Icons(top).Length == 8 && Lines().Length == 3 &&
                 Icons(map).Length == 8, "switch to teammate shows name and reticles, stops pulse");
             check(!Icons(map).Concat(Icons(top)).Any(i => i.sprite == locked), "teammate pursuit clears personal lock");
-            var reticle = Icons(top).Last();
+            var reticle = Icons(top)[2];
             check(reticle.color.g < .1f && Icons(map).Any(i => i.sprite == reticle.sprite) &&
-                reticle.rectTransform.anchoredPosition != Icons(top)[^2].rectTransform.anchoredPosition,
+                reticle.rectTransform.anchoredPosition != Icons(top)[1].rectTransform.anchoredPosition,
                 "one red crosshair sits beside the currently targeted teammate in both views");
             Set(Key.RadarBosses, 0);
             tick();

@@ -63,14 +63,14 @@ internal sealed partial class NavigationHud
         {
             var item = layout.Markers[i];
             var marker = item.Marker;
-            var color = MarkerColor(marker, style, now);
+            var color = MarkerColor(marker, style, now, range);
             var tint = new Color(color.r, color.g, color.b, color.a * alpha);
-            float size = NavigationArt.MarkerSize(marker, 15, unit, style[Detail.Scale]);
+            float size = NavigationArt.MarkerSize(marker, 15, range, style[Detail.Scale]);
             float side = item.X > 0 ? -1 : 1;
             if (marker.Kind == Key.Bosses) side = -1;
             else if (item.Y is > -24 and < 46 && Math.Abs(item.X) < 56) side = -side;
             Symbol(radar, marker, item.X, item.Y, size, tint, side, now, teammateScale: .8f);
-            HeightArrow(radar, marker, item.X, item.Y, size, tint, 11);
+            HeightArrow(radar, marker, item.X, item.Y, size, tint, 1, 11);
             if (item.Count > 1)
                 radar.Label(Numbers[Math.Min(item.Count, 359)], item.X + 22 * side, item.Y + 2, 20, 11, white);
         }

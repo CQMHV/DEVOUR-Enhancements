@@ -3,6 +3,9 @@ namespace Devour.Enhancements;
 
 internal readonly record struct PlacedMarker(Marker Marker, float X, float Y, int Edge, int Count = 1)
 {
+    internal float IconSize { get; init; }
+    internal bool Covered { get; init; }
+
     internal bool Near(Marker other)
     {
         if (Marker.Kind != other.Kind || Marker.Kind is Key.Bosses or Key.Minions or Key.Teammates ||
@@ -56,51 +59,24 @@ internal sealed class NavigationLayout
         }
     }
 
-    internal void Compass(List<Marker> sorted, float width, bool distances)
+    internal void Compass(List<Marker> sorted, float width, float range, bool scale)
     {
         Markers.Clear();
-        float separation = distances ? 49 : 36;
         foreach (var marker in sorted)
         {
             float angle = marker.Bearing.Angle;
             int edge = Math.Abs(angle) <= 90 ? 0 : Math.Sign(angle);
             float x = Math.Clamp(angle / 180f, -.5f, .5f) * width;
-            int occupied = 0;
-            bool grouped = false;
-            float secondRow = distances ? 46 : 32;
-            for (int i = 0; i < Markers.Count; i++)
+            float size = NavigationArt.MarkerSize(marker, 19, range, scale);
+            // Earlier entries draw on top. All compass icons share the same vertical center.
+            bool covered = false;
+            foreach (var above in Markers)
             {
-                var other = Markers[i];
-                bool otherDripping = other.Marker.Warning == Danger.Immediate;
-                // Reserve separate space for the eye, height arrow, warning,
-                // rear direction, reticle and the full width of a player name.
-                static float Span(Marker m, int edge)
-                {
-                    if (m.Kind == Key.Bosses)
-                        return edge != 0 ? 49 : m.ChasedName != null ? 56 :
-                            m.Warning != Danger.None || m.ChasingMe || m.Watching ? 30 : 14;
-                    return edge != 0 ? 41 : m.Targeted ? 34 : 25;
-                }
-                float gap = Math.Max(separation, Span(marker, edge) + Span(other.Marker, other.Edge));
-                if (Math.Abs(other.X - x) >= gap) continue;
-                if (other.Edge == edge && other.Near(marker))
-                {
-                    Markers[i] = other with { Count = other.Count + 1 };
-                    grouped = true;
-                    break;
-                }
-                if (other.Y == 0)
-                {
-                    float gapY = other.Marker.ChasedName != null ? (distances ? 62 : 48) : (distances ? 46 : 32);
-                    if (otherDripping) gapY = other.Marker.ChasedName != null ? 80 : 64;
-                    else if (other.Marker.Arrow < 0) gapY += 15;
-                    secondRow = Math.Max(secondRow, gapY);
-                }
-                occupied |= other.Y == 0 ? 1 : 2;
+                if (Math.Abs(above.X - x) >= (above.IconSize + size) * .5f) continue;
+                covered = true;
+                break;
             }
-            if (grouped || occupied == 3) continue;
-            if (marker.Arrow > 0) secondRow += 14;
-            Markers.Add(new(marker, x, occupied == 1 ? -secondRow : 0, edge));
+            Markers.Add(new(marker, x, 0, edge) { IconSize = size, Covered = covered });
         }
     }
 }

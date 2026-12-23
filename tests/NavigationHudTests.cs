@@ -12,6 +12,13 @@ internal static class NavigationHudTests
     internal static void Run(Player player, Settings settings, Mod mod, Action<bool, string> check)
     {
         var layout = new NavigationLayout();
+        foreach (float y in new[] { -.4f, 0, .4f })
+        {
+            float left = NavigationArt.Shape(Glyph.Chevron, -.5f, y);
+            float right = NavigationArt.Shape(Glyph.Chevron, .5f, y);
+            check(Math.Abs(Math.Abs(left - right) - .05f) < .0001f,
+                "chevron keeps its slight hand-drawn slant");
+        }
         var east = Bearing.From(default, new(5, 0, 0), 90);
         Marker eastern = new(42, Key.Bosses, false, east, 0, Danger.None);
         layout.Radar([eastern], 100, 20, false);
@@ -26,26 +33,41 @@ internal static class NavigationHudTests
         var row = new List<Marker> { Point(1, Key.Teammates, down: true), Point(2, Key.Bosses),
             Point(3, Key.Minions), Point(4, Key.Teammates), Point(5, Key.Keys) };
         row.Sort(Marker.Compare);
-        layout.Compass(row, 640, true);
+        layout.Compass(row, 640, 20, true);
+        check(!layout.Markers[0].Covered && layout.Markers.Skip(1).All(m => m.Covered),
+            "only the top icon remains undimmed in a stack");
+        var pair = new List<Marker> {
+            Point(11, Key.Items) with { Bearing = Bearing.From(default, new(0, 0, 9), 0) },
+            Point(12, Key.Items) with { Bearing = Bearing.From(default, new(0, 0, 3), 0) }
+        };
+        pair.Sort(Marker.Compare);
+        layout.Compass(pair, 640, 20, false);
+        check(layout.Markers[0].Marker.Id == 12 && !layout.Markers[0].Covered && layout.Markers[1].Covered,
+            "same category retains the nearer item above the farther one");
+        layout.Compass(row, 640, 20, true);
         check(row.Select(m => m.Id).SequenceEqual([2, 3, 1, 4, 5]) &&
-            layout.Markers.Select(m => m.Marker.Id).SequenceEqual([2, 3]), "both monsters over a downed ally");
-        layout.Compass([Point(1, Key.Items), Point(2, Key.Items, 3), Point(3, Key.Items, 4, height: 3, arrow: 1)], 640, true);
-        check(layout.Markers.Count == 2 && layout.Markers[0].Count == 2 && layout.Markers[1].Count == 1, "floor-aware grouping");
+            layout.Markers.Select(m => m.Marker.Id).SequenceEqual([2, 3, 1, 4, 5]), "keep all coincident targets in priority order");
+        layout.Compass([Point(1, Key.Items), Point(2, Key.Items, 3), Point(3, Key.Items, 4, height: 3, arrow: 1)], 640, 20, true);
+        check(layout.Markers.Select(m => m.Marker.Id).SequenceEqual([1, 2, 3]), "compass never groups nearby items");
+        foreach (int angle in new[] { -160, 0, 160 })
+        {
+            var stack = Enumerable.Range(1, 128).Select(i => Point(i, Key.Items, angle)).ToList();
+            layout.Compass(stack, 640, 20, true);
+            check(layout.Markers.Select(m => m.Marker).SequenceEqual(stack) &&
+                layout.Markers.All(m => m.X == Math.Sign(angle) * 320 && m.Y == 0),
+                "dense compass stack retains every marker at its bearing");
+        }
         foreach (int angle in new[] { -179, -91, -90, 0, 90, 91, 179 })
         {
-            layout.Compass([Point(1, Key.Bosses, angle)], 640, false);
+            layout.Compass([Point(1, Key.Bosses, angle)], 640, 20, true);
             check(layout.Markers.Single().Edge == (Math.Abs(angle) > 90 ? Math.Sign(angle) : 0),
                 "unique rear cue " + angle);
         }
         var close = Point(1, Key.Bosses, 0) with { Warning = Danger.Immediate };
         var beside = Point(2, Key.Minions, 15, arrow: 1);
-        foreach (bool labels in new[] { false, true })
-        {
-            layout.Compass([close, beside], 640, labels);
-            check(layout.Markers[1].Y <= -60, "room for blood trail and a neighbour's height arrow");
-            layout.Compass([close with { Warning = Danger.Near }, beside], 640, labels);
-            check(layout.Markers[1].Y < 0, "ordinary warning keeps the adjacent marker clear");
-        }
+        layout.Compass([close, beside], 640, 20, true);
+        check(layout.Markers.All(m => m.Y == 0) && layout.Markers[1].X > layout.Markers[0].X,
+            "blood and height arrows never move compass icons off their single row");
         var star = NavigationArt.For(Point(1, Key.Offerings));
         bool Ink(float x, float y) => NavigationArt.Shape(star, x, y) < 0;
         check(star == Glyph.InvertedPentagram && star != NavigationArt.For(Point(2, Key.Collectables)) &&
@@ -63,13 +85,12 @@ internal static class NavigationHudTests
             var (x, y) = NavigationLayout.Polar(angle, .9f);
             return Ink(x, y) && !Ink(x * 1.11f, y * 1.11f);
         }), "continuous, uncut circle around the inverted pentagram");
-        foreach (float unit in new[] { .65f, .75f, 1f, 1.5f })
         foreach (float size in new[] { 15f, 19f })
         {
             var far = Point(1, Key.Offerings) with { Bearing = east with { Distance = 80 } };
-            check(NavigationArt.MarkerSize(far, size, unit, true) * unit >= 13.99f &&
-                NavigationArt.MarkerSize(far with { Kind = Key.Items }, size, unit, true) == size * .65f,
-                "keep the ritual circle legible without changing regular items");
+            check(NavigationArt.MarkerSize(far, size, 80, true) == size * .5f &&
+                NavigationArt.MarkerSize(far, size, 80, false) == size,
+                "offerings use the same endpoint and respect disabled scaling");
         }
         var owner = player.Owner;
         using (var art = new NavigationArt())
@@ -157,10 +178,10 @@ internal static class NavigationHudTests
         check(Active("Label").All(o => o.GetComponent<Text>().fontStyle == FontStyle.Bold),
             "direction and range labels follow native prompt styling");
         var marks = Graduations().ToArray();
-        check(marks.Length == 39 && marks.All(i => i.sprite && !i.raycastTarget) &&
+        check(marks.Length == 41 && marks.All(i => i.sprite && !i.raycastTarget) &&
             marks.Skip(2).Select(i => i.sprite).Distinct().Count() == 1 &&
             marks.Skip(2).Select(i => i.rectTransform.localEulerAngles.z).Distinct().Count() > 1,
-            "two feathered strokes and 37 textured marks sharing one tally mask");
+            "two strokes, 37 scale ticks and two entity ticks sharing one tally mask");
         var lostTexture = marks[0].sprite;
         var lostSprite = marks[2].sprite;
         lostTexture.texture.Alive = false;
@@ -175,15 +196,32 @@ internal static class NavigationHudTests
         var icons = Icons().ToList();
         check(icons.Count == 8 && icons.All(i => !i.raycastTarget && i.sprite.texture.Pixels.Any(c => c.a > .9f) &&
             i.sprite.texture.Pixels.Any(c => c.a == 0)), "two icons, rear edge, center tick, stain, exclamation and two drops");
+        void CheckBearingTicks()
+        {
+            var ticks = Graduations().Skip(39).ToArray();
+            var symbols = Icons().ToArray();
+            var ranges = Active("Label").Select(o => o.GetComponent<Text>())
+                .Where(t => t.text.EndsWith(" 米")).ToArray();
+            check(ranges.Length == 2 && ranges[0].color == symbols[1].color && ranges[1].color == symbols[3].color,
+                "rear and front distances inherit their respective icon colors and opacity");
+            check(ticks.Length == 2 && ticks.Zip(new[] { symbols[1], symbols[3] }).All(pair =>
+                pair.First.color == pair.Second.color &&
+                pair.First.rectTransform.anchoredPosition.x == pair.Second.rectTransform.anchoredPosition.x &&
+                pair.First.rectTransform.sizeDelta.x < pair.Second.rectTransform.sizeDelta.x / 4),
+                "front and rear bearing ticks share exact icon position and tint");
+        }
+        CheckBearingTicks();
         int widgets = GameObject.Widgets.Count;
-        var drop = icons[2].rectTransform.anchoredPosition;
+        // Pointer, rear item and its chevron precede the higher-priority boss.
+        const int bossIndex = 3;
+        var primary = icons[bossIndex + 1];
+        var drop = primary.rectTransform.anchoredPosition;
         Tick();
-        check(GameObject.Widgets.Count == widgets && icons[2].rectTransform.anchoredPosition != drop,
+        check(GameObject.Widgets.Count == widgets && primary.rectTransform.anchoredPosition != drop,
             "animated blood without allocating nodes");
-        var primary = icons[2];
-        var secondary = icons[3];
-        var stain = icons[4];
-        var warning = icons[5];
+        var secondary = icons[bossIndex + 2];
+        var stain = icons[bossIndex + 3];
+        var warning = icons[bossIndex + 4];
         float first = float.NegativeInfinity, last = float.PositiveInfinity, widest = 0;
         for (int frame = 0; frame < 60; frame++)
         {
@@ -199,6 +237,23 @@ internal static class NavigationHudTests
         }
         check(first - last > 10.5f && widest >= 7 && primary.sprite == secondary.sprite,
             "distinct, elongated drops with a shared texture and sufficient travel");
+        minion.transform.position = new(.045f, 0, 3);
+        Tick();
+        var nearby = Graduations().Skip(39).ToArray();
+        float separation = Math.Abs(nearby[0].rectTransform.anchoredPosition.x - nearby[1].rectTransform.anchoredPosition.x);
+        check(separation > nearby[0].rectTransform.sizeDelta.x && separation < Icons().ElementAt(1).rectTransform.sizeDelta.x,
+            "nearby bearings stay distinct even when their icons overlap");
+        var overlapping = Active("Label").Select(o => o.GetComponent<Text>())
+            .Where(t => t.text.EndsWith(" 米")).ToArray();
+        check(overlapping.Length == 2 && overlapping[0].text == "3 米" &&
+            overlapping[0].color == Icons().ElementAt(1).color &&
+            Math.Abs(overlapping[0].color.a - nearby[0].color.a * .4f) < .001f &&
+            overlapping[1].text == "4 米" && overlapping[1].color == nearby[1].color &&
+            Icons().ElementAt(2).color == nearby[1].color,
+            "existing boss priority dims only the covered minion and its distance, even if nearer");
+        minion.transform.position = new(-3, 0, -4);
+        Tick();
+        CheckBearingTicks();
         dripRange.Change(2);
         Tick();
         check(Icons().Count() == 5, "shorter drip range leaves exclamation");
@@ -213,27 +268,34 @@ internal static class NavigationHudTests
             "no premature ten-metre label or alert");
         boss.transform.position = new(0, 0, 10);
         Tick();
-        check(Icons().Count() == 5 && Icons().ElementAt(2).color.g < .2f, "red warning only at ten metres");
+        check(Icons().Count() == 5 && Icons().ElementAt(bossIndex + 1).color.g < .2f, "red warning only at ten metres");
         boss.transform.position = new(0, 0, 5.4f);
         Tick();
         check(Icons().Count() == 5 && Active("Label").Any(o => o.GetComponent<Text>().text == "6 米"),
             "no premature five-metre label or blood");
         boss.transform.position = new(0, 0, 5);
         Tick();
-        check(Icons().Count() == 8 && Icons().ElementAt(5).color == Color.white &&
+        check(Icons().Count() == 8 && Icons().ElementAt(bossIndex + 4).color == Color.white &&
             Active("Label").Count(o => o.GetComponent<Text>().text == "5 米") == 2, "blood at 5 m");
         foreach (int direction in new[] { -1, 1 })
         {
             boss.transform.position = new(direction, 2.5f, -3);
             Tick();
-            var skull = Icons().ElementAt(1).rectTransform.anchoredPosition;
-            var mark = Icons().ElementAt(4).rectTransform.anchoredPosition;
+            var skull = Icons().ElementAt(bossIndex).rectTransform.anchoredPosition;
+            var mark = Icons().ElementAt(bossIndex + 3).rectTransform.anchoredPosition;
             check(mark.x > skull.x && mark.y < skull.y, "rear stain stays right " + direction);
         }
         boss.transform.position = new(0, 0, 5);
+        boss.transform.position = new(0, 3, -19);
+        Tick();
+        var farRear = Icons().Skip(bossIndex).ToArray();
+        float arrowRatio = farRear[0].rectTransform.sizeDelta.x / 19;
+        check(arrowRatio < 1 && farRear[1].rectTransform.sizeDelta.x == 14 * arrowRatio &&
+            farRear[2].rectTransform.sizeDelta.y == 10 * arrowRatio, "rear and height arrows follow the smaller skull");
+        boss.transform.position = new(0, 0, 5);
         Set(Key.CompassBosses, 0);
         Tick();
-        check(Icons().Count() == 3, "disabled category removes marker in same frame");
+        check(Icons().Count() == 3 && Graduations().Count() == 40, "disabled category removes marker and tick in same frame");
         var ticks = basic.Items.OfType<ToggleSetting>().Single(s => s.Label.Key == "view.Ticks");
         var degrees = basic.Items.OfType<ToggleSetting>().Single(s => s.Label.Key == "view.Degrees");
         var directions = basic.Items.OfType<ToggleSetting>().Single(s => s.Label.Key == "view.Directions");
@@ -260,7 +322,7 @@ internal static class NavigationHudTests
         directions.Reset();
         Tick();
         check(HasLabel("东北") && HasLabel("30°") && Graduations().Select(i => i.sprite)
-            .SequenceEqual(marks.Select(i => i.sprite)), "regular scale restores the direction and degree layout");
+            .SequenceEqual(marks.Take(40).Select(i => i.sprite)), "regular scale restores the direction and degree layout");
         ui.Open = true;
         Tick();
         check(!Root().activeInHierarchy, "menu hides compass");

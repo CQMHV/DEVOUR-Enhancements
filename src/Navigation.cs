@@ -50,16 +50,12 @@ internal readonly record struct Bearing(float Yaw, float Angle, float Distance, 
     internal int Arrow(float threshold) => Math.Abs(Rise) + .00001f < threshold ? 0 : Math.Sign(Rise);
     internal Danger Threat(ViewLimits view) => Distance <= view.BloodRange ? Danger.Immediate : Distance <= view.WarningRange ? Danger.Near : Danger.None;
 
-    // Linear interpolation through the distance landmarks, clamped at either end.
-    internal (float Scale, float Alpha) Weight()
+    internal (float Scale, float Alpha) Weight(float range)
     {
-        float d = Distance;
-        if (d <= 5) return (1.3f, 1f);
-        if (d < 10) return (1.3f - .04f * (d - 5), 1);
-        if (d < 20) return (1.1f - .02f * (d - 10), 1 - .015f * (d - 10));
-        if (d < 40) return (.9f - .0075f * (d - 20), .85f - .01f * (d - 20));
-        if (d < 60) return (.75f - .005f * (d - 40), .65f - .0075f * (d - 40));
-        return (.65f, .5f);
+        if (Distance <= 5) return (1.5f, 1f);
+        if (Distance >= range) return (.5f, .6f);
+        float t = (Distance - 5) / (range - 5);
+        return (1.5f - t, 1f - .4f * t);
     }
 }
 

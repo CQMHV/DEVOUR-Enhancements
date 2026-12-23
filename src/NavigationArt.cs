@@ -32,12 +32,8 @@ internal sealed class NavigationArt : IDisposable
         Key.Items => Glyph.Satchel, _ => Glyph.Star
     };
 
-    internal static float MarkerSize(Marker marker, float nominal, float unit, bool scale)
-    {
-        float size = scale ? nominal * marker.Bearing.Weight().Scale : nominal;
-        // At smaller sizes the crossing lines merge with the outer circle.
-        return marker.Kind == Key.Offerings ? Max(size, 14 / unit) : size;
-    }
+    internal static float MarkerSize(Marker marker, float nominal, float range, bool scale) =>
+        scale ? nominal * marker.Bearing.Weight(range).Scale : nominal;
 
     internal Sprite Get(Glyph icon)
     {
@@ -187,6 +183,7 @@ internal sealed class NavigationArt : IDisposable
             case Glyph.RouteStroke:
                 return Box(x, y, 1, .64f);
             case Glyph.Chevron:
+                // Keep the hand-drawn slant independent of the sprite's centered pivot.
                 return Max(Abs(y + .91f * a - .38f + .05f * x) - .33f + .22f * a, a - .89f);
             case Glyph.Warning:
                 return Min(Max(Abs(x - .07f * y) - .17f - y * .11f, Abs(y - .31f - x * .24f) - .57f),
