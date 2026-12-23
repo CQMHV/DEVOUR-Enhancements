@@ -78,6 +78,7 @@ internal sealed partial class NavigationPings : IDisposable
             {
                 var next = Aim(hit);
                 point = point is { } old && old.Same(next) ? null : next;
+                sharedPoint = room != null;
                 expires = duration == Unlimited ? float.PositiveInfinity : Time.unscaledTime + duration;
                 changed = true;
             }
@@ -121,6 +122,8 @@ internal sealed partial class NavigationPings : IDisposable
     public void Dispose()
     {
         Leave();
+        pointRoom = 0;
+        sharedPoint = false;
         click = -1;
         point = null;
         Visible.Clear();

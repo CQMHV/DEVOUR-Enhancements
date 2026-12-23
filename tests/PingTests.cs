@@ -73,9 +73,16 @@ internal static class PingTests
         check(b.Visible.Single().Point.z == 3 && a.Visible.Count == 0, "cancel only sender mark");
         Frame(a, 4, 5);
         Frame(a, 4.2f);
-        Frame(b, 4.3f);
+        Frame(b, 4.75f);
         SnapshotEvents.OnEvent(poller, first.Sent.Last().Event);
-        Frame(b, 6.4f);
+        Frame(b, 4.8f);
+        check(b.Visible.Single().Point.z == 3, "a late mark cannot replace a cancelled one");
+        Frame(a, 5);
+        Frame(b, 5.1f);
+        SnapshotEvents.OnEvent(poller, first.Sent.Last().Event);
+        Frame(b, 5.15f);
+        check(b.Visible.Count == 2, "a timely heartbeat restores a shared mark");
+        Frame(b, 7.1f);
         check(b.Visible.Count == 1, "packet loss drops stale remote mark");
         Frame(b, 17.5f);
         check(b.Visible.Count == 0, "local ping expires after 15 seconds");
@@ -90,16 +97,16 @@ internal static class PingTests
         body.transform.position = new(0, 0, 5);
         Frame(a, 17.6f, 5, duration: 1);
         Frame(a, 17.8f);
-        Frame(b, 17.81f);
+        Frame(b, 18.1f);
         SnapshotEvents.OnEvent(poller, first.Sent.Last().Event);
         body.transform.position = new(3, 0, 8);
-        Frame(a, 17.9f, walls: false);
-        Frame(b, 17.91f);
+        Frame(a, 18.15f, walls: false);
+        Frame(b, 18.16f);
         check(a.Visible.Single().Point == body.transform.position && b.Visible.Single().Point == body.transform.position,
             "both peers follow the moving monster without a new position packet");
         Frame(b, 18.7f);
         Frame(a, 18.7f);
-        check(a.Visible.Count == 0 && b.Visible.Count == 0, "sender duration controls both peers");
+        check(a.Visible.Count == 0 && b.Visible.Count == 0, "300 ms of delivery delay does not extend the one-second mark");
         Frame(a, 18.9f, 8);
         Frame(a, 19.1f);
         Frame(b, 19.11f);
@@ -142,6 +149,17 @@ internal static class PingTests
         Frame(b, 3602.1f, 2, false);
         check(b.Visible.Count == 1 && two.CustomProperties.Values.All(string.IsNullOrEmpty),
             "local pings survive without sharing");
+        var privateCount = second.Sent.Count;
+        Frame(b, 3602.15f);
+        check(b.Visible.Single().Point.z == 2 && second.Sent.Count == privateCount,
+            "joining the channel cannot publish a private point");
+        var connected = first.CurrentRoom;
+        first.CurrentRoom = null;
+        Frame(a, 3602.16f);
+        check(a.Visible.Single().Point.z == 7, "local point survives an interrupted Photon channel");
+        first.CurrentRoom = connected;
+        Frame(a, 3602.18f);
+        check(a.Visible.Single().Point.z == 7, "local point survives reconnecting to the same room");
         first.CurrentRoom = new Room(79);
         Frame(a, 3602.2f);
         check(a.Visible.Count == 0, "room transition removes old pings");

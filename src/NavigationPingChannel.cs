@@ -18,7 +18,7 @@ namespace Devour.Enhancements;
 internal sealed partial class NavigationPings
 {
     private const byte Code = 181;
-    private const int Size = 44;
+    private const int Size = 48;
     private const string Property = "devour.enhancements.pings";
     private static NavigationPings listener;
     private static readonly Color[] PeerColors =
@@ -26,6 +26,8 @@ internal sealed partial class NavigationPings
     private readonly Dictionary<int, (Guid Session, uint Sequence, Pin Point, float Until)> peers = new();
     private readonly List<int> recipients = new();
     private Room room;
+    private nint pointRoom;
+    private bool sharedPoint;
     private Actor me;
     private string prefix, marker;
     private Guid session;
@@ -50,11 +52,19 @@ internal sealed partial class NavigationPings
         try
         {
             var poller = PhotonPoller._instance;
-            var client = share && BoltNetwork.IsRunning && !BoltNetwork.IsSinglePlayer && poller
+            var client = BoltNetwork.IsRunning && !BoltNetwork.IsSinglePlayer && poller
                 ? poller.LoadBalancerClient : null;
             var current = client?.InRoom == true ? client.CurrentRoom : null;
             var local = client?.LocalPlayer;
-            if (current == null || local == null || string.IsNullOrEmpty(current.Name))
+            // Losing the channel or switching sharing off must not erase a
+            // personal marker. Never publish a marker placed in private mode.
+            if (current != null)
+            {
+                if (pointRoom != 0 && pointRoom != current.Pointer) point = null;
+                pointRoom = current.Pointer;
+            }
+            if (!share) sharedPoint = false;
+            if (!share || current == null || local == null || string.IsNullOrEmpty(current.Name))
             {
                 if (room != null) Leave();
                 return;
@@ -64,7 +74,7 @@ internal sealed partial class NavigationPings
                 Leave();
                 room = current;
                 me = local;
-                prefix = "2-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(room.Name)).AsSpan(0, 8));
+                prefix = "3-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(room.Name)).AsSpan(0, 8));
                 session = Guid.NewGuid();
                 marker = prefix + session.ToString("N");
                 listener = this;
@@ -74,9 +84,11 @@ internal sealed partial class NavigationPings
                 retry = now + 2;
                 if (Marker(me) != marker) me.SetCustomProperties(new Properties { [Property] = marker }, null, null);
             }
+            if (point != null && !sharedPoint) return;
             if (now < nextSend || !changed && (point == null || now >= expires || now < heartbeat)) return;
             nextSend = now + .12f;
             heartbeat = now + (point is { Moving: true, Id: 0 } ? .12f : .8f);
+            if (!RoomClock.TryNow(client, out int stamp)) return;
             changed = false;
             recipients.Clear();
             foreach (var actor in room.Players.Values)
@@ -84,7 +96,8 @@ internal sealed partial class NavigationPings
             if (recipients.Count == 0) return;
             var data = new byte[Size];
             session.TryWriteBytes(data);
-            BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(16), ++sequence);
+            BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(16), RoomClock.Next(ref sequence));
+            BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(44), stamp);
             if (point is { } pin)
             {
                 var p = pin.Id == 0 ? pin.World : pin.Position;
@@ -116,9 +129,11 @@ internal sealed partial class NavigationPings
             if (raw == null || raw.Length != Size) return;
             Span<byte> bytes = stackalloc byte[Size];
             for (int i = 0; i < Size; i++) bytes[i] = raw[i];
-            if (new Guid(bytes[..16]) != token) return;
+            if (new Guid(bytes[..16]) != token || !RoomClock.TryNow(poller.LoadBalancerClient, out int stamp) ||
+                !RoomClock.TryAge(BinaryPrimitives.ReadInt32LittleEndian(bytes[44..]), stamp, out float age)) return;
             uint seq = BinaryPrimitives.ReadUInt32LittleEndian(bytes[16..]);
-            if (seq == 0 || link.peers.TryGetValue(sender, out var old) && old.Session == token && seq <= old.Sequence) return;
+            link.peers.TryGetValue(sender, out var old);
+            if (!RoomClock.Newer(seq, old.Session == token ? old.Sequence : 0)) return;
             var p = new Vector3(BinaryPrimitives.ReadSingleLittleEndian(bytes[20..]),
                 BinaryPrimitives.ReadSingleLittleEndian(bytes[24..]), BinaryPrimitives.ReadSingleLittleEndian(bytes[28..]));
             float remaining = BinaryPrimitives.ReadSingleLittleEndian(bytes[32..]);
@@ -139,7 +154,7 @@ internal sealed partial class NavigationPings
                 pin = new(p, actor, entity, id);
             }
             // Bound a dropped cancellation to a little over two heartbeats.
-            link.peers[sender] = (token, seq, pin, Time.unscaledTime + Math.Min(remaining, 2));
+            link.peers[sender] = (token, seq, pin, Time.unscaledTime + Math.Min(remaining, 2) - age);
         }
         catch (Exception ex) { link.Report(ex); }
     }
@@ -157,7 +172,6 @@ internal sealed partial class NavigationPings
         catch (Exception ex) { Report(ex); }
         room = null;
         me = null;
-        point = null;
         changed = false;
         nextSend = retry = heartbeat = 0;
     }
