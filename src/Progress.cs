@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Devour.Enhancements;
 
-internal enum ProgressKind { Injury, Restraint, Calm, Burn, Break, Peaceful, StaggerImmune, Calming, CalmDisabled }
+internal enum ProgressKind { Injury, Restraint, Calm, Burn, Break, Peaceful, StaggerImmune, Calming, CalmDisabled, Rescue }
 
 internal readonly record struct ProgressValue(ProgressKind Kind, float Fraction, int Staggers = 0, int Required = 0, bool Estimated = false)
 {
@@ -20,6 +20,7 @@ internal readonly record struct ProgressValue(ProgressKind Kind, float Fraction,
         ProgressKind.StaggerImmune => Settings.Caption("staggerImmune"),
         ProgressKind.CalmDisabled => Settings.Caption("calmDisabled"),
         ProgressKind.Calming => Settings.Caption("calming"),
+        ProgressKind.Rescue => Settings.CaptionForRescue,
         ProgressKind.Injury => Settings.Caption("risk"),
         ProgressKind.Restraint => Settings.Caption("held"),
         ProgressKind.Calm => $"{Settings.Caption("calm")} {Staggers}/{Required}",

@@ -22,7 +22,6 @@ internal static partial class SurvivalTools
     {
         internal readonly NolanBehaviour Owner = owner;
         internal readonly BoltConnection Peer = peer;
-        internal readonly Supplies.Hold Hold = new();
         internal readonly SupplyInventory Pack = new();
         internal SupplyLimits Requested = new(1, 0);
         internal bool Releasing => releasing;

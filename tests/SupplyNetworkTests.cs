@@ -48,7 +48,7 @@ internal static partial class SupplyTests
         host.PollRules(1);
         Tick(owner);
         other.state.CarryObjectName = Pig;
-        var request = new SupplyRequest(SupplyRequest.Sync, id, 0, Three, false, 0);
+        var request = new SupplyRequest(SupplyRequest.Sync, id, 0, Three, 0);
         void Send(SupplyRequest frame, BoltConnection from = null)
             => receive(from ?? peer, new(BoltNetwork.Channel, new Il2CppStructArray<byte>(frame.Encode())));
         SupplyInventory Last()
@@ -271,14 +271,39 @@ internal static partial class SupplyTests
         other.state.CarryObjectName = "";
         other.Crawling = true;
         check(!host.Flag(Key.Rescue) && host.Allowed(Key.Rescue, 1) == 1, "guest rescue independent of host toggle");
-        for (int i = 0; i < 20; i++)
-        {
-            Tick(owner);
-            Send(request with { Item = 412, Action = SupplyRequest.Hold, Rescue = true });
-        }
+        void Rescue(RescueFrame f, BoltConnection from = null) =>
+            receive(from ?? peer, new(BoltNetwork.Channel, new Il2CppStructArray<byte>(f.Encode())));
+        var begin = new RescueFrame(RescueAction.Begin, id, 412, 1);
+        Rescue(begin, stranger);
+        Rescue(begin with { Action = RescueAction.Cancel });
+        Rescue(begin);
+        check(BoltNetwork.Destroyed.Count == 2, "forged and cancelled starts never pick up");
+        begin = begin with { Attempt = 2 };
+        Rescue(begin);
+        other.state.CarryObjectName = Kit;
+        Tick(owner, 2);
+        Rescue(begin);
+        Rescue(begin with { Action = RescueAction.Cancel, Attempt = 1 });
+        Rescue(begin with { Action = RescueAction.Finish });
+        check(ReviveEvent.Sent.Count == 0, "early finish waits for server clock");
+        Tick(owner, 1.1f);
+        Rescue(begin with { Action = RescueAction.Finish });
+        Rescue(begin with { Action = RescueAction.Cancel });
+        other.state.CarryObjectName = "";
         check(ReviveEvent.Sent.Count == 1 && ReviveEvent.Sent[0].Player == other.entity &&
             BoltNetwork.Destroyed.Count == 3, "one medkit and one multiplayer self-revive via the revised channel");
         ReviveEvent.Sent.Clear();
+        BoltNetwork.Destroyed.Clear();
+        var expiredKit = Ground(416, Kit);
+        Object.Scene = [owner.entity, other.entity, fellow, expiredKit];
+        var abandoned = begin with { Attempt = 3, Kit = 416 };
+        Rescue(abandoned);
+        Tick(owner, 21);
+        Rescue(abandoned with { Action = RescueAction.Finish });
+        Rescue(abandoned);
+        check(ReviveEvent.Sent.Count == 0 && InGameHelpers.Drops.SequenceEqual([Kit]) &&
+            BoltNetwork.Destroyed.Count == 1, "a lost cancel expires once and late finish cannot revive");
+        InGameHelpers.Drops.Clear();
         BoltNetwork.Destroyed.Clear();
         other.Crawling = false;
         var hostKit = Ground(414, Kit);
@@ -295,18 +320,37 @@ internal static partial class SupplyTests
         Physics.Obstacle = _ => hostKit.gameObject.GetComponent<BoxCollider>();
         owner.devourInput.Held = false;
         Tick(owner);
-        var prompt = GameObject.Widgets.Last(o => o.Name == "Supplies");
-        check(prompt.transform.parent == owner.gameUI.uiCanvasRT &&
-            prompt.GetComponent<UnityEngine.UI.Text>().text.EndsWith("0%"),
-            "untouched kit shows a prompt before pressing Action without a message monitor");
+        check(SurvivalTools.RescueProgress(owner) is { Kind: ProgressKind.Rescue, Percent: 0 },
+            "untouched kit shows the self progress ring");
+        using (var progress = new ProgressSource(host))
+        {
+            progress.Read(owner);
+            check(progress.Self.Any(r => r.Kind == ProgressKind.Rescue && r.Percent == 0), "native self ring receives rescue");
+        }
+        host.Set(Option.All[(int)Key.KeepInventory], 1);
+        owner.state.CarryObjectName = Pig;
         owner.devourInput.Held = true;
-        for (int i = 0; i < 10; i++) Tick(owner);
+        for (int i = 0; i < 6; i++) Tick(owner);
+        check(owner.state.CarryObjectName == Kit && SurvivalTools.RescueProgress(owner) is { Percent: > 0 and < 100 },
+            "kit occupies the real hand during rescue");
         owner.devourInput.Held = false;
         Tick(owner);
+        Tick(owner);
+        check(ReviveEvent.Sent.Count == 0 && owner.state.CarryObjectName == Pig && InGameHelpers.Drops.SequenceEqual([Kit]),
+            "cancel drops the real kit once and restores the offering");
+        InGameHelpers.Drops.Clear();
+        BoltNetwork.Destroyed.Clear();
+        hostKit = Ground(415, Kit);
+        Object.Scene = [owner.entity, other.entity, standingGuest, hostKit];
+        owner.nolanPerkController = owner.gameObject.AddComponent<NolanPerkController>();
+        owner.nolanPerkController.Applied.Add("PERK_FIELD_MEDIC");
         owner.devourInput.Held = true;
-        for (int i = 0; i < 10; i++) Tick(owner);
-        check(ReviveEvent.Sent.Count == 0, "releasing Action resets the local hold");
-        for (int i = 0; i < 10; i++) Tick(owner);
+        Tick(owner, .5f);
+        Tick(owner, .75f);
+        check(ReviveEvent.Sent.Count == 0, "medic takes one second");
+        Tick(owner, .26f);
+        check(owner.state.CarryObjectName == Pig, "successful self revive restores saved hand");
+        host.Set(Option.All[(int)Key.KeepInventory], 0);
         check(ReviveEvent.Sent.Count == 1 && ReviveEvent.Sent[0].Player == owner.entity &&
             BoltNetwork.Destroyed.Single() == hostKit.gameObject, "host holds Action on a visible kit and consumes it once");
         owner.Crawling = owner.devourInput.Held = false;
@@ -392,12 +436,36 @@ internal static partial class SupplyTests
         other.state.CarryObjectName = "";
         other.Crawling = other.devourInput.Held = true;
         Tick(other);
-        check(SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var hold) && hold.Action == SupplyRequest.Hold &&
-            hold.Item == 412 && hold.Rescue && BoltNetwork.Destroyed.Count == 0, "guest Action requests the kit without consuming it locally");
+        check(RescueFrame.TryRead(server.Sent.Last().Data.Data, out var hold) && hold.Action == RescueAction.Begin &&
+            hold.Kit == 412 && BoltNetwork.Destroyed.Count == 0, "guest starts on the nearest kit");
+        Tick(other, .6f);
+        check(RescueFrame.TryRead(server.Sent.Last().Data.Data, out var retry) && retry == hold, "lost start ACK retries same id");
+        Rescue(hold with { Action = RescueAction.Started }, stranger);
+        check(other.state.CarryObjectName == "", "ignore forged pickup");
+        Rescue(hold with { Action = RescueAction.Started }, server);
         other.devourInput.Held = false;
         Tick(other);
-        check(SupplyRequest.TryRead(server.Sent.Last().Data.Data, out var stop) && stop.Action == SupplyRequest.Hold &&
-            stop.Item == 0, "guest release cancels the hold");
+        check(RescueFrame.TryRead(server.Sent.Last().Data.Data, out var stop) && stop.Action == RescueAction.Cancel,
+            "guest release cancels the hold");
+        Tick(other, .6f);
+        check(RescueFrame.TryRead(server.Sent.Last().Data.Data, out retry) && retry == stop, "retry lost cancel");
+        Rescue(stop with { Action = RescueAction.Cancelled }, server);
+        Tick(other);
+        other.devourInput.Held = true;
+        Tick(other);
+        check(RescueFrame.TryRead(server.Sent.Last().Data.Data, out var again) && again.Attempt != hold.Attempt, "new rescue id");
+        Rescue(again with { Action = RescueAction.Started }, server);
+        Rescue(stop with { Action = RescueAction.Cancelled }, server);
+        Tick(other, 3.1f);
+        check(RescueFrame.TryRead(server.Sent.Last().Data.Data, out var finish) && finish.Action == RescueAction.Finish &&
+            SurvivalTools.RescueProgress(other) is { Percent: 99 }, "await authority at 99 percent");
+        Tick(other, 1);
+        check(RescueFrame.TryRead(server.Sent.Last().Data.Data, out retry) && retry == finish &&
+            SurvivalTools.RescueProgress(other) is { Percent: 99 }, "missing result never restarts progress");
+        Rescue(finish with { Action = RescueAction.Completed }, server);
+        check(other.state.CarryObjectName == "" && SurvivalTools.RescueProgress(other) is { Percent: 100 },
+            "matching result closes rescue");
+        other.devourInput.Held = false;
         other.Crawling = false;
         guest.Set(Option.All[(int)Key.Slots], 0);
         guest.Set(Option.All[(int)Key.Stack], 1);

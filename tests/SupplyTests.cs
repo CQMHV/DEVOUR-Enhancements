@@ -88,7 +88,7 @@ internal static partial class SupplyTests
             check(!SupplySnapshot.TryRead(state, 12, 0, out _), "invalid slot");
         }
         check(SupplyItem.Identify("Key-Farm") == SupplyKind.None && SupplyItem.Identify("Door") == SupplyKind.None, "keys and interactions excluded");
-        var pickup = new SupplyRequest(SupplyRequest.Pickup, 22, 33, Three, false, 123, true);
+        var pickup = new SupplyRequest(SupplyRequest.Pickup, 22, 33, Three, 123, true);
         var bytes = pickup.Encode();
         check(SupplyRequest.TryRead(bytes, out var received) && received == pickup, "stack request roundtrip");
         check(!SupplyRequest.TryRead(bytes.AsSpan(1), out _) &&

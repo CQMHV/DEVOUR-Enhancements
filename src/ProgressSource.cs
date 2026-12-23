@@ -102,6 +102,7 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
     {
         active = this;
         Self.Clear();
+        if (SurvivalTools.RescueProgress(owner) is { } rescue) Self.Add(rescue);
         Targets.Clear();
         holds.Clear();
         outgoing.Clear();

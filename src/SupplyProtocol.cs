@@ -15,11 +15,11 @@ internal enum ProtectionFlags : ulong
 }
 
 internal readonly record struct SupplyRequest(byte Action, ulong Player, ulong Item, SupplyLimits Limits,
-    bool Rescue, uint Revision, bool DropOnSwitch = false)
+    uint Revision, bool DropOnSwitch = false)
 {
-    internal const byte Pickup = 1, Hold = 2, Sync = 3, Select = 4, Protection = 5;
+    internal const byte Pickup = 1, Sync = 2, Select = 3, Protection = 4;
     internal const int Size = 28;
-    private const uint Magic = 0x04505553; // SUP4
+    private const uint Magic = 0x05505553; // SUP5
 
     internal byte[] Encode()
     {
@@ -30,7 +30,7 @@ internal readonly record struct SupplyRequest(byte Action, ulong Player, ulong I
         BinaryPrimitives.WriteUInt64LittleEndian(data.AsSpan(13), Item);
         data[21] = checked((byte)Limits.Stack);
         data[22] = checked((byte)Limits.Slots);
-        data[23] = (byte)((Rescue ? 1 : 0) | (DropOnSwitch ? 2 : 0));
+        data[23] = (byte)(DropOnSwitch ? 1 : 0);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(24), Revision);
         return data;
     }
@@ -38,7 +38,7 @@ internal readonly record struct SupplyRequest(byte Action, ulong Player, ulong I
     internal static bool TryRead(ReadOnlySpan<byte> data, out SupplyRequest request)
     {
         request = default;
-        if (data.Length != Size || BinaryPrimitives.ReadUInt32LittleEndian(data) != Magic || data[23] > 3) return false;
+        if (data.Length != Size || BinaryPrimitives.ReadUInt32LittleEndian(data) != Magic || data[23] > 1) return false;
         var limits = new SupplyLimits(data[21], data[22]);
         ulong player = BinaryPrimitives.ReadUInt64LittleEndian(data[5..]);
         ulong item = BinaryPrimitives.ReadUInt64LittleEndian(data[13..]);
@@ -48,7 +48,7 @@ internal readonly record struct SupplyRequest(byte Action, ulong Player, ulong I
             action == Protection && (item & ~(ulong)ProtectionFlags.All) != 0 ||
             action == Pickup && item == 0 || action == Sync && item != 0 ||
             action == Select && item >= (ulong)limits.Slots) return false;
-        request = new(action, player, item, limits, (data[23] & 1) != 0, revision, (data[23] & 2) != 0);
+        request = new(action, player, item, limits, revision, data[23] == 1);
         return true;
     }
 }
@@ -126,5 +126,34 @@ internal static class SupplySnapshot
         result.Finish(hand, data[16] - 1, revision);
         inventory = result;
         return true;
+    }
+}
+
+internal enum RescueAction : byte { Begin = 1, Cancel, Finish, Started, Cancelled, Completed, Rejected }
+
+internal readonly record struct RescueFrame(RescueAction Action, ulong Player, ulong Kit, uint Attempt)
+{
+    internal const int Size = 25;
+    private const uint Magic = 0x01565352;
+
+    internal byte[] Encode()
+    {
+        var data = new byte[Size];
+        BinaryPrimitives.WriteUInt32LittleEndian(data, Magic);
+        data[4] = (byte)Action;
+        BinaryPrimitives.WriteUInt64LittleEndian(data.AsSpan(5), Player);
+        BinaryPrimitives.WriteUInt64LittleEndian(data.AsSpan(13), Kit);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(21), Attempt);
+        return data;
+    }
+
+    internal static bool TryRead(ReadOnlySpan<byte> data, out RescueFrame frame)
+    {
+        frame = default;
+        if (data.Length != Size || BinaryPrimitives.ReadUInt32LittleEndian(data) != Magic) return false;
+        frame = new((RescueAction)data[4], BinaryPrimitives.ReadUInt64LittleEndian(data[5..]),
+            BinaryPrimitives.ReadUInt64LittleEndian(data[13..]), BinaryPrimitives.ReadUInt32LittleEndian(data[21..]));
+        return frame.Action is >= RescueAction.Begin and <= RescueAction.Rejected &&
+            frame.Player != 0 && frame.Kit != 0 && frame.Attempt != 0;
     }
 }

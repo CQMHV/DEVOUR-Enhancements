@@ -73,6 +73,7 @@ internal class NolanPerkController : MonoBehaviour
     public bool hasTeamworkPerk { get; set; }
     public Opsive.UltimateCharacterController.Traits.Attribute batteryAttribute = new();
     public readonly List<string> Applied = new();
+    public bool HasPerk(string key) => Applied.Contains(key);
     public void PerkChanged(string key) => Applied.Add(key);
     public void OnCarryObjectName() { }
     public void OnIsFlashlightActive(bool active) { }

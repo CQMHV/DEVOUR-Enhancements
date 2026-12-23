@@ -39,11 +39,13 @@ foreach (var o in Option.All)
 Check(settings[Key.HighlightDistance] == 20, "fresh highlight range");
 Check(Supplies.Battery(40, 36, 0, true) == 40 && Supplies.Battery(40, 36, .5f, true) == 38 &&
     Supplies.Battery(40, 45, 0, true) == 45 && Supplies.Battery(40, 36, 0, false) == 36, "drain only");
-var hold = new Supplies.Hold();
-for (int i = 0; i < 16; i++) Check(!hold.Advance(10, i / 4f), "hold duration");
-Check(!hold.Advance(11, 4) && !hold.Advance(11, 6) && hold.Progress == 0, "changed kit or lost heartbeat");
-for (int i = 1; i <= 16; i++) Check(hold.Advance(11, 6 + i / 4f) == (i == 16), "one rescue");
-Check(!hold.Advance(11, 10.1f) && !hold.Advance(0, 11), "no duplicate");
+Check(Supplies.RescueRate(false, false, false) == 1f / 3 && Supplies.RescueRate(true, false, false) == 1 &&
+    Supplies.RescueRate(true, true, false) == 2 && Supplies.RescueRate(true, true, true) == 2.5f, "native revive rates");
+var rescueFrame = new RescueFrame(RescueAction.Begin, 20, 17, 1);
+Check(RescueFrame.TryRead(rescueFrame.Encode(), out var decodedRescue) && decodedRescue == rescueFrame &&
+    !RescueFrame.TryRead(rescueFrame.Encode()[1..], out _) &&
+    !RescueFrame.TryRead((rescueFrame with { Attempt = 0 }).Encode(), out _) &&
+    !RescueFrame.TryRead((rescueFrame with { Action = 0 }).Encode(), out _), "strict self-revive wire format");
 Check(config.Saves == 0, "no language published yet");
 using var handle = settings.Register("devour.enhancements");
 var mod = SettingsMenu.Mods.Single();

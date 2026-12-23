@@ -180,6 +180,8 @@ internal partial class NolanBehaviour
 
 internal partial class InGameHelpers
 {
+    public bool IsPlayerNearby(GameObject actor, GameObject ignore) => false;
+    public bool IsLastPlayerAlive(GameObject actor) => false;
     public static readonly InGameHelpers singleton = new();
     public static readonly List<string> Drops = [];
     public static bool FailDrop { get; set; }

@@ -60,7 +60,7 @@ internal sealed class ProgressHud : IDisposable
             if (source.Self.Count == 0 && source.Targets.Count == 0) Hide();
         }
         var ui = Owner ? Owner.gameUI : null;
-        if (failed || !settings.AnyProgress) { Hide(); return; }
+        if (failed || (!settings.AnyProgress && !SurvivalTools.RescueProgress(Owner).HasValue)) { Hide(); return; }
         if (!ui) { Hidden("no-ui"); return; }
         if (!player.Camera || !player.Camera.isActiveAndEnabled) { Hidden("camera-inactive"); return; }
         if (!player.CanDisplayIndicators) { Hidden("player-unavailable"); return; }
@@ -88,7 +88,7 @@ internal sealed class ProgressHud : IDisposable
 
     private void Draw(Camera camera)
     {
-        if (failed || !settings.AnyProgress || camera != player.Camera || !monitor || !Owner ||
+        if (failed || (!settings.AnyProgress && !SurvivalTools.RescueProgress(Owner).HasValue) || camera != player.Camera || !monitor || !Owner ||
             (source.Self.Count == 0 && source.Targets.Count == 0)) return;
         try
         {
@@ -184,7 +184,7 @@ internal sealed class ProgressHud : IDisposable
         internal readonly RectTransform Root;
         private readonly Image fill;
         private readonly Text percent, caption;
-        private int revision = -1, shownPercent;
+        private int revision = -1, shownPercent = -1;
         private ProgressValue last;
         private bool local;
 
@@ -255,7 +255,7 @@ internal sealed class ProgressHud : IDisposable
                     ProgressKind.Injury => new Color(1, .18f, .18f, 1),
                     ProgressKind.Restraint => new Color(1, .58f, .15f, 1),
                     ProgressKind.StaggerImmune or ProgressKind.CalmDisabled => new Color(1, .18f, .18f, 1),
-                    ProgressKind.Peaceful or ProgressKind.Calming => new Color(.25f, 1, .48f, 1),
+                    ProgressKind.Peaceful or ProgressKind.Calming or ProgressKind.Rescue => new Color(.25f, 1, .48f, 1),
                     ProgressKind.Calm => new Color(.45f, .85f, 1, 1),
                     ProgressKind.Burn => template.m_LongInteractIcon.color,
                     ProgressKind.Break => new Color(.65f, 1, .55f, 1),
