@@ -10,7 +10,8 @@ internal enum ProtectionFlags : ulong
     Instant = 1,
     Gradual = 2,
     Slow = 4,
-    All = Instant | Gradual | Slow
+    Keep = 8,
+    All = Instant | Gradual | Slow | Keep
 }
 
 internal readonly record struct SupplyRequest(byte Action, ulong Player, ulong Item, SupplyLimits Limits,

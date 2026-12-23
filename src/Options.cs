@@ -13,7 +13,7 @@ internal enum Key
     Grain, Aberration, Depth, Distortion, Vignette, Bloom, RadialBlur, ShadowLift, HighlightCompression, LocalAdaptation, DetailProtection,
     Items, Keys, Collectables, Offerings, Teammates, Bosses, Minions, HighlightDistance,
     BossOutlineWidth, MinionOutlineWidth, TeammateOutlineWidth,
-    SelfProgress, TeammateProgress, BossProgress, MinionProgress, ObstacleProgress, CalmHint, Drain, NonInstantImmunity, InstantImmunity, SlowImmunity, Stack, Slots, DropOnSwitch, Rescue, AllUnlockedPerks,
+    SelfProgress, TeammateProgress, BossProgress, MinionProgress, ObstacleProgress, CalmHint, Drain, NonInstantImmunity, InstantImmunity, SlowImmunity, Stack, Slots, DropOnSwitch, KeepInventory, Rescue, AllUnlockedPerks,
     Compass, CompassDistance, CompassBosses, CompassMinions, CompassTeammates,
     CompassOfferings, CompassKeys, CompassItems, CompassCollectables,
     Radar, RadarDistance, RadarBosses, RadarMinions, RadarTeammates, RadarOfferings, RadarKeys, RadarItems, RadarCollectables,
@@ -25,7 +25,7 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
 {
     private const int LastMode = (int)HighlightMode.ThroughWalls;
     public bool Progress => Key is >= Key.SelfProgress and <= Key.ObstacleProgress;
-    public bool Toggle => Key is Key.NonInstantImmunity or Key.InstantImmunity or Key.SlowImmunity or Key.DropOnSwitch or Key.Rescue or Key.AllUnlockedPerks or Key.Compass or Key.Radar ||
+    public bool Toggle => Key is Key.NonInstantImmunity or Key.InstantImmunity or Key.SlowImmunity or Key.DropOnSwitch or Key.KeepInventory or Key.Rescue or Key.AllUnlockedPerks or Key.Compass or Key.Radar ||
         Progress || Pursuit || Key is >= Key.Grain and <= Key.RadialBlur or >= Key.ScenePursuitRoute and <= Key.ScenePulse;
     public bool Pursuit => Key is >= Key.RadarPursuitRoute and <= Key.RadarSearchPoint;
     public bool Indicator => Key >= Key.Compass;
@@ -126,6 +126,7 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
         new(Key.Stack, 1, Supplies.Unlimited),
         new(Key.Slots, 0, Supplies.MaxSlots),
         new(Key.DropOnSwitch),
+        new(Key.KeepInventory),
         new(Key.Rescue),
         new(Key.AllUnlockedPerks),
         new(Key.Compass),

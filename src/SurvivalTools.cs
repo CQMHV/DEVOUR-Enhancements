@@ -64,6 +64,9 @@ internal static partial class SurvivalTools
         After(typeof(SurvivalMetadataInteractable), "CanInteract", nameof(CanInteract));
         After(typeof(ManorCleanHeadInteractable), "CanInteract", nameof(CanInteract));
         InstallOfferingPickup(hooks);
+        hooks.Patch(AccessTools.DeclaredMethod(typeof(NolanBehaviour), "OnKnockoutEvent"),
+            prefix: new HarmonyMethod(typeof(SurvivalTools), nameof(SaveHand)),
+            postfix: new HarmonyMethod(typeof(SurvivalTools), nameof(ReturnHand)));
         Prefix(typeof(NolanBehaviour), "KnockoutDropObject", nameof(Knockout));
         hooks.Patch(AccessTools.DeclaredMethod(typeof(InGameHelpers), "CreateDroppedObject"),
             prefix: new HarmonyMethod(typeof(SurvivalTools), nameof(BeforeDrop)),
@@ -232,15 +235,17 @@ internal static partial class SurvivalTools
         catch (Exception e) { Report(e); return false; }
     }
 
-    private static void Knockout(NolanBehaviour __instance)
+    private static bool Knockout(NolanBehaviour __instance)
     {
         try
         {
+            if (KeepInventory(__instance)) return false;
             if (Authority && __instance && __instance.entity && __instance.entity.IsAttached &&
                 bags.TryGetValue(__instance.entity.NetworkId.PackedValue, out var bag) &&
                 bag.Owner == __instance) bag.BeginDrop();
         }
         catch (Exception e) { Report(e); }
+        return true;
     }
 
     private static bool BeforeDrop(string __2, BoltEntity __3, bool __4, BoltEntity __5)

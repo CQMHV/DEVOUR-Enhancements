@@ -18,6 +18,7 @@ internal static partial class SupplyTests
     private delegate void CanInteract(ObjectInteractable item, GameObject player, ref bool result);
     private delegate void AttributeWrite(Opsive.UltimateCharacterController.Traits.Attribute target, ref float value);
     private delegate bool StartGrab<T>(T task, ref TaskStatus result);
+    private delegate void SaveHand(NolanBehaviour player, out string hand);
     private delegate bool Drop(string name, BoltEntity owner, bool knockout, BoltEntity attacker);
 
     internal static GameUI Interface()
@@ -94,7 +95,7 @@ internal static partial class SupplyTests
         var can = Hook<CanInteract>("SurvivalInteractable.CanInteract");
         var pickup = Hook<Func<SurvivalInteractable, GameObject, bool>>("SurvivalInteractable.Interact");
         var emote = Hook<Func<Emote, bool>>("Emote.CanStartAbility");
-        var knockout = Hook<Action<NolanBehaviour>>("NolanBehaviour.KnockoutDropObject");
+        var knockout = Hook<Func<NolanBehaviour, bool>>("NolanBehaviour.KnockoutDropObject");
         var drop = Hook<Drop>("InGameHelpers.CreateDroppedObject");
         var receive = Hook<Action<BoltConnection, UdpStreamData>>("GlobalEventListenerBase.StreamDataReceivedInvoke");
         start();
@@ -392,6 +393,23 @@ internal static partial class SupplyTests
         ui.Open = false;
         Tick();
         CheckBar(3);
+        check(!settings.Flag(Key.KeepInventory), "inventory retention off by default");
+        Set(Key.KeepInventory, 1);
+        check(!knockout(player), "suppress native hand drop");
+        var save = Hook<SaveHand>("NolanBehaviour.OnKnockoutEvent");
+        var restore = typeof(SurvivalTools).GetMethod("ReturnHand", BindingFlags.NonPublic | BindingFlags.Static)
+            .CreateDelegate<Action<NolanBehaviour, string>>();
+        save(player, out var saved);
+        player.state.CarryObjectName = "";
+        restore(player, saved);
+        check(player.state.CarryObjectName == Oil, "restore the native owner hand after knockout clears it");
+        player.Crawling = true;
+        for (int i = 0; i < 15; i++) Tick();
+        check(drops.Count == 0 && player.state.CarryObjectName == Oil, "retain inventory throughout knockout");
+        player.Crawling = false;
+        Tick();
+        CheckBar(3);
+        Set(Key.KeepInventory, 0);
         player.Crawling = true;
         for (int i = 0; i < 15; i++) Tick();
         check(drops.Count == 10 && drops.Count(x => x == Oil) == 4 && drops.Count(x => x == Bone) == 6 &&

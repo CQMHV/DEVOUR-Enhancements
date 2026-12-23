@@ -74,6 +74,7 @@ internal static partial class SurvivalTools
         ulong id = player.entity.NetworkId.PackedValue;
         var flags = (Settings.Flag(Key.InstantImmunity) ? ProtectionFlags.Instant : 0) |
             (Settings.Flag(Key.NonInstantImmunity) ? ProtectionFlags.Gradual : 0) |
+            (Settings.Flag(Key.KeepInventory) ? ProtectionFlags.Keep : 0) |
             (Settings.Flag(Key.SlowImmunity) ? ProtectionFlags.Slow : 0);
         if (id == 0 || (flags == 0 && protectedId != id) ||
             (flags == sentProtection && protectedId == id && Time.unscaledTime < nextProtection)) return;

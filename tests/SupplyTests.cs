@@ -96,7 +96,7 @@ internal static partial class SupplyTests
             !SupplyRequest.TryRead((pickup with { Limits = new(22, 10) }).Encode(), out _) &&
             !SupplyRequest.TryRead((pickup with { Limits = new(5, 11) }).Encode(), out _) &&
             !SupplyRequest.TryRead((pickup with { Action = SupplyRequest.Select, Item = 3 }).Encode(), out _) &&
-            !SupplyRequest.TryRead((pickup with { Action = SupplyRequest.Protection, Item = 8 }).Encode(), out _) &&
+            !SupplyRequest.TryRead((pickup with { Action = SupplyRequest.Protection, Item = 16 }).Encode(), out _) &&
             !SupplyRequest.TryRead((pickup with { Action = 6 }).Encode(), out _), "invalid supply requests");
     }
 }

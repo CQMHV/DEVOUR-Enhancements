@@ -219,9 +219,10 @@ internal static partial class SurvivalTools
                 position = Owner.transform.position + Vector3.up * .35f;
                 Pack.Observe(held);
             }
-            if (!ready && Pack.Used > 0) draining = true;
+            bool retain = ready || attached && KeepInventory(Owner);
+            if (!retain && Pack.Used > 0) draining = true;
             if (ready && !draining) Pack.Repack(limits);
-            int excess = Pack.Excess(limits, ready && !draining);
+            int excess = Pack.Excess(limits, retain && !draining);
             if (excess >= 0) Release(excess, attached, ready && !draining);
             if (Pack.Used == 0)
             {
