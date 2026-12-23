@@ -252,6 +252,16 @@ internal static class ProgressNetworkTests
             channel.Join(receive, 1, send.Offer, "asylum") == null &&
             channel.Join(null, 1, "unexpected", "garden") == null &&
             channel.Join(null, 1, new string('0', 300), "garden") == null, "scoped discovery");
+        var redSend = new ProgressProtocol(1, Guid.NewGuid(), "garden");
+        var redReceive = new ProgressProtocol(1, redSend.Session, "garden");
+        check(redReceive.Receive(1, redSend.Encode([new(3, new(ProgressKind.StaggerImmune, 1, 2, 3))]), 0) &&
+            redReceive.Display(3, 0) == new ProgressValue(ProgressKind.StaggerImmune, 1, 2, 3), "red eyes sync count");
+        check(redReceive.Receive(1, redSend.Encode([new(3, new(ProgressKind.CalmDisabled, 1))]), .1f) &&
+            redReceive.Display(3, .1f) == new ProgressValue(ProgressKind.CalmDisabled, 1),
+            "disabled calming replaces the previous red-eye count on guest");
+        var invalidDisabled = redSend.Encode([new(3, new(ProgressKind.CalmDisabled, 1))]);
+        invalidDisabled[^1] = 3;
+        check(!redReceive.Receive(1, invalidDisabled, .2f), "disabled calming never carries a count");
         var values = new ProgressEntry[]
         {
             new(1, new(ProgressKind.Burn, .25f)),
@@ -333,6 +343,14 @@ internal static class ProgressNetworkTests
         Sample(10.6f);
         Sample(10.8f);
         check(At(boss).Staggers == 1, "same observed stagger counted once");
+        boss.m_CapsuleCollider = new Collider();
+        boss.Immune = true;
+        globals.Values["DisableCalmDown"] = new SharedBool { Value = true };
+        Sample(10.85f);
+        check(At(boss) == new ProgressValue(ProgressKind.CalmDisabled, 1), "guest uses local disable flag before red eyes without host data");
+        globals.Values["DisableCalmDown"] = new SharedBool();
+        boss.Immune = false;
+        boss.m_CapsuleCollider = null;
         boss.state.AbilityIntData = 912;
         demon.victim = null;
         owner.UV = false;

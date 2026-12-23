@@ -474,6 +474,28 @@ internal static class ProgressTests
         Tick();
         check(Active().Length == 3 && RingAt("50%") == new Vector2(640, 360),
             "real calming progress replaces the boss hint at exactly the same point");
+        boss.Immune = true;
+        calm.staggersToCalmDown.Value = [BoltNetwork.IsSinglePlayer ? 5 : 3];
+        calm.staggerCount.Value = 1;
+        Tick();
+        string RedCount() => Label(Active().Single(o => Label(o, "Amount").text == "无法硬直"), "Action").text;
+        check(RedCount() == "镇静 1/3", "red eyes keep count after focus stops");
+        calm.staggerCount.Value = 2;
+        Tick();
+        check(RedCount() == "镇静 2/3", "red eyes refresh count");
+        calm.disableCalmDown.Value = true;
+        Tick();
+        bool DisabledWithoutCount() => Label(Active().Single(o => Label(o, "Amount").text == "无法镇静"), "Action").text == "";
+        check(DisabledWithoutCount(), "disabled calming beats red eyes and clears count");
+        boss.Immune = false;
+        ProgressSource.AfterFocusTick(timer);
+        Tick();
+        check(DisabledWithoutCount(), "disabled calming replaces focus timer without red eyes");
+        calm.disableCalmDown.Value = false;
+        boss.Immune = true;
+        Tick();
+        check(RedCount() == "镇静 2/3", "count returns after calming is enabled");
+        boss.Immune = false;
         BehaviorManager.instance = previous;
         shape.Aimed = false;
         Tick();
@@ -484,7 +506,7 @@ internal static class ProgressTests
         check(Active().Length == 0, "missing timer does not mean calm");
         boss.Immune = true;
         Tick();
-        check(Amount() == "无法镇静", "red eyes");
+        check(Amount() == "无法硬直" && Label(Active().Single(), "Action").text == "", "red eyes");
         Physics.Obstacle = _ => new Collider();
         Tick();
         check(Active().Length == 0, "no status through wall");

@@ -59,7 +59,12 @@ internal sealed class GuestProgress(Settings settings, ProgressDiagnostics diagn
             float amount = Math.Min(.99f, Progress.Elapsed(Elapsed, Parameter(globals, Duration)));
             if (amount <= 0) return default;
             if (!Boss) return new(ProgressKind.Burn, amount, Estimated: true);
-            if (globals.GetVariable("DisableCalmDown")?.TryCast<SharedBool>()?.Value != false) return default;
+            return EstimateCalm(globals, amount);
+        }
+
+        internal ProgressValue EstimateCalm(GlobalVariables globals, float amount)
+        {
+            if (!globals || globals.GetVariable("DisableCalmDown")?.TryCast<SharedBool>()?.Value != false) return default;
             var table = globals.GetVariable(Boss.TryCast<AzazelZaraBehaviour>()
                 ? "ZaraStaggersToCalm" : "StaggersToCalm")?.TryCast<SharedIntList>()?.Value;
             if (table == null || table.Count == 0) return default;
@@ -69,6 +74,14 @@ internal sealed class GuestProgress(Settings settings, ProgressDiagnostics diagn
             return Progress.Calm(Staggers, amount, table[Math.Min(stage, table.Count - 1)], false)
                 with { Estimated = true };
         }
+    }
+
+    internal ProgressValue RedEyes(ulong id, ProgressProtocol remote, float now)
+    {
+        var confirmed = remote?.Display(id, now) ?? default;
+        if (confirmed.Kind == ProgressKind.StaggerImmune) return confirmed;
+        if (remote != null || !enemies.TryGetValue(id, out var target) || !target.Boss) return default;
+        return target.EstimateCalm(GlobalVariables.Instance, 0);
     }
 
     private static float Parameter(GlobalVariables globals, string name) =>
@@ -162,7 +175,12 @@ internal sealed class GuestProgress(Settings settings, ProgressDiagnostics diagn
             if (!settings.Flag(target.Boss ? Key.BossProgress : Key.MinionProgress)) continue;
             if (target.Immune())
             {
-                if (target.Boss) diagnostics.Track(target.Boss).Reason = "guest-immune-or-hidden";
+                if (target.Boss)
+                {
+                    diagnostics.Track(target.Boss).Reason = "guest-immune-or-hidden";
+                    if (remote?.Display(id, Time.unscaledTime) is { Kind: ProgressKind.StaggerImmune } confirmed)
+                        target.Staggers = confirmed.Staggers;
+                }
                 target.LastHit = float.NegativeInfinity;
                 target.Elapsed = 0;
                 continue;

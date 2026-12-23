@@ -126,7 +126,7 @@ Five indicators start enabled. Your injury and restraint rings appear near the b
 | Knockout risk | Accumulated damage as a fraction of the knockout threshold. It falls during recovery. |
 | Trapped | Progress toward knockout from a grab. Simultaneous grabs show the most advanced one. |
 | Calming | Completed staggers plus progress toward the next one. At 1/3 staggers and halfway through the next, the ring reads 50%. |
-| Calm status | Choose **Off**, **UV hit** or **On aim**. Green means calm or calming. Red means immune. Requires a clear target within UV range. |
+| Calm status | Choose **Off**, **UV hit** or **On aim**. Green means calm or calming. Red eyes show **Cannot stagger** and retain the current stagger count when available. When calming is disabled, **Cannot calm** takes priority over **Cannot stagger** and hides the count. Requires a clear target within UV range. |
 | UV burn and breaking | Each minion, Inn web or Manor lump tracks its own progress and recovery. |
 
 In solo play and on the host, monster timers come from active AI tasks. With compatible peers, the host can send active target IDs, progress and stagger counts up to ten times a second to requesting clients. This works even if the host hides their own rings. The host also reports grabs, Inn webs and Manor lumps. All remote rings interpolate between confirmed readings for up to 130 ms, including recovery. The first reading, completion, release and new stagger stages take effect immediately. Local readings have no added delay.

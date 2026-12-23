@@ -30,12 +30,12 @@ internal readonly record struct ProgressEntry(ulong Entity, ProgressValue Value)
 
 // One self-contained, replaceable snapshot. The sender never publishes an
 // estimate, player attributes, positions, names, or a game's own ability data.
-internal sealed class ProgressProtocol(int master, Guid session, string scope) : SnapshotSession(master, session, scope, 2)
+internal sealed class ProgressProtocol(int master, Guid session, string scope) : SnapshotSession(master, session, scope, 3)
 {
     private const int Header = 25, Entry = 13;
     internal const int MaxTargets = 32;
     internal const int MaxBytes = Header + Entry * MaxTargets;
-    private const uint Magic = 0x02504744;
+    private const uint Magic = 0x03504744;
     private readonly List<ProgressEntry> pending = new();
     private readonly HashSet<ulong> ids = new();
     private Dictionary<ulong, ProgressBlend> visible = new(), staging = new();
@@ -77,6 +77,11 @@ internal sealed class ProgressProtocol(int master, Guid session, string scope) :
     private static bool Valid(ProgressValue value)
     {
         if (value.Estimated || !(value.Fraction > 0 && value.Fraction <= 1)) return false;
+        if (value.Kind == ProgressKind.CalmDisabled)
+            return value.Fraction == 1 && value.Required == 0 && value.Staggers == 0;
+        if (value.Kind == ProgressKind.StaggerImmune)
+            return value.Fraction == 1 && value.Required is > 0 and <= byte.MaxValue &&
+                value.Staggers >= 0 && value.Staggers < value.Required;
         if (value.Kind == ProgressKind.Calm)
             return value.Required is > 0 and <= byte.MaxValue && value.Staggers >= 0 && value.Staggers < value.Required &&
                 value.Fraction * value.Required >= value.Staggers - .005f &&

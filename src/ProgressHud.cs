@@ -246,14 +246,15 @@ internal sealed class ProgressHud : IDisposable
                 local = self;
                 Root.localScale = Vector3.one * (self ? 1 : .85f);
             }
-            if (translated || value.Kind != last.Kind || value.Staggers != last.Staggers || value.Required != last.Required)
+            if (translated || value.Kind != last.Kind || value.Staggers != last.Staggers || value.Required != last.Required || value.Estimated != last.Estimated)
             {
-                caption.text = value.Hint ? "" : value.Caption;
+                caption.text = value.Kind == ProgressKind.StaggerImmune && value.Required > 0
+                    ? value.CountCaption : value.Hint ? "" : value.Caption;
                 fill.color = value.Kind switch
                 {
                     ProgressKind.Injury => new Color(1, .18f, .18f, 1),
                     ProgressKind.Restraint => new Color(1, .58f, .15f, 1),
-                    ProgressKind.Immune => new Color(1, .18f, .18f, 1),
+                    ProgressKind.StaggerImmune or ProgressKind.CalmDisabled => new Color(1, .18f, .18f, 1),
                     ProgressKind.Peaceful or ProgressKind.Calming => new Color(.25f, 1, .48f, 1),
                     ProgressKind.Calm => new Color(.45f, .85f, 1, 1),
                     ProgressKind.Burn => template.m_LongInteractIcon.color,

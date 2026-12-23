@@ -67,6 +67,7 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
     private readonly Dictionary<int, (Behavior Owner, PlayersFocusingMeWait Task, int Frame)> focusTicks = new();
     private Behavior calmTree;
     private ShouldCalmDown calm;
+    private SurvivalAzazelBehaviour calmBoss;
     private float nextScan;
     private static ProgressSource active;
 
@@ -161,7 +162,8 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
         }
         focusTicks.Clear();
         diagnostics.End();
-        if (owner && settings.Flag(Key.BossProgress) && settings.Flag(Key.CalmHint)) ReadHints(owner);
+        bool hints = owner && settings.Flag(Key.BossProgress) && settings.Flag(Key.CalmHint);
+        if (hints || channel.Publishing) ReadHints(owner, hints, remote, now);
         if (clientSide) timers.Clear();
         foreach (var (id, timer) in timers)
         {
@@ -274,18 +276,67 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
         }
     }
 
-    private void ReadHints(NolanBehaviour owner)
+    private bool CalmDisabled(SurvivalAzazelBehaviour boss, ProgressProtocol remote, float now, bool globalDisabled)
+    {
+        if (clientSide)
+            return remote != null
+                ? remote.Display(boss.entity.NetworkId.PackedValue, now).Kind == ProgressKind.CalmDisabled
+                : globalDisabled;
+
+        // All maps bind the task to the shared DisableCalmDown flag. It remains
+        // readable between focus ticks even when nobody is aiming at the boss.
+        bool disabled = calmBoss == boss && calmTree && calmTree.isActiveAndEnabled && calm?.disableCalmDown != null
+            ? calm.disableCalmDown.Value : globalDisabled;
+        if (disabled) Publish(boss.entity, new(ProgressKind.CalmDisabled, 1));
+        return disabled;
+    }
+
+    // Red eyes can outlast the focus task. Read the same live AI counters
+    // even when no player is shining UV or the host has hidden their HUD.
+    private ProgressValue RedEyes(SurvivalAzazelBehaviour boss, ProgressProtocol remote, float now)
+    {
+        ProgressValue count = default;
+        if (clientSide)
+            count = guest.RedEyes(boss.entity.NetworkId.PackedValue, remote, now);
+        else if (BehaviorManager.instance?.BehaviorTrees is { } trees)
+        {
+            for (int i = 0; i < trees.Count; i++)
+            {
+                var tree = trees[i];
+                if (tree.destroyBehavior || !tree.behavior || tree.taskList == null ||
+                    tree.behavior.GetComponentInParent<SurvivalAzazelBehaviour>() != boss) continue;
+                foreach (var task in tree.taskList)
+                    if (task?.TryCast<ShouldCalmDown>() is { } check)
+                    {
+                        count = CalmProgress(check, 0, null);
+                        break;
+                    }
+                if (count.Required > 0) break;
+            }
+        }
+        var hint = new ProgressValue(ProgressKind.StaggerImmune, 1);
+        if (count.Required <= 0) return hint;
+        hint = count with { Kind = ProgressKind.StaggerImmune, Fraction = 1 };
+        if (!clientSide) Publish(boss.entity, hint);
+        return hint;
+    }
+
+    private void ReadHints(NolanBehaviour owner, bool show, ProgressProtocol remote, float now)
     {
         var mode = (CalmHintMode)settings[Key.CalmHint];
-        if (mode == CalmHintMode.UV && !owner.IsFrying()) return;
+        if (show && mode == CalmHintMode.UV && !owner.IsFrying()) show = false;
         var globals = GlobalVariables.Instance;
-        if (!globals) return;
-        float range = globals.GetVariable("FryingDistance")?.TryCast<SharedFloat>()?.Value ?? 0;
-        if (!float.IsFinite(range) || range <= 0) return;
+        float range = show && globals ? globals.GetVariable("FryingDistance")?.TryCast<SharedFloat>()?.Value ?? 0 : 0;
+        if (!float.IsFinite(range) || range <= 0) show = false;
+        bool globalDisabled = globals && globals.GetVariable("DisableCalmDown")?.TryCast<SharedBool>()?.Value == true;
         foreach (var boss in bosses)
         {
             if (!boss || !boss.isActiveAndEnabled || !Attached(boss.entity) || boss.state.IsHidden) continue;
-            if (mode == CalmHintMode.Aim && !boss.m_CapsuleCollider) continue;
+            bool calming = boss.IsCalmingDown() || boss.state.AbilityIntData == 912;
+            var status = calming ? new ProgressValue(ProgressKind.Calming, 1) :
+                CalmDisabled(boss, remote, now, globalDisabled) ? new ProgressValue(ProgressKind.CalmDisabled, 1) :
+                boss.HasEnragedEyes() ? RedEyes(boss, remote, now) : default;
+            if (!show || mode == CalmHintMode.Aim && !boss.m_CapsuleCollider) continue;
             var root = boss.transform;
             if ((owner.transform.position - root.position).sqrMagnitude > range * range ||
                 mode == CalmHintMode.UV && !owner.FocusHitAI(root)) continue;
@@ -293,13 +344,13 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
             foreach (var target in Targets)
                 if (target.Root == root && target.Value.Kind == ProgressKind.Calm) { activeTimer = true; break; }
             if (activeTimer) continue;
-            ProgressKind kind;
-            if (boss.IsCalmingDown() || boss.state.AbilityIntData == 912) kind = ProgressKind.Calming;
-            else if (boss.HasEnragedEyes()) kind = ProgressKind.Immune;
-            else if (boss.IsEnraged() || boss.m_IsEnraged || owner.annaEnraged ||
-                boss.state.AbilityIntData == 911) continue;
-            else kind = ProgressKind.Peaceful;
-            Targets.Add(new(root, root, boss.m_CapsuleCollider, new(kind, 1), AimRange: mode == CalmHintMode.Aim ? range : 0));
+            if (!status.Hint)
+            {
+                if (boss.IsEnraged() || boss.m_IsEnraged || owner.annaEnraged ||
+                    boss.state.AbilityIntData == 911) continue;
+                status = new(ProgressKind.Peaceful, 1);
+            }
+            Targets.Add(new(root, root, boss.m_CapsuleCollider, status, AimRange: mode == CalmHintMode.Aim ? range : 0));
         }
     }
 
@@ -347,6 +398,30 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
         }
     }
 
+    private static ProgressValue CalmProgress(ShouldCalmDown calm, float amount, BossTrace trace)
+    {
+        ProgressValue Skip(string reason)
+        {
+            if (trace != null) trace.Reason = reason;
+            return default;
+        }
+        if (calm.disableCalmDown == null) return Skip("missing-calm-flag");
+        if (calm.disableCalmDown.Value) return Skip("calm-disabled");
+        if (calm.staggerCount == null) return Skip("missing-stagger-count");
+        int completed = calm.staggerCount.Value;
+        if (trace != null) trace.Count = completed;
+        var thresholds = calm.staggersToCalmDown?.Value;
+        if (thresholds == null || thresholds.Count == 0) return Skip("missing-thresholds");
+        int stage = calm.mapController ? calm.mapController.GetMapProgress() :
+            calm.burnController ? calm.burnController.NumBurntObjects() : 0;
+        if (trace != null) trace.Stage = stage;
+        if (stage < 0) return Skip("negative-stage");
+        int threshold = thresholds[Math.Min(stage, thresholds.Count - 1)];
+        if (trace != null) trace.Threshold = threshold;
+        var result = Progress.Calm(completed, amount, threshold, BoltNetwork.IsSinglePlayer);
+        return result.Required > 0 ? result : Skip("invalid-or-complete");
+    }
+
     private void ReadFocus(BehaviorManager manager, Behavior behavior, PlayersFocusingMeWait task)
     {
         var boss = behavior.GetComponentInParent<SurvivalAzazelBehaviour>();
@@ -371,6 +446,7 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
         if (boss.HasEnragedEyes()) { Skip("enraged-eyes"); return; }
         if (calmTree != behavior || calm == null)
         {
+            calmBoss = boss;
             calmTree = behavior;
             calm = null;
             var tasks = manager.GetTaskList(behavior);
@@ -379,20 +455,8 @@ internal sealed class ProgressSource(Settings settings) : IDisposable
                 if (tasks[i]?.TryCast<ShouldCalmDown>() is { } check) { calm = check; break; }
         }
         if (calm == null) { Skip("no-calm-task"); return; }
-        if (calm.disableCalmDown == null) { Skip("missing-calm-flag"); return; }
-        if (calm.disableCalmDown.Value) { Skip("calm-disabled"); return; }
-        if (calm.staggerCount == null) { Skip("missing-stagger-count"); return; }
-        int completed = calm.staggerCount.Value;
-        trace.Count = completed;
-        var thresholds = calm.staggersToCalmDown?.Value;
-        if (thresholds == null || thresholds.Count == 0) { Skip("missing-thresholds"); return; }
-        int stage = calm.mapController ? calm.mapController.GetMapProgress() :
-            calm.burnController ? calm.burnController.NumBurntObjects() : 0;
-        trace.Stage = stage;
-        if (stage < 0) { Skip("negative-stage"); return; }
-        int threshold = thresholds[Math.Min(stage, thresholds.Count - 1)];
-        trace.Threshold = threshold;
-        var value = Progress.Calm(completed, amount, threshold, BoltNetwork.IsSinglePlayer);
+        var value = CalmProgress(calm, amount, trace);
+        if (value.Required == 0) return;
         trace.Value = value;
         trace.Reason = value.Fraction <= 0 ? "invalid-or-complete" :
             settings.Flag(Key.BossProgress) ? "active" : "publish-only";

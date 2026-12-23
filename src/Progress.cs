@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Devour.Enhancements;
 
-internal enum ProgressKind { Injury, Restraint, Calm, Burn, Break, Peaceful, Immune, Calming }
+internal enum ProgressKind { Injury, Restraint, Calm, Burn, Break, Peaceful, StaggerImmune, Calming, CalmDisabled }
 
 internal readonly record struct ProgressValue(ProgressKind Kind, float Fraction, int Staggers = 0, int Required = 0, bool Estimated = false)
 {
@@ -12,11 +12,13 @@ internal readonly record struct ProgressValue(ProgressKind Kind, float Fraction,
         ? Math.Clamp((int)MathF.Round(Fraction * 100, MidpointRounding.AwayFromZero), 1, !Estimated && Fraction >= 1 ? 100 : 99)
         : 0;
 
-    internal bool Hint => Kind is ProgressKind.Peaceful or ProgressKind.Immune or ProgressKind.Calming;
+    internal bool Hint => Kind is ProgressKind.Peaceful or ProgressKind.StaggerImmune or ProgressKind.Calming or ProgressKind.CalmDisabled;
+    internal string CountCaption => $"{(Estimated ? "≈" : "")}{Settings.Caption("calm")} {Staggers}/{Required}";
     internal string Caption => Kind switch
     {
         ProgressKind.Peaceful => Settings.Caption("peaceful"),
-        ProgressKind.Immune => Settings.Caption("immune"),
+        ProgressKind.StaggerImmune => Settings.Caption("staggerImmune"),
+        ProgressKind.CalmDisabled => Settings.Caption("calmDisabled"),
         ProgressKind.Calming => Settings.Caption("calming"),
         ProgressKind.Injury => Settings.Caption("risk"),
         ProgressKind.Restraint => Settings.Caption("held"),
