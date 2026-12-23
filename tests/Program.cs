@@ -6,6 +6,8 @@ using BepInEx.Configuration;
 using Opsive.UltimateCharacterController.Camera;
 using Opsive.UltimateCharacterController.Character.Abilities;
 using UnityEngine;
+using MotorPreset = Opsive.UltimateCharacterController.StateSystem.State;
+using StateManager = Opsive.UltimateCharacterController.StateSystem.StateManager;
 using UnityEngine.Rendering.PostProcessing;
 
 int count = 0;
@@ -56,7 +58,7 @@ LocalizationApi.Publish("chinese");
 Check(config.Saves == 2 && mod.Title.Value == "辅助功能" && settings[Key.StandingSprint] == 2.5f &&
     sprint.Description.Description.Contains("直立奔跑倍率") && sprint.Description.AcceptableValues == rangeBefore,
     "change language without touching settings or limits");
-Check(config.Entries.Count == 273 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
+Check(config.Entries.Count == 276 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
     "all configurations described");
 Check(config.Entries[("Highlights", "HighlightDistance")].Description.Description == "高亮显示的最大距离，单位为米。",
     "distance description applies to both highlight modes");
@@ -66,7 +68,7 @@ config.SaveOnConfigSet = false;
 LocalizationApi.Publish("english");
 Check(config.Saves == 2 && sprint.Description.Description.Contains("Standing sprint multiplier"), "manual save honored");
 mod.Reset();
-Check(mod.Pages.Select(p => p.Items.Count).SequenceEqual(new[] { 8, 10, 10, 6, 6, 8, 7, 4 }), "menu sections");
+Check(mod.Pages.Select(p => p.Items.Count).SequenceEqual(new[] { 8, 10, 10, 6, 6, 9, 7, 4 }), "menu sections");
 var environment = mod.Pages.Single(page => page.Title.Key == "page.environment");
 Check(environment.Title.Value == "Environment settings" &&
     environment.Items.Select(row => row.Label.Key).SequenceEqual(new[] { "match.boss", "match.minion", "match.preventOfferingEscape", "match.freeOfferingPickup" }) &&
@@ -357,6 +359,36 @@ player.Tick();
 Check(player.Owner == owner && motor.MotorAcceleration == original && jump.Force == 6,
     "Farmhouse single-player owner without delegated control");
 Sample(2, 3, "owner walk");
+{
+    var poison = new MotorPreset { Name = "Poison", m_Active = true, m_BlockStates = [new MotorPreset()] };
+    var originalBlocks = poison.m_BlockStates;
+    var cold = new MotorPreset { Name = "FreezerRoom", m_Active = true };
+    var resist = new MotorPreset { Name = "PerkImmunePoison" };
+    var perk = new MotorPreset { Name = "PerkSpeedy", m_Active = true, m_BlockStates = [cold] };
+    var posture = new MotorPreset { Name = "Crouch" };
+    motor.States = [poison, cold, resist, perk, posture];
+    var manager = StateManager.Instance;
+    Check(!settings.Flag(Key.SlowImmunity) && !poison.IsBlocked() && perk.IsBlocked(), "native slowdown by default");
+    Set(Key.SlowImmunity, 1);
+    player.Tick();
+    player.Tick();
+    Check(poison.IsBlocked() && cold.IsBlocked() && !perk.IsBlocked() && !posture.IsBlocked() &&
+        poison.Active && cold.Active && manager.Refreshes == 1 && !settings.Flag(Key.Immunity), "only local slowdown presets blocked once");
+    resist.m_Active = true;
+    poison.m_Active = false;
+    Check(resist.IsBlocked() && !poison.Active, "new slowdown blocked without extending expired poison");
+    Sample(2, 3, "independent speed multipliers");
+    Set(Key.SlowImmunity, 0);
+    player.Tick();
+    Check(poison.m_BlockStates == originalBlocks && !resist.IsBlocked() && perk.IsBlocked() && manager.Refreshes == 2,
+        "mid-effect restore");
+    Set(Key.SlowImmunity, 1);
+    player.Tick();
+    player.Release();
+    Check(poison.m_BlockStates == originalBlocks && cold.m_BlockStates == null && perk.IsBlocked(), "release restores native blocks");
+    Set(Key.SlowImmunity, 0);
+    player.Tick();
+}
 entity.IsControlled = true;
 Sample(1, 1, "delegation before next tick");
 player.Tick();

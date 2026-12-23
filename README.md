@@ -143,6 +143,7 @@ Use the same build on all players. Each player sends their injury percentage dir
 
 Everyone can walk through an open door. If the game unlocks it on opening, everyone can also operate it afterward. Story doors that stay locked still check each player's permission when closed.
 
+- **Slowdown immunity** prevents poison and cold rooms from slowing your movement or suppressing movement perks. It does not prevent damage, grabs or physical barriers. Off by default.
 - **Ignore gradual damage** blocks accumulated damage. Instant knockouts, executions and team defeat still apply.
 - **Stack limit** starts at 1. Choose up to 20 or move one step farther for ∞. Stack medkits, batteries, gasoline, bleach, fuses, hay, rotten food, bones or cake.
 - **Backpack slots** defaults to 0 for native play. Choose up to 10 extra slots. The original hand holds one item and never stacks. The small icons below it count only stored items. Each is half the native icon’s width and height.

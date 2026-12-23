@@ -444,6 +444,7 @@ namespace Opsive.UltimateCharacterController.Character
     }
     internal class UltimateCharacterLocomotion : CharacterLocomotion
     {
+        public Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<Opsive.UltimateCharacterController.StateSystem.State> States;
         public Ability[] Abilities;
         public TestLookSource LookSource { get; set; } = new();
     }

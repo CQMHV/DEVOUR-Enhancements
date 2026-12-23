@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using UnityEngine;
+using MotorPreset = Opsive.UltimateCharacterController.StateSystem.State;
+using StateManager = Opsive.UltimateCharacterController.StateSystem.StateManager;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Opsive.UltimateCharacterController.Character;
 using Opsive.UltimateCharacterController.Character.Abilities;
 using Controller = Opsive.UltimateCharacterController.Camera.CameraController;
@@ -14,6 +17,53 @@ internal sealed class Player(Settings settings)
     private CharacterLoader binding;
     private bool applying;
     private Override<float> force;
+    private readonly List<(MotorPreset Target, Il2CppReferenceArray<MotorPreset> Original)> blocked = new();
+    private bool slowImmune;
+
+    // Block only the locomotion presets. Keep native activation and expiry intact,
+    // including FreezerRoom's role as a blocker of other movement states.
+    private void SetSlowImmunity(bool enabled)
+    {
+        if (enabled == slowImmune) return;
+        if (enabled)
+        {
+            var states = motor.States;
+            if (states == null || states.Length == 0) return;
+            var blocker = new MotorPreset { m_Active = true };
+            slowImmune = true;
+            foreach (var state in states)
+            {
+                if (state?.Name is not ("Poison" or "PerkImmunePoison" or "FreezerRoom")) continue;
+                var original = state.m_BlockStates;
+                int count = original?.Length ?? 0;
+                var updated = new Il2CppReferenceArray<MotorPreset>(count + 1);
+                for (int i = 0; i < count; i++) updated[i] = original[i];
+                updated[count] = blocker;
+                blocked.Add((state, original));
+                state.m_BlockStates = updated;
+            }
+        }
+        else
+        {
+            slowImmune = false;
+            foreach (var entry in blocked) entry.Target.m_BlockStates = entry.Original;
+        }
+        try
+        {
+            // Re-evaluate active presets immediately if toggled during a slowdown.
+            if (motor)
+                foreach (var entry in blocked)
+                    if (entry.Target.Active)
+                    {
+                        StateManager.Instance.CombineStates(entry.Target, true, motor.States);
+                        break;
+                    }
+        }
+        finally
+        {
+            if (!enabled) blocked.Clear();
+        }
+    }
     public NolanBehaviour Owner { get; private set; }
     public Camera Camera { get; private set; }
     // A downed player still has a viewpoint, even when they cannot act.
@@ -45,6 +95,7 @@ internal sealed class Player(Settings settings)
         binding = loader;
         if (!motor) return;
         active = this;
+        SetSlowImmunity(settings.Flag(Key.SlowImmunity));
         if (jump == null && settings[Key.Jump] != 1 && motor.Abilities is { } abilities)
             foreach (var ability in abilities)
                 if (ability?.TryCast<Jump>() is { } found) { jump = found; break; }
@@ -157,6 +208,7 @@ internal sealed class Player(Settings settings)
     public void Release()
     {
         if (active == this) active = null;
+        SetSlowImmunity(false);
         binding = null;
         Entities.Clear();
         if (motor && jump != null)

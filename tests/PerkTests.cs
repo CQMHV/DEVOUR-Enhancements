@@ -11,12 +11,32 @@ using Object = UnityEngine.Object;
 namespace Il2CppInterop.Runtime.InteropTypes.Arrays
 {
     internal class Il2CppStringArray(string[] names) : List<string>(names);
-    internal class Il2CppReferenceArray<T> : List<T>;
+    internal class Il2CppReferenceArray<T> : List<T>
+    {
+        public Il2CppReferenceArray() { }
+        public Il2CppReferenceArray(int count) { AddRange(Enumerable.Repeat(default(T), count)); }
+        public int Length => Count;
+    }
 }
 namespace Opsive.UltimateCharacterController.StateSystem
 {
-    internal static class StateManager
+    internal class State
     {
+        public string Name;
+        public bool m_Active;
+        public bool Active => m_Active;
+        public Il2CppReferenceArray<State> m_BlockStates;
+        public bool IsBlocked() => m_BlockStates?.Any(s => s.Active && !s.IsBlocked()) == true;
+    }
+    internal class StateManager
+    {
+        public static StateManager Instance { get; } = new();
+        public int Refreshes;
+        public void CombineStates(State target, bool active, Il2CppReferenceArray<State> states)
+        {
+            if (!active || !target.Active || !states.Contains(target)) throw new Exception("invalid state refresh");
+            Refreshes++;
+        }
         public static readonly HashSet<string> Active = new();
         public static void SetState(GameObject obj, string key, bool active)
         {
