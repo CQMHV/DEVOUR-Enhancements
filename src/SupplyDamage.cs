@@ -13,7 +13,7 @@ namespace Devour.Enhancements;
 
 internal static partial class SurvivalTools
 {
-    private static readonly Dictionary<ulong, (NolanBehaviour Player, BoltConnection Peer, float Until, ProtectionFlags Flags)> protection = new();
+    private static readonly Dictionary<ulong, (NolanBehaviour Player, BoltConnection Peer, uint Sequence, float Until, ProtectionFlags Flags)> protection = new();
     private static ProtectionFlags sentProtection;
     private static readonly Dictionary<int, float> releasedGrips = new();
     private static nint protectionServer;
@@ -52,7 +52,7 @@ internal static partial class SurvivalTools
         if (Authority)
         {
             foreach (var (entityId, grant) in protection)
-                if (Time.unscaledTime >= grant.Until || !grant.Player ||
+                if (!grant.Player ||
                     !OwnsPlayer(grant.Player.entity, grant.Peer) || grant.Player.entity.NetworkId.PackedValue != entityId)
                     protection.Remove(entityId);
             return;
@@ -84,11 +84,13 @@ internal static partial class SurvivalTools
         nextProtection = Time.unscaledTime + 2;
     }
 
-    private static void ReceiveProtection(NolanBehaviour player, BoltConnection peer, ProtectionFlags flags)
+    private static void ReceiveProtection(NolanBehaviour player, BoltConnection peer, uint sequence, ProtectionFlags flags)
     {
         var id = player.entity.NetworkId.PackedValue;
-        if (flags != 0) protection[id] = (player, peer, Time.unscaledTime + 6, flags);
-        else protection.Remove(id);
+        if (protection.TryGetValue(id, out var last) && last.Player == player &&
+            last.Peer.Pointer == peer.Pointer && !RoomClock.Newer(sequence, last.Sequence)) return;
+        // Retain the serial even for opt-outs and expired grants until the owner changes.
+        protection[id] = (player, peer, sequence, Time.unscaledTime + 6, flags);
     }
 
     internal static bool ImmuneToInstant(NolanBehaviour target) =>
@@ -100,12 +102,12 @@ internal static partial class SurvivalTools
         if (target == local) return Settings.Flag(key);
         var entity = target.entity;
         if (!entity || !entity.IsAttached || !protection.TryGetValue(entity.NetworkId.PackedValue, out var entry)) return false;
-        if (entry.Player != target || Time.unscaledTime >= entry.Until || !OwnsPlayer(entity, entry.Peer))
+        if (entry.Player != target || !OwnsPlayer(entity, entry.Peer))
         {
             protection.Remove(entity.NetworkId.PackedValue);
             return false;
         }
-        return (entry.Flags & flag) != 0 && Settings.Allowed(key, 1) != 0;
+        return Time.unscaledTime < entry.Until && (entry.Flags & flag) != 0 && Settings.Allowed(key, 1) != 0;
     }
 
     private static bool ProtectedTarget(GameObject target) =>

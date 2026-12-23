@@ -118,9 +118,10 @@ internal static partial class SupplyTests
         Tick(owner);
         other.entity.IsAttached = true;
         check(!SurvivalTools.ImmuneToInstant(other), "reattaching the same entity requires a fresh protection request");
-        Send(protect);
+        var granted = Send(protect);
         Send(protect with { Item = 0 });
-        check(!SurvivalTools.ImmuneToInstant(other), "guest cancels immunity");
+        Deliver(granted);
+        check(!SurvivalTools.ImmuneToInstant(other), "guest opt-out survives an older grant");
         Send(protect);
         Tick(owner, 7);
         check(!SurvivalTools.ImmuneToInstant(other), "stale guest protection expires");
