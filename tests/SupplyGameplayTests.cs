@@ -80,6 +80,7 @@ internal static partial class SupplyTests
         void Set(Key key, int n) => settings.Set(Option.All[(int)key], n);
         var hooks = new Harmony();
         SurvivalTools.Install(hooks);
+        check(!hooks.Hooks.ContainsKey("NolanBehaviour.OnPoisonDamage"), "damage toggle never skips native hit reactions");
         T Hook<T>(string name) where T : Delegate
         {
             var method = hooks.Hooks[name];

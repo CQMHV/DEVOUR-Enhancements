@@ -44,7 +44,7 @@ Missing a dependency prevents the plugin from loading. The settings follow the g
 | Entity indicators | Highlights, tactical compass, radar minimap, world routes and seven shared colors |
 | Action progress | Personal and teammate injuries and restraints, boss calming, UV damage to minions, obstacle destruction and calm status |
 | Movement and jump | Separate movement and sprint multipliers for standing, crouching, vents and downed crawling, plus air control and jump force |
-| Survival | All unlocked perks, gradual damage protection, slowdown immunity, stack limit, backpack slots, co-op self-revive and keyless doors |
+| Survival | All unlocked perks, non-instant damage immunity, slowdown immunity, stack limit, backpack slots, co-op self-revive and keyless doors |
 | Environment settings | Boss and minion movement speeds, preventing ritual animals from fleeing, picking up offerings without bait |
 
 Each sprint multiplier ranges from 1× to 10× in 0.1× steps and applies to the corresponding movement speed. Standing sprint uses the native sprint action and defaults to 2× including the game’s boost. Hold the mapped sprint button while crouching, moving through vents or crawling when downed. These three multipliers default to 1× for unchanged speed. Downed movement takes priority over vents, then crouching and standing. Purgatory ignores crawl and vent flags. The plugin scales acceleration during each motor calculation. Collisions, inertia and network corrections still affect speed. Light adjustments apply during local camera rendering. UV brightness leaves range and battery use unchanged. **UV drain** separately ranges from no drain to 2× and never replenishes spent energy.
@@ -146,7 +146,7 @@ Use the same build on all players. Each player sends their injury percentage dir
 Everyone can walk through an open door. If the game unlocks it on opening, everyone can also operate it afterward. Story doors that stay locked still check each player's permission when closed.
 
 - **Slowdown immunity** prevents poison and cold rooms from slowing your movement or suppressing movement perks. It does not prevent damage, grabs or physical barriers. Off by default.
-- **Ignore gradual damage** blocks accumulated damage. Instant knockouts, executions and team defeat still apply.
+- **Non-instant damage immunity** stops accumulated damage from increasing, even on a hit that would cross the knockout threshold. Recovery, hit reactions and slowdowns still apply.
 - **Stack limit** starts at 1. Choose up to 20 or move one step farther for ∞. Stack medkits, batteries, gasoline, bleach, fuses, hay, rotten food, bones or cake.
 - **Backpack slots** defaults to 0 for native play. Choose up to 10 extra slots. The original hand holds one item and never stacks. The small icons below it count only stored items. Each is half the native icon’s width and height.
 - Picking up a new item stores the previous hand. Full stacks can spill into a free slot. Each offering needs its own slot, including identical animals. Eggs and books retain their metadata. Keys stay on the native key list.

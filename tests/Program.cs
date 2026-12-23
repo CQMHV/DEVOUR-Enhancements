@@ -385,7 +385,7 @@ Sample(2, 3, "owner walk");
     player.Tick();
     player.Tick();
     Check(poison.IsBlocked() && cold.IsBlocked() && !perk.IsBlocked() && !posture.IsBlocked() &&
-        poison.Active && cold.Active && manager.Refreshes == 1 && !settings.Flag(Key.Immunity), "only local slowdown presets blocked once");
+        poison.Active && cold.Active && manager.Refreshes == 1 && !settings.Flag(Key.NonInstantImmunity), "only local slowdown presets blocked once");
     resist.m_Active = true;
     poison.m_Active = false;
     Check(resist.IsBlocked() && !poison.Active, "new slowdown blocked without extending expired poison");

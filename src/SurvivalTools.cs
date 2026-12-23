@@ -58,7 +58,6 @@ internal static partial class SurvivalTools
         hooks.Patch(AccessTools.DeclaredMethod(typeof(Attribute), "UpdateValue"),
             prefix: new HarmonyMethod(typeof(SurvivalTools), nameof(BeforeDrain)),
             finalizer: new HarmonyMethod(typeof(SurvivalTools), nameof(AfterDrain)));
-        Prefix(typeof(NolanBehaviour), "OnPoisonDamage", nameof(AllowDamage));
         Prefix(typeof(SurvivalInteractable), "Interact", nameof(Interact));
         After(typeof(SurvivalInteractable), "CanInteract", nameof(CanInteract));
         After(typeof(SurvivalMetadataInteractable), "CanInteract", nameof(CanInteract));
@@ -127,9 +126,6 @@ internal static partial class SurvivalTools
         label.Clear();
     }
 
-    private static bool AllowDamage(NolanBehaviour __instance, float __1) =>
-        !local || __instance != local || !match || __1 <= 0 || !Settings.Flag(Key.Immunity);
-
     // Opsive schedules the next tick here. Adjust just this tick, leaving
     // the active perk and difficulty state intact even on an exception.
     private static void BeforeDrain(Attribute __instance, out float? __state)
@@ -162,7 +158,7 @@ internal static partial class SurvivalTools
                 if (rate != 1 && __0 < __instance.Value)
                     __0 = Supplies.Battery(__instance.Value, __0, rate, local.IsFrying());
             }
-            else if (local.poisonAttribute?.Pointer == __instance.Pointer && Settings.Flag(Key.Immunity)
+            else if (local.poisonAttribute?.Pointer == __instance.Pointer && Settings.Flag(Key.NonInstantImmunity)
                 && __0 > __instance.Value) __0 = __instance.Value;
         }
         catch (Exception e) { Report(e); }
