@@ -14,9 +14,12 @@ namespace HarmonyLib
     internal sealed record HarmonyMethod(Type Type, string Name);
     internal class Harmony
     {
-        internal readonly Dictionary<string, HarmonyMethod> Hooks = [];
+        internal readonly Dictionary<string, HarmonyMethod> Hooks = [], Finalizers = [];
         public void Patch(string method, HarmonyMethod prefix = null, HarmonyMethod postfix = null, HarmonyMethod finalizer = null)
-            => Hooks.Add(method, prefix ?? postfix);
+        {
+            Hooks.Add(method, prefix ?? postfix);
+            if (finalizer != null) Finalizers.Add(method, finalizer);
+        }
     }
 }
 
@@ -39,7 +42,7 @@ namespace Opsive.UltimateCharacterController.Traits
 {
     internal class Attribute
     {
-        public enum AutoUpdateValue { None, Decrease }
+        public enum AutoUpdateValue { None, Decrease, Increase }
         public AutoUpdateValue AutoUpdateValueType { get; set; }
         public float m_AutoUpdateAmount { get; set; }
         public void SetState(string key, bool active) { }

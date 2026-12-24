@@ -58,8 +58,8 @@ internal static partial class SurvivalTools
             hooks.Patch(AccessTools.DeclaredMethod(type, method), postfix: new HarmonyMethod(typeof(SurvivalTools), callback));
         Prefix(typeof(Attribute), "set_Value", nameof(ChangeAttribute));
         hooks.Patch(AccessTools.DeclaredMethod(typeof(Attribute), "UpdateValue"),
-            prefix: new HarmonyMethod(typeof(SurvivalTools), nameof(BeforeDrain)),
-            finalizer: new HarmonyMethod(typeof(SurvivalTools), nameof(AfterDrain)));
+            prefix: new HarmonyMethod(typeof(SurvivalTools), nameof(BeforeBatteryTick)),
+            finalizer: new HarmonyMethod(typeof(SurvivalTools), nameof(AfterBatteryTick)));
         InstallDamage(hooks);
         Prefix(typeof(SurvivalInteractable), "Interact", nameof(Interact));
         After(typeof(SurvivalInteractable), "CanInteract", nameof(CanInteract));
@@ -136,19 +136,23 @@ internal static partial class SurvivalTools
 
     // Opsive schedules the next tick here. Adjust just this tick, leaving
     // the active perk and difficulty state intact even on an exception.
-    private static void BeforeDrain(Attribute __instance, out float? __state)
+    private static void BeforeBatteryTick(Attribute __instance, out float? __state)
     {
         __state = null;
-        if (!local || !match || updating != 0 || local.batteryAttribute?.Pointer != __instance.Pointer ||
-            __instance.AutoUpdateValueType != Attribute.AutoUpdateValue.Decrease || !local.IsFrying()) return;
-        float rate = Settings[Key.Drain];
+        if (!local || !match || updating != 0 || local.batteryAttribute?.Pointer != __instance.Pointer) return;
+        float rate = __instance.AutoUpdateValueType switch
+        {
+            Attribute.AutoUpdateValue.Decrease when local.IsFrying() => Settings[Key.Drain],
+            Attribute.AutoUpdateValue.Increase when !local.IsFrying() => Settings[Key.Recharge],
+            _ => 1
+        };
         if (rate == 1) return;
         __state = __instance.m_AutoUpdateAmount;
         updating = __instance.Pointer;
         __instance.m_AutoUpdateAmount *= rate;
     }
 
-    private static void AfterDrain(Attribute __instance, float? __state)
+    private static void AfterBatteryTick(Attribute __instance, float? __state)
     {
         if (!__state.HasValue) return;
         updating = 0;

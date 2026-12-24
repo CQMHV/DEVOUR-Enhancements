@@ -322,7 +322,7 @@ internal sealed partial class Settings : IDisposable
                 {
                     Key.StandingSprint => WithOriginal(value, v, Rules.NativeSprintFactor),
                     >= Key.ShadowLift and <= Key.DetailProtection or Key.Slots => WithOriginal(value, v, 0),
-                    >= Key.Brightness and <= Key.Jump or Key.Drain or Key.Stack => WithOriginal(value, v, 1),
+                    >= Key.Brightness and <= Key.Jump or Key.Drain or Key.Recharge or Key.Stack => WithOriginal(value, v, 1),
                     _ => value
                 };
             });

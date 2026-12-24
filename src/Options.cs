@@ -14,7 +14,7 @@ internal enum Key
     Grain, Aberration, Depth, Distortion, Vignette, Bloom, RadialBlur, ShadowLift, HighlightCompression, LocalAdaptation, DetailProtection,
     Items, Keys, Collectables, Offerings, Teammates, Bosses, Minions, HighlightDistance,
     BossOutlineWidth, MinionOutlineWidth, TeammateOutlineWidth,
-    SelfProgress, TeammateProgress, BossProgress, MinionProgress, ObstacleProgress, CalmHint, Drain, NonInstantImmunity, InstantImmunity, SlowImmunity, Stack, Slots, DropOnSwitch, KeepInventory, Rescue, AllUnlockedPerks,
+    SelfProgress, TeammateProgress, BossProgress, MinionProgress, ObstacleProgress, CalmHint, Drain, Recharge, NonInstantImmunity, InstantImmunity, SlowImmunity, Stack, Slots, DropOnSwitch, KeepInventory, Rescue, AllUnlockedPerks,
     Compass, CompassDistance, CompassBosses, CompassMinions, CompassTeammates,
     CompassOfferings, CompassKeys, CompassItems, CompassCollectables,
     Radar, RadarDistance, RadarBosses, RadarMinions, RadarTeammates, RadarOfferings, RadarKeys, RadarItems, RadarCollectables,
@@ -47,7 +47,7 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
     public bool Highlight => Key is >= Key.Items and <= Key.Minions;
     public bool HasRule => !OutlineWidth;
     public bool OutlineWidth => Key is Key.BossOutlineWidth or Key.MinionOutlineWidth or Key.TeammateOutlineWidth;
-    public int Page => Key >= Key.SceneMode ? 8 : Key >= Key.Radar ? 7 : Indicator ? 6 : Key == Key.Drain ? 0 : Key >= Key.NonInstantImmunity ? 5 :
+    public int Page => Key >= Key.SceneMode ? 8 : Key >= Key.Radar ? 7 : Indicator ? 6 : Key is Key.Drain or Key.Recharge ? 0 : Key >= Key.NonInstantImmunity ? 5 :
         Progress || Key == Key.CalmHint ? 4 : Key >= Key.Items ? 3 : Key >= Key.Grain ? 2 : Key >= Key.StandingWalk ? 1 : 0;
     public float Default => Key switch
     {
@@ -122,6 +122,7 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
         new(Key.ObstacleProgress),
         new(Key.CalmHint, Max: (int)CalmHintMode.Aim),
         new(Key.Drain, 0, 2, .05f),
+        new(Key.Recharge, .1f, 3, .1f),
         new(Key.NonInstantImmunity),
         new(Key.InstantImmunity),
         new(Key.SlowImmunity),

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using System.Reflection;
+using Battery = Opsive.UltimateCharacterController.Traits.Attribute;
 using BehaviorDesigner.Runtime.Tasks.Unity.SharedVariables;
 using BehaviorDesigner.Runtime.Tasks.UltimateCharacterController;
 using TaskStatus = BehaviorDesigner.Runtime.Tasks.TaskStatus;
@@ -16,6 +17,7 @@ using Object = UnityEngine.Object;
 internal static partial class SupplyTests
 {
     private delegate void CanInteract(ObjectInteractable item, GameObject player, ref bool result);
+    private delegate void BatteryTick(Battery target, out float? savedAmount);
     private delegate void AttributeWrite(Opsive.UltimateCharacterController.Traits.Attribute target, ref float value);
     private delegate bool StartGrab<T>(T task, ref TaskStatus result);
     private delegate void SaveHand(NolanBehaviour player, BoltEntity victim, out string hand);
@@ -86,9 +88,9 @@ internal static partial class SupplyTests
         void Set(Key key, int n) => settings.Set(Option.All[(int)key], n);
         var hooks = new Harmony();
         SurvivalTools.Install(hooks);
-        T Hook<T>(string name) where T : Delegate
+        T Hook<T>(string name, bool finalizer = false) where T : Delegate
         {
-            var method = hooks.Hooks[name];
+            var method = (finalizer ? hooks.Finalizers : hooks.Hooks)[name];
             return method.Type.GetMethod(method.Name, BindingFlags.NonPublic | BindingFlags.Static).CreateDelegate<T>();
         }
         var start = Hook<Action>("GlobalEventListenerBase.BoltStartBeginInvoke");
@@ -180,6 +182,25 @@ internal static partial class SupplyTests
         Tick();
         check(!hooks.Hooks.ContainsKey("NolanBehaviour.OnPoisonDamage"), "damage toggle never skips native hit reactions");
         var write = Hook<AttributeWrite>("Attribute.set_Value");
+        var battery = player.batteryAttribute;
+        var before = Hook<BatteryTick>("Attribute.UpdateValue");
+        var after = Hook<Action<Battery, float?>>("Attribute.UpdateValue", finalizer: true);
+        Set(Key.Recharge, 2);
+        battery.AutoUpdateValueType = Battery.AutoUpdateValue.Increase;
+        battery.m_AutoUpdateAmount = 3;
+        before(battery, out var savedAmount);
+        check(savedAmount == 3 && battery.m_AutoUpdateAmount == 6, "natural UV recharge rate");
+        after(battery, savedAmount);
+        float pickupCharge = 40;
+        write(battery, ref pickupCharge);
+        check(battery.m_AutoUpdateAmount == 3 && pickupCharge == 40, "restore native amount and preserve battery pickups");
+        player.UV = true;
+        battery.AutoUpdateValueType = Battery.AutoUpdateValue.Decrease;
+        before(battery, out savedAmount);
+        check(savedAmount == null && battery.m_AutoUpdateAmount == 3, "recharge never scales discharge");
+        after(battery, savedAmount);
+        player.UV = false;
+        Set(Key.Recharge, 1);
         var bossGrab = Hook<StartGrab<CompareSharedBool>>("CompareSharedBool.OnUpdate");
         var gate = new CompareSharedBool();
         gate.Owner.Component = new SurvivalAzazelBehaviour();
