@@ -9,7 +9,8 @@ internal delegate bool RouteProbe(Vector3 expected, out Vector3 position, out Ve
 // along the path, including the arc length before a corner or a break.
 internal sealed class RouteStrip
 {
-    internal const int SampleLimit = 512;
+    // Cover a full 200 m diameter even at the 0.18 m slope spacing, with room for stair probes.
+    internal const int SampleLimit = 1280;
     private const float Step = .28f;
     private const int Sides = 36;
     private readonly Vector3[] centers = new Vector3[SampleLimit];
@@ -53,7 +54,7 @@ internal sealed class RouteStrip
 
         var start = origin;
         float reach = (range + 1) * (range + 1);
-        Sample(start, 0, ground);
+        if ((start - viewer).sqrMagnitude <= reach) Sample(start, 0, ground);
         for (int i = 0; i < plan.Count && Samples < SampleLimit; i++)
         {
             var end = plan.Points[i];
@@ -67,7 +68,7 @@ internal sealed class RouteStrip
             {
                 Flush();
                 Length += length;
-                Sample(end, Length, ground);
+                if ((end - viewer).sqrMagnitude <= reach) Sample(end, Length, ground);
                 start = end;
                 continue;
             }

@@ -137,7 +137,6 @@ internal sealed class NavigationWorldRoutes(Player player, Settings settings, Na
         if (!settings.SceneEnabled || !ready()) return;
         var owner = Player.Owner;
         var viewer = owner.transform.position;
-        float range = settings[Key.SceneDistance];
         ulong me = NavigationSampler.Id(owner.entity);
         var entities = Player.Entities;
         entities.Update(owner, settings.Discovery);
@@ -154,7 +153,6 @@ internal sealed class NavigationWorldRoutes(Player player, Settings settings, Na
                 continue;
             }
             var origin = actor.Anchor.position;
-            if ((origin - viewer).sqrMagnitude > range * range) { trace?.Draw("out-of-range"); continue; }
             var plan = pursuit.Active(actor.ActorId, me, out bool self, out _);
             if (plan == null) { trace?.Draw("no-plan"); continue; }
             if (plan.Count == 0) { trace?.Draw("empty-path"); continue; }

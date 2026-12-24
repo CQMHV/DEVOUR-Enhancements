@@ -115,7 +115,7 @@ internal static class WorldRouteTests
         Set(Key.SceneDistance, 5);
         activate(0);
         chase.target.Value = me;
-        check(Render() == null, "out-of-range boss cannot transmit an in-range tip to the scene");
+        check(Render() != null, "an out-of-range boss can have an in-range path");
         Set(Key.SceneDistance, 20);
         check(Render() != null, "route returns at own distance");
         player.Owner.gameUI.Open = true;
@@ -203,6 +203,13 @@ internal static class WorldRouteTests
         route.Build(default, plan, .08f, Slope, default, 20);
         check(route.Samples < 250 && route.Positions.Take(route.Vertices).Min(v => v.z) < -19 &&
             route.Positions.Take(route.Vertices).Max(v => v.z) < 22, "bound work on long crossing segments");
+        plan.Count = 1;
+        plan.Points[0] = new(0, 0, 200);
+        route.Build(new(0, 0, -200), plan, .08f, Slope, default, 100);
+        check(route.Vertices > 0 && route.Positions.Take(route.Vertices).Min(p => p.z) <= -100 &&
+            route.Positions.Take(route.Vertices).Max(p => p.z) >= 100, "both ends outside, full diameter covered");
+        route.Build(new(0, 0, 150), plan, .08f, Slope, default, 100);
+        check(route.Triangles == 0 && route.Samples == 0, "disjoint path requires no ground probes");
         plan.Count = BossPlan.Capacity;
         for (int i = 0; i < plan.Count; i++) plan.Points[i] = new(0, 0, (i % 2 == 0 ? -1 : 1) * 90);
         route.Build(default, plan, .2f, Slope, default, 100);
