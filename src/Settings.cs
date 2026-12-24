@@ -31,7 +31,6 @@ internal sealed partial class Settings : IDisposable
             {
                 int i = (int)option.Key;
                 var label = Text[option.Label];
-                if (option.Key is Key.Flight or Key.NoClip) continue;
                 if (option.Indicator)
                 {
                     string section = option.Page == 8 ? "SceneRoutes" : option.Page == 7 ? "Radar" : "Compass";
@@ -126,16 +125,25 @@ internal sealed partial class Settings : IDisposable
             return rule.Mode == Policy.Cap ? Math.Min(Personal(key), rule.Value.Value) : rule.Value.Value;
         }
     }
-    private bool flying, clipping;
-    internal void EndTravel() => flying = clipping = false;
-    internal static string TravelCaption(Key key) => Text.Get("option." + key);
+    internal bool Flying { get; private set; }
+    internal bool Clipping { get; private set; }
+    internal void EndTravel() => Flying = Clipping = false;
+
+    internal void SetFlight(bool on) => Flying = on && Flag(Key.AllowFlight) && Player.CanTravel;
+    internal void SetNoClip(bool on) => Clipping = on && Flag(Key.AllowNoClip) && Player.CanTravel;
+
+    private void EnforceTravelPermissions()
+    {
+        if (!Flag(Key.AllowFlight)) Flying = false;
+        if (!Flag(Key.AllowNoClip)) Clipping = false;
+    }
+
+    internal static string TravelCaption(bool fly) => Text.Get(fly ? "flight.active" : "noclip.active");
     internal void Flip(Key key) => Set(Option.All[(int)key], Flag(key) ? 0 : 1);
 
     private float Personal(Key key) => builtIns.Value(key) ?? Stored(key);
     private float Stored(Key key) => Option.All[(int)key] switch
     {
-        { Key: Key.Flight } => flying ? 1 : 0,
-        { Key: Key.NoClip } => clipping ? 1 : 0,
         { Key: Key.CalmHint } => (int)hint.Value,
         { Key: Key.SceneMode } => (int)routeMode.Value,
         { Highlight: true } => (int)modes[(int)key].Value,
@@ -179,10 +187,15 @@ internal sealed partial class Settings : IDisposable
     }
     public void Set(Option o, float value)
     {
-        if (HostLock(o.Key) || builtIns.TrySet(o.Key, value)) return;
-        if (o.Key == Key.Flight) flying = value >= .5f;
-        else if (o.Key == Key.NoClip) clipping = value >= .5f;
-        else if (o.Key == Key.CalmHint) hint.Value = (CalmHintMode)(int)o.Normalize(value);
+        if (HostLock(o.Key)) return;
+        if (o.Key is Key.AllowFlight or Key.AllowNoClip)
+        {
+            if (!builtIns.TrySet(o.Key, value)) flags[(int)o.Key].Value = value >= .5f;
+            EnforceTravelPermissions();
+            return;
+        }
+        if (builtIns.TrySet(o.Key, value)) return;
+        if (o.Key == Key.CalmHint) hint.Value = (CalmHintMode)(int)o.Normalize(value);
         else if (o.Key == Key.SceneMode) routeMode.Value = (RouteMode)(int)o.Normalize(value);
         else if (o.Highlight) modes[(int)o.Key].Value = (HighlightMode)(int)o.Normalize(value);
         else if (o.HudMode) indicators[(int)o.Key].Value = (IndicatorMode)(int)o.Normalize(value);
@@ -255,7 +268,15 @@ internal sealed partial class Settings : IDisposable
             page.AddSubpage(Text["page.flight"], child =>
             {
                 foreach (var option in Option.All)
-                    if (option.Travel) row(child, option);
+                {
+                    if (!option.Travel) continue;
+                    row(child, option);
+                    if (!personal || option.Key != Key.AllowNoClip) continue;
+                    child.AddToggle(Text["flight.start"], false, () => Flying, SetFlight);
+                    child.ConfigureLast(null, () => Flag(Key.AllowFlight) && Player.CanTravel, Text["state.disabled"]);
+                    child.AddToggle(Text["noclip.start"], false, () => Clipping, SetNoClip);
+                    child.ConfigureLast(null, () => Flag(Key.AllowNoClip) && Player.CanTravel, Text["state.disabled"]);
+                }
                 if (personal) child.AddAction(Text["flight.return"], Player.ReturnToSafety, () => "", () => Player.CanReturn);
             });
         });

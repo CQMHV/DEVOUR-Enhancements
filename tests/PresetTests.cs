@@ -156,9 +156,9 @@ internal static class PresetTests
             speed.Change(23);
             map.Change(8);
             policy.Advance();
-            settings.Flip(Key.Flight);
+            settings.Flip(Key.AllowFlight);
             selector.Advance();
-            check(!settings.Flag(Key.Flight) && settings.BossSpeed == 1.7f && settings[Key.Recharge] == 3,
+            check(!settings.Flag(Key.AllowFlight) && settings.BossSpeed == 1.7f && settings[Key.Recharge] == 3,
                 "switch clears temporary movement and recalls the entire profile");
             reset.Run();
             check(selector.Display() == "无害" && settings[Key.Recharge] == 2 && settings.BossSpeed == 1 &&

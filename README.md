@@ -84,7 +84,7 @@ Each profile automatically remembers all personal, environment and multiplayer s
 
 ### Flight and noclip
 
-Open **Movement settings → Flight and noclip** during desktop play. Both modes start off. F6 toggles flight with collisions. F7 toggles passage through walls while keeping normal gravity and vertical collision checks on foot. Enable both to pass through floors and ceilings. F8 returns to the last recorded clear ground position if it is still safe. When leaving noclip inside a solid, the mod checks nearby positions before trying earlier clear positions.
+Open **Movement settings → Flight and noclip** during desktop play. **Allow flight** and **Allow noclip** default to off and are saved and exported with the preset. When allowed, use **Start flying (F6)** or **Enable noclip (F7)** to toggle your own mode. Both modes start off each round. Host rules control permission only. Revoking permission ends the corresponding mode, and granting it again requires a manual start. F6 toggles flight with collisions. F7 toggles passage through walls while keeping normal gravity and vertical collision checks on foot. Enable both to pass through floors and ceilings. F8 returns to the last recorded clear ground position if it is still safe. When leaving noclip inside a solid, the mod checks nearby positions before trying earlier clear positions.
 
 Use movement keys to fly horizontally, Space to rise, Ctrl to descend and the sprint action to accelerate. Turn on **Fly along view direction** to include camera pitch. Flight speed uses the native walking baseline, independent of the four posture sliders. Flight and vertical multipliers range from 0.1× to 10× and default to 1×. Sprint ranges from 1× to 10× and defaults to 2×. All three use 0.1× steps.
 

@@ -237,7 +237,7 @@ internal static class RuleTests
             string valid = policies[property];
             string prefix = valid[..(valid.LastIndexOf('-') + 1)];
             byte[] payload = Convert.FromBase64String(valid[prefix.Length..]);
-            check(payload.Length == 6 + 2 * governed.Length && prefix.StartsWith("23-"), "current rule schema");
+            check(payload.Length == 6 + 2 * governed.Length && prefix.StartsWith("24-"), "current rule schema");
             foreach (var invalid in new[] { "invalid-" + valid[(valid.IndexOf('-') + 1)..], valid + "!", valid[..^4], prefix + "%%%" })
             {
                 policies[property] = invalid;

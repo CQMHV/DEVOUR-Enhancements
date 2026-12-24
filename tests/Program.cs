@@ -61,7 +61,7 @@ LocalizationApi.Publish("chinese");
 Check(config.Saves == 2 && mod.Title.Value == "辅助功能" && settings[Key.StandingSprint] == 2.5f &&
     sprint.Description.Description.Contains("直立奔跑倍率") && sprint.Description.AcceptableValues == rangeBefore,
     "change language without touching settings or limits");
-Check(config.Entries.Keys.Count(k => !k.Item1.StartsWith("Preset.")) == 303 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
+Check(config.Entries.Keys.Count(k => !k.Item1.StartsWith("Preset.")) == 305 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
     "all configurations described");
 Check(config.Entries[("Highlights", "HighlightDistance")].Description.Description == "高亮显示的最大距离，单位为米。",
     "distance description applies to both highlight modes");
@@ -335,7 +335,7 @@ Check(categories.All(o => settings.Mode(o.Key) == (o.Key == Key.Collectables ? H
 
 EntityTests.Run(settings, colors, Check);
 NavigationTests.Run(Check);
-TravelTests.Run(settings, Check);
+TravelTests.Run(settings, mod, Check);
 var owner = new NolanBehaviour();
 var entity = new Photon.Bolt.BoltEntity();
 var loader = new CharacterLoader { entity = entity, behaviour = owner };

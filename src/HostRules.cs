@@ -205,7 +205,11 @@ internal sealed partial class Settings
 
     private void Leave()
     {
-        remote = null;
+        if (remote != null)
+        {
+            remote = null;
+            EnforceTravelPermissions();
+        }
         HostChannel = -1;
         roomName = last = scope = null;
         nextPoll = retry = 0;
@@ -230,14 +234,19 @@ internal sealed partial class Settings
                 Leave();
                 roomName = room.Name;
                 master = id;
-                scope = "23-" + id + "-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(roomName)).AsSpan(0, 8)) + "-";
+                scope = "24-" + id + "-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(roomName)).AsSpan(0, 8)) + "-";
             }
             if (now < nextPoll) return;
             nextPoll = now + .25f;
             var owner = room.GetPlayer(master, false);
             if (owner == null || owner.IsInactive) { Leave(); return; }
             var marker = owner.CustomProperties?[Property]?.ToString();
-            if (!BoltNetwork.IsServer) { Receive(marker); return; }
+            if (!BoltNetwork.IsServer)
+            {
+                Receive(marker);
+                EnforceTravelPermissions();
+                return;
+            }
             string state = Snapshot();
             if (marker == state || (state == last && now < retry)) return;
             var properties = new Properties();

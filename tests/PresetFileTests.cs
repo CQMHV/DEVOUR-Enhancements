@@ -38,7 +38,8 @@ internal static class PresetFileTests
             var bytes = source.ExportValues();
             using var json = JsonDocument.Parse(bytes);
             var fields = json.RootElement.EnumerateObject().ToArray();
-            check(fields.Length == 133 && fields.All(f => f.Value.ValueKind is JsonValueKind.String or
+            check(fields.Length == 135 && json.RootElement.TryGetProperty("AllowFlight", out _) &&
+                json.RootElement.TryGetProperty("AllowNoClip", out _) && fields.All(f => f.Value.ValueKind is JsonValueKind.String or
                 JsonValueKind.Number or JsonValueKind.False or JsonValueKind.True) &&
                 fields.All(f => !f.Name.StartsWith("Host") && f.Name is not ("Flight" or "NoClip")),
                 "only persistent values " + selector.Display());

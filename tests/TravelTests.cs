@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using Devour.Enhancements;
+using Devour.ModSettingsMenu;
 using Opsive.UltimateCharacterController.Character;
 using Opsive.UltimateCharacterController.Character.Abilities;
 using UnityEngine;
@@ -7,7 +8,7 @@ using Controller = Opsive.UltimateCharacterController.Camera.CameraController;
 
 internal static class TravelTests
 {
-    public static void Run(Settings settings, Action<bool, string> check)
+    public static void Run(Settings settings, Mod mod, Action<bool, string> check)
     {
         var previous = Camera.main;
         var owner = new NolanBehaviour { gameUI = SupplyTests.Interface(), m_Survival = new() };
@@ -43,10 +44,38 @@ internal static class TravelTests
             check(motor.m_UseGravity && motor.m_StickToGround && motor.m_DetectHorizontalCollisions &&
                 motor.m_DetectVerticalCollisions && !Player.ApplyFlight(motor), "travel step restored");
         }
+        var page = mod.Pages[4].Items.OfType<SubpageSetting>().Single().Child;
+        var fly = page.Items.OfType<ToggleSetting>().Single(t => t.Label.Key == "flight.start");
+        var clip = page.Items.OfType<ToggleSetting>().Single(t => t.Label.Key == "noclip.start");
         Frame();
+        check(!fly.Editable && !clip.Editable, "start controls disabled without permission");
         Step(false, false, new(1, 1, 1));
         Frame(KeyCode.F6);
+        Frame(KeyCode.F7);
+        check(!settings.Flying && !settings.Clipping, "disabled permissions block both keys");
+        settings.Flip(Key.AllowFlight);
+        settings.Flip(Key.AllowNoClip);
+        Frame();
+        check(!settings.Flying && !settings.Clipping, "granting permissions never activates modes");
+        check(fly.Editable && clip.Editable, "allow switches unlock start controls");
+        var granted = settings.ExportValues();
+        fly.Advance();
+        clip.Advance();
+        check(settings.ExportValues().SequenceEqual(granted), "active modes excluded from exported settings");
+        Frame();
+        Step(true, true, default);
+        settings.Flip(Key.AllowFlight);
+        check(!settings.Flying && settings.Clipping, "independent flight revocation");
+        settings.Flip(Key.AllowNoClip);
+        settings.Flip(Key.AllowFlight);
+        settings.Flip(Key.AllowNoClip);
+        Frame();
+        check(!settings.Flying && !settings.Clipping, "restoring permission does not resume");
+        Frame(KeyCode.F6);
         Step(true, false, default);
+        fly.Advance();
+        check(!settings.Flying, "menu toggles off a keyboard-started flight");
+        fly.Advance();
         check(Player.CanReturn && !Player.AllowPosture(new Jump { m_CharacterLocomotion = motor }) &&
             Player.AllowPosture(new Jump { m_CharacterLocomotion = new() }), "local flight only");
         Step(true, false, new(0, .12f, 0), KeyCode.Space);
@@ -72,14 +101,14 @@ internal static class TravelTests
         var obstacle = new Collider();
         Physics.Solid = p => p.x == 0 ? obstacle : null;
         Frame(KeyCode.F8);
-        check(!motor.Destination.HasValue && settings.Flag(Key.Flight), "F8 rejects an obstructed return");
+        check(!motor.Destination.HasValue && settings.Flying, "F8 rejects an obstructed return");
         Physics.Solid = null;
         Physics.Floor = false;
         Frame(KeyCode.F8);
-        check(!motor.Destination.HasValue && settings.Flag(Key.Flight), "F8 rejects missing ground");
+        check(!motor.Destination.HasValue && settings.Flying, "F8 rejects missing ground");
         Physics.Floor = true;
         Frame(KeyCode.F8);
-        check(motor.Destination == default(Vector3) && !settings.Flag(Key.Flight) && !settings.Flag(Key.NoClip),
+        check(motor.Destination == default(Vector3) && !settings.Flying && !settings.Clipping,
             "F8 uses the last grounded location");
         motor.Grounded = true;
         Frame(KeyCode.F7);
@@ -93,23 +122,26 @@ internal static class TravelTests
         owner.Held = true;
         Step(false, false, new(1, 1, 1));
         Frame();
-        check(!settings.Flag(Key.Flight) && !Player.CanReturn, "grip clears travel");
+        check(!settings.Flying && !Player.CanReturn, "grip clears travel");
         owner.Held = false;
         Frame(KeyCode.F6);
         owner.m_Survival = new();
         Frame(KeyCode.F8);
-        check(!Player.CanReturn && !settings.Flag(Key.Flight) && motor.Destination?.x == 2.4f,
+        check(!Player.CanReturn && !settings.Flying && motor.Destination?.x == 2.4f,
             "scene transition discards the previous return point");
         Frame(KeyCode.F6);
         owner.crawlAbility.IsActive = true;
         Frame();
-        check(!settings.Flag(Key.Flight) && !Player.CanReturn, "downed cancels flight");
+        check(!settings.Flying && !Player.CanReturn, "downed cancels flight");
         owner.crawlAbility.IsActive = false;
         Frame(KeyCode.F6);
         entity.HasControl = false;
         Step(false, false, new(1, 1, 1));
         Frame();
-        check(!settings.Flag(Key.Flight) && !player.Owner, "control loss releases travel");
+        check(!settings.Flying && !player.Owner, "control loss releases travel");
+        check(settings.Flag(Key.AllowFlight) && settings.Flag(Key.AllowNoClip), "permissions survive travel");
+        settings.Flip(Key.AllowFlight);
+        settings.Flip(Key.AllowNoClip);
         player.Release();
         Camera.main = previous;
     }

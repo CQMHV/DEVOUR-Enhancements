@@ -22,6 +22,7 @@ internal sealed partial class Player
     private bool ReadingInput => Application.isFocused && Owner.gameUI && !Owner.gameUI.UIOpen() &&
         !Owner.gameUI.EmotesIsOpen() && !Owner.gameUI.isVoteActive && !Owner.emoteStateActive;
 
+    internal static bool CanTravel => active?.Controllable == true;
     internal static bool CanReturn => active?.groundedPoint != null && active.Controllable;
     internal static void ReturnToSafety()
     {
@@ -43,12 +44,12 @@ internal sealed partial class Player
         bool flyKey = Input.GetKeyDown(KeyCode.F6), wallKey = Input.GetKeyDown(KeyCode.F7);
         bool reset = Input.GetKeyDown(KeyCode.F8);
         if (!flight && !noClip && !groundedPoint.HasValue && !flyKey && !wallKey &&
-            !settings.Flag(Key.Flight) && !settings.Flag(Key.NoClip)) return;
+            !settings.Flying && !settings.Clipping) return;
         if (!Controllable) { EndTravel(); return; }
         match = Owner.m_Survival;
         bool input = ReadingInput;
-        if (input && flyKey) settings.Flip(Key.Flight);
-        if (input && wallKey) settings.Flip(Key.NoClip);
+        if (input && flyKey) settings.SetFlight(!settings.Flying);
+        if (input && wallKey) settings.SetNoClip(!settings.Clipping);
         if ((returning || reset && input) && groundedPoint is { } point)
         {
             returning = false;
@@ -60,7 +61,7 @@ internal sealed partial class Player
             }
         }
 
-        bool fly = settings.Flag(Key.Flight), clip = settings.Flag(Key.NoClip);
+        bool fly = settings.Flying, clip = settings.Clipping;
         var here = Owner.transform.position;
         bool clear = ClearAt(here);
         bool grounded = clear && motor.Grounded && HasFloor(here);
@@ -80,8 +81,8 @@ internal sealed partial class Player
             return;
         }
         if (!input) { travelHud.Clear(); return; }
-        string label = flight ? "↑ " + Settings.TravelCaption(Key.Flight) : "";
-        if (noClip) label += "  » " + Settings.TravelCaption(Key.NoClip);
+        string label = flight ? "↑ " + Settings.TravelCaption(true) : "";
+        if (noClip) label += "  » " + Settings.TravelCaption(false);
         travelHud.Show(Owner, label);
     }
 

@@ -10,7 +10,7 @@ internal enum Key
 {
     Brightness, Range, Angle, UV,
     StandingWalk, StandingSprint, Crouch, CrouchSprint, VentSpeed, VentSprint, CrawlSpeed, CrawlSprint, Air, Jump,
-    Flight, NoClip, FlySpeed, FlySprint, FlyVertical, FlyLook,
+    AllowFlight, AllowNoClip, FlySpeed, FlySprint, FlyVertical, FlyLook,
     Grain, Aberration, Depth, Distortion, Vignette, Bloom, RadialBlur, ShadowLift, HighlightCompression, LocalAdaptation, DetailProtection,
     Items, Keys, Collectables, Offerings, Teammates, Bosses, Minions, HighlightDistance,
     BossOutlineWidth, MinionOutlineWidth, TeammateOutlineWidth,
@@ -26,8 +26,8 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
 {
     private const int LastMode = (int)HighlightMode.ThroughWalls;
     public bool Progress => Key is >= Key.SelfProgress and <= Key.ObstacleProgress;
-    public bool Travel => Key is >= Key.Flight and <= Key.FlyLook;
-    public bool Toggle => Key is Key.Flight or Key.NoClip or Key.FlyLook or Key.NonInstantImmunity or Key.InstantImmunity or Key.SlowImmunity or Key.DropOnSwitch or Key.KeepInventory or Key.Rescue or Key.AllUnlockedPerks or Key.Compass or Key.Radar ||
+    public bool Travel => Key is >= Key.AllowFlight and <= Key.FlyLook;
+    public bool Toggle => Key is Key.AllowFlight or Key.AllowNoClip or Key.FlyLook or Key.NonInstantImmunity or Key.InstantImmunity or Key.SlowImmunity or Key.DropOnSwitch or Key.KeepInventory or Key.Rescue or Key.AllUnlockedPerks or Key.Compass or Key.Radar ||
         Progress || Pursuit || Key is >= Key.Grain and <= Key.RadialBlur or >= Key.ScenePursuitRoute and <= Key.ScenePulse;
     public bool Pursuit => Key is >= Key.RadarPursuitRoute and <= Key.RadarSearchPoint;
     public bool Indicator => Key >= Key.Compass;
@@ -90,7 +90,7 @@ internal record Option(Key Key, float Min = 0, float Max = 1, float Step = 1)
         new(Key.CrawlSprint, 1, 10, .1f),
         new(Key.Air, .1f, 5, .1f),
         new(Key.Jump, .1f, 10, .1f),
-        new(Key.Flight), new(Key.NoClip),
+        new(Key.AllowFlight), new(Key.AllowNoClip),
         new(Key.FlySpeed, .1f, 10, .1f), new(Key.FlySprint, 1, 10, .1f),
         new(Key.FlyVertical, .1f, 10, .1f), new(Key.FlyLook),
         new(Key.Grain),

@@ -90,7 +90,6 @@ internal sealed partial class Settings
         var data = new SortedDictionary<string, object>(StringComparer.Ordinal);
         foreach (var o in Option.All)
         {
-            if (o.Key is Key.Flight or Key.NoClip) continue;
             data.Add(o.Key.ToString(), o.Toggle ? Flag(o.Key) : MathF.Round(this[o.Key], 2));
         }
         bool guest = BoltNetwork.IsRunning && !BoltNetwork.IsSinglePlayer && !BoltNetwork.IsServer;

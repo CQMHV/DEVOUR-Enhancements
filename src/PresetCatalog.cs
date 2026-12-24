@@ -48,8 +48,6 @@ internal sealed partial class Settings
                         var rule = ReadRule(field.Value, value =>
                             option.Toggle ? (value.GetBoolean() ? 1 : 0) :
                             Number(value, option.Min, option.Max, option.Step), !option.Toggle);
-                        if (key is Key.Flight or Key.NoClip && (!rule.Locked || rule.Initial != 0))
-                            throw new InvalidDataException("Temporary movement can only be locked off.");
                         profile.Values.Add(key, rule);
                     }
                 }

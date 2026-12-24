@@ -82,7 +82,6 @@ internal sealed partial class Settings
                 var key = option.Key;
                 if (!profile.Values.TryGetValue(key, out var rule))
                 {
-                    if (key is Key.Flight or Key.NoClip) continue;
                     rule = PresetValue.Adjustable(option.Default);
                 }
                 slots[(int)key] = new Slot(storage, profile.Id, option, rule);
