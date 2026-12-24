@@ -200,10 +200,10 @@ internal sealed partial class Settings
 
         internal void Build(PageBuilder page)
         {
-            page.AddDynamicChoice(Text["preset.selection"], () => layers.Count,
-                i => i == 0 ? Text.Get("preset.custom") : layers[i].External
-                    ? layers[i].Profile.Label : Text.Get(layers[i].Profile.Label), 0, () => index, Select);
-            page.AddAction(Text["preset.reset"], ResetCurrent, () => "", () => true);
+            string Name(int i) => i == 0 ? Text.Get("preset.custom") : layers[i].External
+                ? layers[i].Profile.Label : Text.Get(layers[i].Profile.Label);
+            page.AddDynamicChoice(Text["preset.selection"], () => layers.Count, Name, 0, () => index, Select);
+            page.AddResetAction(Text["preset.reset"], () => Name(index), ResetCurrent);
         }
 
         private void ResetCurrent()

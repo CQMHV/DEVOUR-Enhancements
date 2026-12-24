@@ -25,7 +25,7 @@ Merge the `BepInEx` folder from each ZIP into the folder containing `DEVOUR.exe`
 
 1. Check the plugin subfolders under `BepInEx/plugins/` against the file list below.
 2. Start DEVOUR. Open **Options → Mod Settings → DEVOUR Enhancements** in the main menu or from Esc during a match.
-3. Choose a category. Changes are saved to `BepInEx/config/devour.enhancements.cfg`. **Reset** restores one row. To reset every editable setting, including multiplayer rules, go back to the Enhancements category list and select **Reset all mod settings**.
+3. Choose a category. Changes are saved to `BepInEx/config/devour.enhancements.cfg`. **Reset** restores one row. To reset every editable setting, including multiplayer rules, go back to the Enhancements category list and confirm **Reset all mod settings**.
 
 | Plugin | Files |
 | --- | --- |
@@ -80,7 +80,7 @@ UV recharge speed scales natural regeneration only. Battery pickups are unchange
 
 Each profile automatically remembers all personal, environment and multiplayer settings separately across restarts. Unspecified values start at the original mod defaults. Switching profiles ends temporary flight and noclip. Host rules always take priority while connected.
 
-**Reset current preset** restores every local setting in the selected profile to its initial value. It leaves the selection and other profiles unchanged. The reset next to an individual setting restores only that setting. Locked rows show **Locked by preset** or **Locked by host**.
+After confirmation, **Reset current preset** restores every local setting in the selected profile to its initial value. It leaves the selection and other profiles unchanged. The reset next to an individual setting restores only that setting. Locked rows show **Locked by preset** or **Locked by host**.
 
 ### Flight and noclip
 

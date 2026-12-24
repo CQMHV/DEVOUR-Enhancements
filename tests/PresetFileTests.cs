@@ -65,6 +65,7 @@ internal static class PresetFileTests
         for (int j = 0; j < 7; j++) selector.Advance();
         check(selector.Display() == "A" && source[Key.Jump] == 4, "sort by filename");
         selector.Advance();
+        check(Action("reset").ResetTarget() == "练习", "reset confirmation names external preset");
         check(selector.Display() == "练习" && source.RadarDots && source.MapRadius == 40 &&
             source.Position == Settings.Corner.BottomLeft && source[Key.Jump] == 2, "named profile");
         check(mod.Pages.Single(p => p.Title.Key == "rule.title").Items.OfType<ChoiceSetting>().Single(c => c.Visible).Editable, "independent room policy");

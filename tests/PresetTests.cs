@@ -24,6 +24,7 @@ internal static class PresetTests
             foreach (string label in new[] { "自定义", "无害", "简单", "普通", "困难", "梦魇", "终末" })
             {
                 check(selector.Display() == label, "built-in preset order " + label);
+                check(Row<ActionSetting>("reset").ResetTarget() == label, "confirm the displayed profile " + label);
                 selector.Advance();
             }
             check(selector.Display() == "自定义", "built-in preset cycle returns to custom");
