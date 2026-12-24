@@ -16,90 +16,102 @@ internal sealed partial class Settings : IDisposable
     private readonly ConfigEntry<IndicatorMode>[] indicators = new ConfigEntry<IndicatorMode>[Option.All.Length];
     private readonly ConfigEntry<CalmHintMode> hint;
     private readonly Dictionary<ShotKind, ConfigEntry<bool>> disabledShots = new();
-    internal bool Suppress(ShotKind shot) => disabledShots[shot].Value;
-    public Settings(ConfigFile config)
+    internal bool Suppress(ShotKind shot) => Local(disabledShots[shot]).Value;
+    public Settings(ConfigFile config) : this(config, Catalog) { }
+
+    internal Settings(ConfigFile config, BuiltIn[] catalog)
     {
         var entries = new List<(ConfigEntryBase, LocalizedText)>();
-        foreach (var option in Option.All)
+        bool auto = config.SaveOnConfigSet;
+        config.SaveOnConfigSet = false;
+        try
         {
-            int i = (int)option.Key;
-            var label = Text[option.Label];
-            if (option.Key is Key.Flight or Key.NoClip) continue;
-            if (option.Indicator)
+            builtIns = new BuiltIns(config, catalog, EndTravel);
+            foreach (var option in Option.All)
             {
-                string section = option.Page == 8 ? "SceneRoutes" : option.Page == 7 ? "Radar" : "Compass";
-                var name = option.Key.ToString();
-                if (option.Key == Key.SceneMode)
+                int i = (int)option.Key;
+                var label = Text[option.Label];
+                if (option.Key is Key.Flight or Key.NoClip) continue;
+                if (option.Indicator)
                 {
-                    routeMode = config.Bind(section, name, (RouteMode)option.Default, string.Empty);
-                    entries.Add((routeMode, label));
+                    string section = option.Page == 8 ? "SceneRoutes" : option.Page == 7 ? "Radar" : "Compass";
+                    var name = option.Key.ToString();
+                    if (option.Key == Key.SceneMode)
+                    {
+                        routeMode = config.Bind(section, name, (RouteMode)option.Default, string.Empty);
+                        entries.Add((routeMode, label));
+                    }
+                    else if (option.HudMode)
+                    {
+                        indicators[i] = config.Bind(section, name, (IndicatorMode)option.Default, string.Empty);
+                        entries.Add((indicators[i], Text.Bind("config.indicator", Text[option.ViewPage], label)));
+                    }
+                    else if (option.Toggle)
+                    {
+                        flags[i] = config.Bind(section, name, option.Default != 0, string.Empty);
+                        entries.Add((flags[i], label));
+                    }
+                    else
+                    {
+                        values[i] = config.Bind(section, name, option.Default, new ConfigDescription(string.Empty,
+                            new AcceptableValueRange<float>(option.Min, option.Max)));
+                        entries.Add((values[i], label));
+                    }
                 }
-                else if (option.HudMode)
+                else if (option.Key == Key.CalmHint)
                 {
-                    indicators[i] = config.Bind(section, name, (IndicatorMode)option.Default, string.Empty);
-                    entries.Add((indicators[i], Text.Bind("config.indicator", Text[option.ViewPage], label)));
+                    hint = config.Bind("Progress", option.Key.ToString(), CalmHintMode.Aim, string.Empty);
+                    entries.Add((hint, label));
+                }
+                else if (option.Highlight)
+                {
+                    modes[i] = config.Bind("Highlights", option.Key + "Mode", (HighlightMode)option.Default, string.Empty);
+                    entries.Add((modes[i], Text.Bind("config.highlightMode", label)));
+                }
+                else if (option.Progress || (option.Page == 5 || option.Travel) && option.Toggle)
+                {
+                    flags[i] = config.Bind(option.Travel ? "Movement" : option.Progress ? "Progress" : "Survival", option.Key.ToString(), option.Default != 0, string.Empty);
+                    entries.Add((flags[i], label));
                 }
                 else if (option.Toggle)
                 {
-                    flags[i] = config.Bind(section, name, option.Default != 0, string.Empty);
-                    entries.Add((flags[i], label));
+                    flags[i] = config.Bind("Effects", "Disable" + option.Key, false, string.Empty);
+                    entries.Add((flags[i], Text.Bind("config.disable", label)));
                 }
                 else
                 {
-                    values[i] = config.Bind(section, name, option.Default, new ConfigDescription(string.Empty,
-                        new AcceptableValueRange<float>(option.Min, option.Max)));
-                    entries.Add((values[i], label));
+                    values[i] = config.Bind(option.Page switch { 0 => "Flashlight", 1 => "Movement", 2 => "Effects", 5 => "Survival", _ => "Highlights" },
+                        option.Key.ToString(), option.Default, new ConfigDescription(string.Empty,
+                            new AcceptableValueRange<float>(option.Min, option.Max)));
+                    entries.Add((values[i], option switch
+                    {
+                        { Key: Key.HighlightDistance } => Text["config.distance"],
+                        { Key: Key.StandingSprint or Key.CrouchSprint or Key.VentSprint or Key.CrawlSprint or Key.Stack or Key.Slots or >= Key.ShadowLift and <= Key.DetailProtection } => label,
+                        { OutlineWidth: true } => Text.Bind("config.outlineWidth", label),
+                        _ => Text.Bind("config.multiplier", label)
+                    }));
                 }
+                builtIns.Bind(entries[^1].Item1);
             }
-            else if (option.Key == Key.CalmHint)
+            BindMatch(config, entries);
+            foreach (var shot in Enum.GetValues<ShotKind>())
             {
-                hint = config.Bind("Progress", option.Key.ToString(), CalmHintMode.Aim, string.Empty);
-                entries.Add((hint, label));
+                var entry = config.Bind("DisablePostProcessing", shot.ToString(), false, string.Empty);
+                disabledShots.Add(shot, entry);
+                entries.Add((entry, Text.Bind("config.disable", Text["shot." + shot])));
             }
-            else if (option.Highlight)
-            {
-                modes[i] = config.Bind("Highlights", option.Key + "Mode", (HighlightMode)option.Default, string.Empty);
-                entries.Add((modes[i], Text.Bind("config.highlightMode", label)));
-            }
-            else if (option.Progress || (option.Page == 5 || option.Travel) && option.Toggle)
-            {
-                flags[i] = config.Bind(option.Travel ? "Movement" : option.Progress ? "Progress" : "Survival", option.Key.ToString(), option.Default != 0, string.Empty);
-                entries.Add((flags[i], label));
-            }
-            else if (option.Toggle)
-            {
-                flags[i] = config.Bind("Effects", "Disable" + option.Key, false, string.Empty);
-                entries.Add((flags[i], Text.Bind("config.disable", label)));
-            }
-            else
-            {
-                values[i] = config.Bind(option.Page switch { 0 => "Flashlight", 1 => "Movement", 2 => "Effects", 5 => "Survival", _ => "Highlights" },
-                    option.Key.ToString(), option.Default, new ConfigDescription(string.Empty,
-                        new AcceptableValueRange<float>(option.Min, option.Max)));
-                entries.Add((values[i], option switch
-                {
-                    { Key: Key.HighlightDistance } => Text["config.distance"],
-                    { Key: Key.StandingSprint or Key.CrouchSprint or Key.VentSprint or Key.CrawlSprint or Key.Stack or Key.Slots or >= Key.ShadowLift and <= Key.DetailProtection } => label,
-                    { OutlineWidth: true } => Text.Bind("config.outlineWidth", label),
-                    _ => Text.Bind("config.multiplier", label)
-                }));
-            }
+            BindColors(config, entries);
+            CompassStyle = new ViewStyle(this, config, entries, "Compass");
+            RadarStyle = new ViewStyle(this, config, entries, "Radar");
+            BindRadar(config, entries);
+            BindPings(config, entries);
+            BindRoutes(config, entries);
+            BindRules(config, entries);
+            builtIns.BindExtras(config, entries);
+            entries.Add((builtIns.Selection, Text["preset.builtin"]));
+            entries.AddRange(builtIns.Descriptions());
         }
-        BindMatch(config, entries);
-        foreach (var shot in Enum.GetValues<ShotKind>())
-        {
-            var entry = config.Bind("DisablePostProcessing", shot.ToString(), false, string.Empty);
-            disabledShots.Add(shot, entry);
-            entries.Add((entry, Text.Bind("config.disable", Text["shot." + shot])));
-        }
-        BindColors(config, entries);
-        CompassStyle = new ViewStyle(config, entries, "Compass");
-        RadarStyle = new ViewStyle(config, entries, "Radar");
-        BindRadar(config, entries);
-        BindPings(config, entries);
-        BindRoutes(config, entries);
-        BindRules(config, entries);
-        presets = new Presets(config, entries.Select(e => e.Item1));
+        finally { config.SaveOnConfigSet = auto; }
         descriptions = ConfigDescriptions.Bind(entries.ToArray());
     }
 
@@ -120,7 +132,8 @@ internal sealed partial class Settings : IDisposable
     internal static string TravelCaption(Key key) => Text.Get("option." + key);
     internal void Flip(Key key) => Set(Option.All[(int)key], Flag(key) ? 0 : 1);
 
-    private float Personal(Key key) => Option.All[(int)key] switch
+    private float Personal(Key key) => builtIns.Value(key) ?? Stored(key);
+    private float Stored(Key key) => Option.All[(int)key] switch
     {
         { Key: Key.Flight } => flying ? 1 : 0,
         { Key: Key.NoClip } => clipping ? 1 : 0,
@@ -150,7 +163,7 @@ internal sealed partial class Settings : IDisposable
         get
         {
             foreach (var entry in disabledShots.Values)
-                if (entry.Value) return true;
+                if (Local(entry).Value) return true;
             for (var key = Key.Grain; key <= Key.RadialBlur; key++)
                 if (Flag(key)) return true;
             return false;
@@ -167,7 +180,7 @@ internal sealed partial class Settings : IDisposable
     }
     public void Set(Option o, float value)
     {
-        if (Locked(o.Key)) return;
+        if (HostLock(o.Key) || builtIns.TrySet(o.Key, value)) return;
         if (o.Key == Key.Flight) flying = value >= .5f;
         else if (o.Key == Key.NoClip) clipping = value >= .5f;
         else if (o.Key == Key.CalmHint) hint.Value = (CalmHintMode)(int)o.Normalize(value);
@@ -184,7 +197,7 @@ internal sealed partial class Settings : IDisposable
             AddCategories((title, build) => build(mod.AddPage(title)));
             AddEnvironment(mod.AddPage(Text["page.environment"]));
             AddRules(mod.AddPage(Text["rule.title"]));
-            presets.Build(mod.AddPage(Text["preset.title"]));
+            builtIns.Build(mod.AddPage(Text["preset.title"]));
         });
 
     // Both menus walk the same tree. A rule page replaces each personal
@@ -219,8 +232,7 @@ internal sealed partial class Settings : IDisposable
             if (personal) page.AddSubpage(Text["shot.page"], child =>
             {
                 foreach (var (shot, entry) in disabledShots)
-                    child.AddToggle(Text["shot." + shot], false, () => entry.Value, v => entry.Value = v,
-                        Text["state.disabled"], Text["state.default"]);
+                    builtIns.Toggle(child, entry, Text["shot." + shot], on: Text["state.disabled"], off: Text["state.default"]);
             });
         });
         add(Text["page.flashlight"], page => Rows(page, 0));
@@ -231,7 +243,7 @@ internal sealed partial class Settings : IDisposable
             page.AddSubpage(Text["page.radar"], child => AddRadar(child, row, personal));
             page.AddSubpage(Text["page.routes"], child => AddRoutes(child, row, personal));
             if (personal) page.AddSubpage(Text["page.pings"], AddPings);
-            if (personal) page.AddSubpage(Text["page.colors"], AddColors);
+            if (personal) AddColorPages(page);
         });
         add(Text["page.progress"], page => Rows(page, 4));
         add(Text["page.movement"], page =>
@@ -247,14 +259,47 @@ internal sealed partial class Settings : IDisposable
         add(Text["page.survival"], page =>
         {
             Rows(page, 5);
-            if (personal) page.AddToggle(Text["match.doors"], false, () => UnlockDoors, value => unlockDoors.Value = value);
+            if (personal) builtIns.Toggle(page, unlockDoors, Text["match.doors"]);
         });
     }
 
+    private bool HostLock(Key key) => Locked(key) || Capped(key) && builtIns.Editor(key) is { } rule &&
+        remote[(int)key].Value <= (rule.Min ?? Option.All[(int)key].Min);
+
     private void PersonalRow(PageBuilder page, Option o)
     {
-        AddValue(page, o, Text[o.Label], () => Capped(o.Key) ? Personal(o.Key) : this[o.Key], v => Set(o, v));
-        page.ConfigureLast(null, () => !Locked(o.Key), Text["rule.locked"]);
+        // A host lock can put the actual value outside the preset's slider range.
+        PresetValue Current() => HostLock(o.Key) ? null : builtIns.Editor(o.Key);
+        float Read() => Capped(o.Key) && Current() == null && !HostLock(o.Key) ? Personal(o.Key) : this[o.Key];
+        void Row(PresetValue editor, Option range, float? ceiling = null)
+        {
+            bool Visible()
+            {
+                if (Current() != editor) return false;
+                if (editor == null || editor.Locked || !(o.Highlight || o.HudMode || o.Key == Key.SceneMode)) return true;
+                float limit = Capped(o.Key) ? remote[(int)o.Key].Value.Value : o.Max;
+                return ceiling == (limit < (editor.Max ?? o.Max) ? limit : null);
+            }
+            void Change(float value)
+            {
+                if (Visible() && !HostLock(o.Key)) Set(o, value);
+            }
+            float? initial = editor == null ? null : Math.Min(editor.Initial, range.Max);
+            AddValue(page, range, Text[o.Label], Read, Change, initial);
+            page.ConfigureLast(builtIns.CanCover(o.Key) ? Visible : null,
+                () => Visible() && !HostLock(o.Key) && editor?.Locked != true,
+                editor?.Locked == true ? Text["preset.locked"] : Text["rule.locked"]);
+        }
+        Row(null, o);
+        foreach (var editor in builtIns.Editors(o.Key))
+        {
+            var range = editor.Range(o);
+            Row(editor, range);
+            // Keep the native choice cycle inside the intersection with the room cap.
+            if (!editor.Locked && (o.Highlight || o.HudMode || o.Key == Key.SceneMode))
+                for (float limit = range.Min + 1; limit < range.Max; limit++)
+                    Row(editor, range with { Max = limit }, limit);
+        }
         if (o.Cappable)
             page.AddReadout(Text["rule.capInfo"], () => LimitText(o), () => Capped(o.Key));
     }
@@ -285,30 +330,34 @@ internal sealed partial class Settings : IDisposable
         return Text.Get("rule.effective", Format(remote[(int)o.Key].Value.Value), Format(this[o.Key]));
     }
 
-    private static void AddValue(PageBuilder page, Option o, LocalizedText label, Func<float> read, Action<float> write)
+    private static void AddValue(PageBuilder page, Option o, LocalizedText label, Func<float> read,
+        Action<float> write, float? presetDefault = null)
     {
+        float initial = presetDefault ?? o.Default;
+        void Choice(params LocalizedText[] choices)
+        {
+            int first = (int)o.Min;
+            page.AddChoice(label, choices[first..((int)o.Max + 1)], (int)initial - first,
+                () => (int)read() - first, i => write(first + i));
+        }
         if (o.Key == Key.CalmHint)
-            page.AddChoice(label, new[] { Text["hint.off"], Text["hint.uv"], Text["hint.aim"] },
-                (int)o.Default, () => (int)read(), i => write(i));
+            Choice(Text["hint.off"], Text["hint.uv"], Text["hint.aim"]);
         else if (o.Key == Key.SceneMode)
-            page.AddChoice(label, new[] { Text["hint.off"], Text["route.visible"], Text["view.walls"] },
-                (int)o.Default, () => (int)read(), i => write(i));
+            Choice(Text["hint.off"], Text["route.visible"], Text["view.walls"]);
         else if (o.Highlight)
-            page.AddChoice(label, new[] { Text["state.default"], Text["state.visibleOnly"], Text["state.throughWalls"] },
-                (int)o.Default, () => (int)read(), i => write(i));
+            Choice(Text["state.default"], Text["state.visibleOnly"], Text["state.throughWalls"]);
         else if (o.HudMode)
-            page.AddChoice(label, new[] { Text["hint.off"], Text["view.screen"], Text["view.clear"], Text["view.walls"] },
-                (int)o.Default, () => (int)read(), i => write(i));
+            Choice(Text["hint.off"], Text["view.screen"], Text["view.clear"], Text["view.walls"]);
         else if (o.Toggle && (o.Indicator || o.Travel))
-            page.AddToggle(label, o.Default != 0, () => read() != 0, value => write(value ? 1 : 0));
+            page.AddToggle(label, initial != 0, () => read() != 0, value => write(value ? 1 : 0));
         else if (o.Toggle)
-            page.AddToggle(label, o.Default != 0, () => read() != 0, value => write(value ? 1 : 0),
+            page.AddToggle(label, initial != 0, () => read() != 0, value => write(value ? 1 : 0),
                 o.Progress || o.Page == 5 ? null : Text["state.disabled"], o.Progress || o.Page == 5 ? null : Text["state.default"]);
         else if (o.Distance || o.OutlineWidth)
-            page.AddSlider(label, o.Min, o.Max, o.Step, o.Default, read, write,
+            page.AddSlider(label, o.Min, o.Max, o.Step, initial, read, write,
                 o.Distance ? Text["unit.metres"] : null);
         else
-            page.AddFormattedSlider(label, o.Min, o.Max, o.Step, o.Default, read, write, v =>
+            page.AddFormattedSlider(label, o.Min, o.Max, o.Step, initial, read, write, v =>
             {
                 string value = o.Key switch
                 {

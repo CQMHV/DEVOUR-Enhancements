@@ -34,17 +34,28 @@ internal sealed partial class Settings
         }
     }
 
-    private Rgb ReadColor(Key key) => Rgb.TryParse(colors[key].Value, out var rgb) ? rgb : DefaultColor(key);
+    private Rgb ReadColor(Key key) => Rgb.TryParse(Local(colors[key]).Value, out var rgb) ? rgb : DefaultColor(key);
     internal Color Tint(Key key)
     {
         var rgb = ReadColor(key);
         return new Color(rgb.Red / 255f, rgb.Green / 255f, rgb.Blue / 255f, 1);
     }
 
-    private void AddColors(PageBuilder page)
+    private void AddColorPages(PageBuilder page)
     {
-        foreach (var key in Categories)
-            page.AddColor(Text["option." + key], DefaultColor(key), () => ReadColor(key),
-                value => colors[key].Value = value.ToString(), ColorSample.Outline | ColorSample.Marker);
+        // The color picker has no disabled state. Show readouts for the locked palette.
+        bool Locked() => builtIns.IsLocked(colors[Key.Bosses]);
+        page.AddSubpage(Text["page.colors"], child =>
+        {
+            foreach (var key in Categories)
+                child.AddColor(Text["option." + key], DefaultColor(key), () => ReadColor(key),
+                    value => { if (!builtIns.IsLocked(colors[key])) Local(colors[key]).Value = value.ToString(); },
+                    ColorSample.Outline | ColorSample.Marker);
+        }, () => !Locked());
+        page.AddSubpage(Text["page.colors"], child =>
+        {
+            foreach (var key in Categories)
+                child.AddReadout(Text["option." + key], () => $"{ReadColor(key)}  {Text.Get("preset.locked")}");
+        }, Locked);
     }
 }

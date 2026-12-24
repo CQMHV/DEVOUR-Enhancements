@@ -173,7 +173,7 @@ internal static class NavigationHudTests
             settings.CompassView.Range == 20 && settings.Discovery.Has(Key.Bosses), "compass without outlines");
         var page = mod.Pages.Single(p => p.Title.Key == "page.indicators").Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.compass").Child;
         var basic = page.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.basic").Child;
-        var threshold = basic.Items.OfType<SliderSetting>().Single();
+        var threshold = basic.Items.OfType<SliderSetting>().Single(s => s.Visible);
         check(threshold.Count == 45 && threshold.Tick == 19 && settings.CompassStyle.Height == 2.4f, "height default");
         for (int tick = 0; tick <= threshold.Count; tick++)
         {
@@ -182,9 +182,9 @@ internal static class NavigationHudTests
         }
         threshold.Reset();
         var danger = page.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.danger").Child;
-        var markRange = (SliderSetting)danger.Items.Single(s => s.Label.Key == "view.warningRange");
-        var dripRange = (SliderSetting)danger.Items.Single(s => s.Label.Key == "view.bloodRange");
-        check(danger.Items.Count == 2 && settings.WarningRange == 10 && settings.BloodRange == 5, "only thresholds");
+        var markRange = (SliderSetting)danger.Items.Single(s => s.Visible && s.Label.Key == "view.warningRange");
+        var dripRange = (SliderSetting)danger.Items.Single(s => s.Visible && s.Label.Key == "view.bloodRange");
+        check(danger.Items.Count(s => s.Visible) == 2 && settings.WarningRange == 10 && settings.BloodRange == 5, "only thresholds");
 
         GameObject Rect(string name) => new(name, typeof(RectTransform));
         var canvas = Rect("test canvas");
@@ -350,9 +350,9 @@ internal static class NavigationHudTests
         Set(Key.CompassBosses, 0);
         Tick();
         check(Icons().Count() == 3 && Graduations().Count() == 40, "disabled category removes marker and tick in same frame");
-        var ticks = basic.Items.OfType<ToggleSetting>().Single(s => s.Label.Key == "view.Ticks");
-        var degrees = basic.Items.OfType<ToggleSetting>().Single(s => s.Label.Key == "view.Degrees");
-        var directions = basic.Items.OfType<ToggleSetting>().Single(s => s.Label.Key == "view.Directions");
+        var ticks = basic.Items.OfType<ToggleSetting>().Single(s => s.Visible && s.Label.Key == "view.Ticks");
+        var degrees = basic.Items.OfType<ToggleSetting>().Single(s => s.Visible && s.Label.Key == "view.Degrees");
+        var directions = basic.Items.OfType<ToggleSetting>().Single(s => s.Visible && s.Label.Key == "view.Directions");
         bool HasLabel(string caption) => Active("Label").Any(o => o.GetComponent<Text>().text == caption);
         var bounds = (RectTransform)canvas.transform;
         bounds.sizeDelta = new(480, 270);
@@ -417,15 +417,15 @@ internal static class NavigationHudTests
             check(settings.RadarView.Mode(key) == (key == Key.Collectables ? IndicatorMode.Off : IndicatorMode.Unobstructed),
                 "radar category default " + key);
         var radar = mod.Pages.Single(p => p.Title.Key == "page.indicators").Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.radar").Child;
-        var mapRadius = radar.Items.OfType<SliderSetting>().Single(s => s.Label.Key == "radar.mapRadius");
+        var mapRadius = radar.Items.OfType<SliderSetting>().Single(s => s.Visible && s.Label.Key == "radar.mapRadius");
         var mapBasic = radar.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.basic").Child;
-        check(radar.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.danger").Child.Items.Count == 2,
+        check(radar.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.danger").Child.Items.Count(s => s.Visible) == 2,
             "radar shares the two alert thresholds");
-        var mapThreshold = (SliderSetting)mapBasic.Items.Single(s => s.Label.Key == "view.height");
+        var mapThreshold = (SliderSetting)mapBasic.Items.Single(s => s.Visible && s.Label.Key == "view.height");
         mapThreshold.Change(32);
         check(settings.CompassView.Height == 2.4f && settings.RadarView.Height == 3.7f, "independent height settings");
-        var north = (ChoiceSetting)mapBasic.Items.Single(s => s.Label.Key == "radar.orientation");
-        var corner = (ChoiceSetting)mapBasic.Items.Single(s => s.Label.Key == "radar.position");
+        var north = (ChoiceSetting)mapBasic.Items.Single(s => s.Visible && s.Label.Key == "radar.orientation");
+        var corner = (ChoiceSetting)mapBasic.Items.Single(s => s.Visible && s.Label.Key == "radar.position");
         player.Camera.transform.forward = new(1, 0, 0);
         boss.transform.position = new(5, 0, 0);
         minion.gameObject.SetActive(false);
@@ -437,7 +437,7 @@ internal static class NavigationHudTests
             MapIcons().First().rectTransform.anchoredPosition.x > 0 && MapIcons().First().rectTransform.anchoredPosition.y > 0 &&
             MapIcons().ElementAt(1).rectTransform.anchoredPosition.y - MapIcons().First().rectTransform.anchoredPosition.y == 25,
             "radar includes proximity alerts");
-        var dots = mapBasic.Items.OfType<ToggleSetting>().Single(s => s.Label.Key == "radar.dots");
+        var dots = mapBasic.Items.OfType<ToggleSetting>().Single(s => s.Visible && s.Label.Key == "radar.dots");
         check(!mapBasic.Items.Any(s => s.Label.Key is "view.Scale" or "view.Fade"),
             "radar has no distance styling toggles");
         var skullSprite = MapIcons().ElementAt(1).sprite;
@@ -513,8 +513,8 @@ internal static class NavigationHudTests
                     "compass and radar retain markers during " + state);
         }
         var pingPage = mod.Pages.Single(p => p.Title.Key == "page.indicators").Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.pings").Child;
-        ToggleSetting PingToggle(string key) => pingPage.Items.OfType<ToggleSetting>().Single(t => t.Label.Key == "ping." + key);
-        var pingDuration = pingPage.Items.OfType<SliderSetting>().Single(x => x.Label.Key == "ping.duration");
+        ToggleSetting PingToggle(string key) => pingPage.Items.OfType<ToggleSetting>().Single(t => t.Visible && t.Label.Key == "ping." + key);
+        var pingDuration = pingPage.Items.OfType<SliderSetting>().Single(x => x.Visible && x.Label.Key == "ping.duration");
         check(settings.PingDuration == 15 && pingDuration.Count == 120 && pingDuration.Display(14) == "15 s",
             "ping duration defaults and slider scale");
         pingDuration.Change(119);
@@ -610,14 +610,14 @@ internal static class NavigationHudTests
         check(backdrop.Length == 5 && backdrop.All(i => i.sprite && !i.raycastTarget) &&
             backdrop.Select(i => (int)MathF.Round(i.rectTransform.sizeDelta.x * NavigationBrush.Radius / 2))
                 .SequenceEqual([100, 100, 25, 50, 75]), "soft shade, calibrated rim and three measured arcs without a crosshair");
-        var rings = mapBasic.Items.OfType<ToggleSetting>().Single(s => s.Label.Key == "view.Rings");
+        var rings = mapBasic.Items.OfType<ToggleSetting>().Single(s => s.Visible && s.Label.Key == "view.Rings");
         rings.Advance();
         Tick();
         check(Backdrop().SequenceEqual(backdrop.Take(2)) && MapIcons().Count() == 6,
             "toggling measurement rings leaves the rim, player and target");
         rings.Reset();
         Set(Key.Compass, 0);
-        var zoom = mapBasic.Items.OfType<SliderSetting>().Single(s => s.Label.Key == "radar.scalePercent");
+        var zoom = mapBasic.Items.OfType<SliderSetting>().Single(s => s.Visible && s.Label.Key == "radar.scalePercent");
         check(zoom.Count == 45 && zoom.Display(0) == "25%" && zoom.Display(zoom.Count) == "250%" &&
             zoom.Display(zoom.Tick) == "100%", "radar size uses 5 percent increments with a 100 percent default");
         boss.transform.position = new(5, 4, 0);

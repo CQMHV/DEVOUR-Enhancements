@@ -4,7 +4,11 @@ Run the Release builds and tests in the [build guide](README.md#build-and-test).
 
 ## Presets
 
-Check all four combinations of the environment and multiplayer rule switches. Apply a full preset with one switch enabled and verify the other group stays unchanged. Save and share a personal preset as a guest while a rule is locked. Verify the file stores the local preference and the host limit remains active. Test renaming, refreshing, importing, exporting, switching and undoing. A malformed file must leave the saved library and current settings unchanged. Check labels in the desktop menu and verify the Exchange folder opens in Explorer.
+Check the order Custom, Harmless, Easy, Normal, Hard, Nightmare and End of Days. Switch languages while a profile is selected. Check that reset selects Custom and that the lobby difficulty stays unchanged. The offline suite injects two test profiles to check adjustable, clamped and locked settings, per-profile reloads, resets, host overrides, choice cycling under a host cap, hotkeys and profile isolation. Keep test profiles out of the shipped catalog.
+
+Cycle all six presets and check that the host forces Follow for each, then switch to Custom and verify the old policy returns. Test UV recharge against a timed baseline and verify that a battery pickup still adds the native amount. With a boss outside the world route radius, check both a crossing path and a path entirely outside the radius.
+
+Check that only the selector and Reset current preset remain. Edit personal settings, environment and individual room rules in two profiles. Restart and verify both profiles, including keys omitted from the preset definition. Reset one profile and verify the selection and other profiles remain intact.
 
 ## Flight and noclip
 

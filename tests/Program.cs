@@ -61,7 +61,7 @@ LocalizationApi.Publish("chinese");
 Check(config.Saves == 2 && mod.Title.Value == "辅助功能" && settings[Key.StandingSprint] == 2.5f &&
     sprint.Description.Description.Contains("直立奔跑倍率") && sprint.Description.AcceptableValues == rangeBefore,
     "change language without touching settings or limits");
-Check(config.Entries.Count == 302 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
+Check(config.Entries.Keys.Count(k => !k.Item1.StartsWith("Preset.")) == 303 && config.Entries.Values.All(c => !string.IsNullOrWhiteSpace(c.Description.Description)),
     "all configurations described");
 Check(config.Entries[("Highlights", "HighlightDistance")].Description.Description == "高亮显示的最大距离，单位为米。",
     "distance description applies to both highlight modes");
@@ -73,16 +73,17 @@ Check(config.Saves == 2 && sprint.Description.Description.Contains("Standing spr
 mod.Reset();
 Check(mod.Pages.Select(p => p.Title.Key).SequenceEqual(["page.effects", "page.flashlight", "page.indicators",
     "page.progress", "page.movement", "page.survival", "page.environment", "rule.title", "preset.title"]) &&
-    mod.Pages.Select(p => p.Items.Count).SequenceEqual([3, 6, 6, 6, 11, 11, 4, 7, 9]), "menu sections");
+    mod.Pages.Select(p => p.Items.Count(i => i.Visible)).SequenceEqual([3, 6, 6, 6, 11, 10, 4, 7, 2]), "menu sections");
 var environment = mod.Pages.Single(page => page.Title.Key == "page.environment");
 Check(environment.Title.Value == "Environment settings" &&
-    environment.Items.Select(row => row.Label.Key).SequenceEqual(new[] { "match.boss", "match.minion", "match.preventOfferingEscape", "match.freeOfferingPickup" }) &&
+    environment.Items.Where(row => row.Visible).Select(row => row.Label.Key).SequenceEqual(new[] { "match.boss", "match.minion", "match.preventOfferingEscape", "match.freeOfferingPickup" }) &&
     mod.Pages.Count(page => page.Title.Key == "rule.title") == 1, "environment and multiplayer rules are independent pages");
-MatchTests.Run(settings, (ToggleSetting)mod.Pages[5].Items.Last(), (SliderSetting)environment.Items[0],
-    (SliderSetting)environment.Items[1], (ToggleSetting)environment.Items[2], (ToggleSetting)environment.Items[3], Check);
+var environmentRows = environment.Items.Where(row => row.Visible).ToArray();
+MatchTests.Run(settings, (ToggleSetting)mod.Pages[5].Items.Last(row => row.Visible), (SliderSetting)environmentRows[0],
+    (SliderSetting)environmentRows[1], (ToggleSetting)environmentRows[2], (ToggleSetting)environmentRows[3], Check);
 var visuals = mod.Pages[0].Items.Cast<SubpageSetting>().Select(s => s.Child).ToArray();
 Check(visuals.Select(p => p.Title.Key).SequenceEqual(["page.tone", "page.individualEffects", "shot.page"]) &&
-    visuals.Select(p => p.Items.Count).SequenceEqual([4, 7, 7]) &&
+    visuals.Select(p => p.Items.Count(i => i.Visible)).SequenceEqual([4, 7, 7]) &&
     visuals[0].Items.All(s => s is SliderSetting) && visuals.Skip(1).All(p => p.Items.All(s => s is ToggleSetting)),
     "visual subpages group tone sliders, individual toggles and scenes");
 var outlines = ((SubpageSetting)mod.Pages.Single(p => p.Title.Key == "page.indicators").Items[0]).Child;
@@ -95,15 +96,15 @@ Page IndicatorPage(Option option)
     if (option.Pursuit) return page.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.pursuit").Child;
     return page;
 }
-var colors = ((SubpageSetting)mod.Pages.Single(p => p.Title.Key == "page.indicators").Items.Last()).Child;
+var colors = ((SubpageSetting)mod.Pages.Single(p => p.Title.Key == "page.indicators").Items.Last(i => i.Visible)).Child;
 var routePage = mod.Pages.Single(p => p.Title.Key == "page.indicators").Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.routes").Child;
-var routeWidth = (SliderSetting)routePage.Items.Single(o => o.Label.Key == "route.width");
-var routeOpacity = (SliderSetting)routePage.Items.Single(o => o.Label.Key == "route.opacity");
+var routeWidth = (SliderSetting)routePage.Items.Single(o => o.Visible && o.Label.Key == "route.width");
+var routeOpacity = (SliderSetting)routePage.Items.Single(o => o.Visible && o.Label.Key == "route.opacity");
 Check(routeWidth.Tick == 5 && routeWidth.Count == 17 && routeOpacity.Tick == 12 && routeOpacity.Count == 18,
     "scene width and opacity slider defaults");
 routeWidth.Change(17);
 routeOpacity.Change(0);
-var wanderOpacity = (SliderSetting)routePage.Items.Single(o => o.Label.Key == "route.wanderOpacity");
+var wanderOpacity = (SliderSetting)routePage.Items.Single(o => o.Visible && o.Label.Key == "route.wanderOpacity");
 Check(wanderOpacity.Tick == 6 && wanderOpacity.Count == 18 && settings.WanderOpacity == .4f, "independent patrol default");
 wanderOpacity.Change(18);
 Check(settings.WanderOpacity == 1 && settings.RouteOpacity == .1f, "patrol opacity can exceed chase opacity");
@@ -132,7 +133,7 @@ mod.Reset();
 foreach (var option in Option.All)
 {
     var item = (option.Travel ? mod.Pages[4].Items.OfType<SubpageSetting>().Single().Child : option.Indicator ? IndicatorPage(option) : option.Page == 3 ? outlines :
-        option.Page == 2 ? visuals[option.Toggle ? 1 : 0] : mod.Pages.Single(p => p.Title.Key == TestCategory.Title(option))).Items.Single(it => it.Label.Key == option.Label);
+        option.Page == 2 ? visuals[option.Toggle ? 1 : 0] : mod.Pages.Single(p => p.Title.Key == TestCategory.Title(option))).Items.Single(it => it.Visible && it.Label.Key == option.Label);
     LocalizationApi.Publish("english");
     var english = item.Label.Value;
     LocalizationApi.Publish("chinese");
@@ -266,7 +267,7 @@ foreach (var option in Option.All)
 }
 
 var progress = Option.All.Where(o => o.Progress).ToArray();
-Check(progress.Length == 5 && settings.AnyProgress && mod.Pages[3].Items.OfType<ToggleSetting>().Count() == 5,
+Check(progress.Length == 5 && settings.AnyProgress && mod.Pages[3].Items.OfType<ToggleSetting>().Count(i => i.Visible) == 5,
     "five independent progress toggles");
 for (int bits = 0; bits < 32; bits++)
 {
@@ -281,7 +282,7 @@ Check(Settings.Caption("risk") == "倒地风险" && Settings.Caption("held") == 
     Settings.Caption("burn") == "灼烧" && Settings.Caption("calm") == "镇静" &&
     Settings.Caption("break") == "破坏", "translated HUD labels");
 var categories = Option.All.Where(o => o.Highlight).ToArray();
-Check(categories.Length == 7 && outlines.Items.OfType<ChoiceSetting>().Count() == 7,
+Check(categories.Length == 7 && outlines.Items.OfType<ChoiceSetting>().Where(c => c.Visible).Count() == 7,
     "one choice per highlight category");
 foreach (var category in categories) settings.Set(category, (int)HighlightMode.GameDefault);
 var widths = new[] { Key.BossOutlineWidth, Key.MinionOutlineWidth, Key.TeammateOutlineWidth };
@@ -317,7 +318,7 @@ for (int combination = 0; combination < 2187; combination++)
     code = combination;
     for (int i = 0; i < categories.Length; i++)
     {
-        var choice = (ChoiceSetting)outlines.Items.OfType<ChoiceSetting>().ElementAt(i);
+        var choice = (ChoiceSetting)outlines.Items.OfType<ChoiceSetting>().Where(c => c.Visible).ElementAt(i);
         Check(choice.Display() == modeLabels[code % 3] && (int)settings.Mode(categories[i].Key) == code % 3,
             $"independent mode {combination}/{categories[i].Key}");
         code /= 3;
@@ -723,7 +724,7 @@ Set(Key.Bloom, 0);
 Set(Key.Grain, 0);
 {
     var scenePage = visuals[2];
-    var shots = scenePage.Items.Cast<ToggleSetting>().ToArray();
+    var shots = scenePage.Items.Where(row => row.Visible).Cast<ToggleSetting>().ToArray();
     var grade = new ColorGrading();
     fx[0].active = true;
     profile.settings = [.. fx, grade, nativeBlur];

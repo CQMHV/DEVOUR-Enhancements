@@ -16,7 +16,7 @@ internal static class ActorTests
         void Draw() => Camera.onPreCull.Invoke(camera);
         void End() => Camera.onPostRender.Invoke(camera);
         SliderSetting Slider(Key key) => (SliderSetting)Devour.ModSettingsMenu.SettingsMenu.Mods.Single()
-            .Pages.Single(p => p.Title.Key == "page.indicators").Items.OfType<Devour.ModSettingsMenu.SubpageSetting>().First().Child.Items.Single(item => item.Label.Key == "option." + key);
+            .Pages.Single(p => p.Title.Key == "page.indicators").Items.OfType<Devour.ModSettingsMenu.SubpageSetting>().First().Child.Items.Single(item => item.Visible && item.Label.Key == "option." + key);
         var scene = new List<Object>();
         BoltEntity Actor(MonoBehaviour behaviour)
         {

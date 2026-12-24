@@ -35,7 +35,7 @@ internal static class RuleTests
         guest.SupplyChannel = 5;
         check(guest.HasHostRules, "confirmed supply channel");
         var environment = mod.Pages.Single(page => page.Title.Key == "page.environment");
-        var pickup = (ToggleSetting)environment.Items.Single(item => item.Label.Key == "match.freeOfferingPickup");
+        var pickup = (ToggleSetting)environment.Items.Single(item => item.Visible && item.Label.Key == "match.freeOfferingPickup");
         Poll(true);
         pickup.Advance();
         Sync();
@@ -53,7 +53,7 @@ internal static class RuleTests
         var all = (ChoiceSetting)rows[0];
         LocalizationApi.Publish("chinese");
         check(environment.Title.Value == "环境设置" && rules.Title.Value == "联机规则" && all.Display() == "逐项设置", "rules page default");
-        var groups = rows.Skip(1).Cast<SubpageSetting>().ToArray();
+        var groups = rows.OfType<SubpageSetting>().ToArray();
         check(groups.Length == 6 && groups.All(g => g.Visible) &&
             groups.Select(g => g.Label.Key).SequenceEqual(mod.Pages.SkipLast(3).Select(p => p.Title.Key)),
             "rule links mirror the first six home pages in order");
@@ -143,16 +143,16 @@ internal static class RuleTests
             var guestMod = SettingsMenu.Mods.Single(m => m.Id == "guest.profile");
             var guestTop = guestMod.Pages.Single(p => p.Title.Key == "page.indicators").Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.compass").Child;
             var guestModes = guestTop.Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.entities").Child;
-            var distance = (SliderSetting)guestTop.Items.Single(s => s.Label.Key == "option.CompassDistance");
+            var distance = (SliderSetting)guestTop.Items.Single(s => s.Visible && s.Label.Key == "option.CompassDistance");
             var distanceLimit = guestTop.Items.OfType<ReadoutSetting>().Single();
             var bossRow = (ChoiceSetting)guestModes.Items[0];
-            var bossLimit = (ReadoutSetting)guestModes.Items[1];
+            var bossLimit = (ReadoutSetting)guestModes.Items.OfType<ReadoutSetting>().First();
             var distanceSetting = (ConfigEntry<float>)personal.Entries[("Compass", "CompassDistance")];
             var bossSetting = (ConfigEntry<IndicatorMode>)personal.Entries[("Compass", "CompassBosses")];
             void SetRule(Key ruleKey, Policy desired)
             {
                 var option = Option.All[(int)ruleKey];
-                var choice = RulePage(option).Items.OfType<ChoiceSetting>().Single(c => c.Label.Key == option.Label);
+                var choice = RulePage(option).Items.OfType<ChoiceSetting>().Single(c => c.Visible && c.Label.Key == option.Label);
                 for (int step = 0; step < (int)desired; step++) choice.Advance();
             }
             distance.Change(9);
@@ -168,6 +168,29 @@ internal static class RuleTests
             check(guest.CompassView.Range == 20 && guest.CompassView.Mode(Key.Bosses) == IndicatorMode.Unobstructed &&
                 distanceSetting.Value == 50 && bossSetting.Value == IndicatorMode.ThroughWalls,
                 "room cap leaves configuration alone");
+            using (var limited = new Settings(new ConfigFile(),
+                [new("Test", "page.compass", new Dictionary<Key, Settings.PresetValue>
+                {
+                    [Key.CompassBosses] = Settings.PresetValue.Clamped(3, 1, 3),
+                    [Key.CompassDistance] = Settings.PresetValue.Clamped(50, 30, 60)
+                })]))
+            using (limited.Register("guest.cap"))
+            {
+                var menu = SettingsMenu.Mods.Single(m => m.Id == "guest.cap");
+                menu.Pages.Last().Items.OfType<ChoiceSetting>().Single().Advance();
+                limited.PollRules(time++);
+                var view = Sub(Sub(menu.Pages[2], "page.compass"), "page.entities");
+                var mode = view.Items.OfType<ChoiceSetting>().Single(s => s.Visible && s.Label.Key == "option.Bosses");
+                check(mode.Editable && mode.Display() == "全向无遮挡", "preset choice displays effective host cap");
+                mode.Advance();
+                check(mode.Display() == "视野内可见", "preset choice wraps at host cap");
+                mode.Advance();
+                check(mode.Display() == "全向无遮挡", "preset choice retains its lower limit");
+                var range = Sub(menu.Pages[2], "page.compass").Items.OfType<SliderSetting>().Single(s =>
+                    s.Visible && s.Label.Key == "option.CompassDistance");
+                check(!range.Editable && range.Display(range.Tick) == "20 米" && range.Locked.Value == "被房主锁定",
+                    "host cap below preset minimum displays the true value");
+            }
             bossRow.Advance();
             check(guest.CompassView.Mode(Key.Bosses) == IndicatorMode.Off, "off is allowed");
             bossRow.Advance();
@@ -179,14 +202,14 @@ internal static class RuleTests
             bossRow.Advance();
             bossRow.Advance();
             string snapshot = policies[property];
-            var colorPage = mod.Pages.Single(p => p.Title.Key == "page.indicators").Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.colors").Child;
+            var colorPage = mod.Pages.Single(p => p.Title.Key == "page.indicators").Items.OfType<SubpageSetting>().Single(s => s.Visible && s.Label.Key == "page.colors").Child;
             var color = (ColorSetting)colorPage.Items[0];
             color.Save(new(10, 20, 30));
             host.RadarStyle.Threshold.Value = .8f;
             var routes = mod.Pages.Single(p => p.Title.Key == "page.indicators").Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.routes").Child;
-            ((SliderSetting)routes.Items.Single(s => s.Label.Key == "route.width")).Change(17);
-            ((SliderSetting)routes.Items.Single(s => s.Label.Key == "route.opacity")).Change(0);
-            ((SliderSetting)routes.Items.Single(s => s.Label.Key == "route.wanderOpacity")).Change(18);
+            ((SliderSetting)routes.Items.Single(s => s.Visible && s.Label.Key == "route.width")).Change(17);
+            ((SliderSetting)routes.Items.Single(s => s.Visible && s.Label.Key == "route.opacity")).Change(0);
+            ((SliderSetting)routes.Items.Single(s => s.Visible && s.Label.Key == "route.wanderOpacity")).Change(18);
             Sync();
             check(policies[property] == snapshot && guest.Tint(Key.Bosses) != host.Tint(Key.Bosses) &&
                 guest.RadarStyle.Height == 2.4f && client.Sent.Count == 0 && host.RouteWidth == .2f &&
@@ -214,7 +237,7 @@ internal static class RuleTests
             string valid = policies[property];
             string prefix = valid[..(valid.LastIndexOf('-') + 1)];
             byte[] payload = Convert.FromBase64String(valid[prefix.Length..]);
-            check(payload.Length == 6 + 2 * governed.Length && prefix.StartsWith("22-"), "current rule schema");
+            check(payload.Length == 6 + 2 * governed.Length && prefix.StartsWith("23-"), "current rule schema");
             foreach (var invalid in new[] { "invalid-" + valid[(valid.IndexOf('-') + 1)..], valid + "!", valid[..^4], prefix + "%%%" })
             {
                 policies[property] = invalid;
@@ -265,11 +288,62 @@ internal static class RuleTests
         all.Advance();
         check(all.Display() == "全部禁用", "disable all label");
         Sync();
+        using (var overlay = new Settings(new ConfigFile(),
+            [new("Test", "page.movement", new Dictionary<Key, Settings.PresetValue>
+            {
+                [Key.StandingWalk] = Settings.PresetValue.Fixed(2),
+                [Key.Jump] = Settings.PresetValue.Clamped(3, 2, 4)
+            })]))
+        using (overlay.Register("guest.overlay"))
+        {
+            var menu = SettingsMenu.Mods.Single(m => m.Id == "guest.overlay");
+            var selection = menu.Pages.Last().Items.OfType<ChoiceSetting>().Single();
+            selection.Advance();
+            SliderSetting Active(Key k) => menu.Pages[4].Items.OfType<SliderSetting>().Single(s =>
+                s.Visible && s.Label.Key == "option." + k);
+            overlay.PollRules(time++);
+            foreach (var k in new[] { Key.StandingWalk, Key.Jump })
+            {
+                var effective = Active(k);
+                check(!effective.Editable && effective.Locked.Value == "被房主锁定" &&
+                    effective.Display(effective.Tick) == "1×（原版）", "host overrides preset value, limits and lock reason");
+                effective.Change(4);
+            }
+            BoltNetwork.IsRunning = false;
+            overlay.PollRules(time++);
+            check(Active(Key.StandingWalk).Locked.Value == "被预设锁定" && !Active(Key.StandingWalk).Editable &&
+                Active(Key.Jump).Editable && overlay[Key.Jump] == 3 && overlay[Key.StandingWalk] == 2,
+                "leaving room restores preset-specific controls");
+            BoltNetwork.IsRunning = true;
+        }
         check(host.Allowed(Key.Stack, 21) == 1 && host.Allowed(Key.Rescue, 1) == 0, "server enforces disabled");
         check(rows.Count(r => r.Visible) == 1 && !guest.AnyProgress && !guest.AnyItems && !guest.AnyActors &&
             !guest.CompassView.Enabled && !guest.RadarView.Enabled && !guest.SceneEnabled &&
             !guest.AnyEffects && !guest.AnyLight && guest[Key.StandingSprint] == 2 && guest[Key.StandingWalk] == 1 && guest[Key.VentSpeed] == 1 && guest[Key.CrawlSpeed] == 1, "all disabled");
         check(Option.All.Where(o => o.OutlineWidth).All(o => guest[o.Key] == o.Max), "disable all preserves local widths");
+        var profile = mod.Pages.Last().Items.OfType<ChoiceSetting>().Single();
+        profile.Advance();
+        Sync();
+        var forced = rows.Single(r => r.Visible);
+        check(!forced.Editable && forced.Locked.Value == "被预设锁定" &&
+            ((ChoiceSetting)forced).Display() == "跟随房主" && guest[Key.Slots] == 2 && guest[Key.Recharge] == 2 &&
+            host.Allowed(Key.Stack, 12) == 3, "Harmless enforces host values on the server and guest");
+        profile.Advance();
+        Sync();
+        check(!rows.Single(r => r.Visible).Editable && guest[Key.Stack] == 9 && guest[Key.Slots] == 9 &&
+            guest[Key.Drain] == .25f && guest[Key.Recharge] == 3 && guest[Key.InstantImmunity] == 0 &&
+            host.Allowed(Key.Stack, 12) == 9, "Easy host enforces follow and transmits effective values");
+        for (int i = 0; i < 4; i++)
+        {
+            profile.Advance();
+            Sync();
+            check(!rows.Single(r => r.Visible).Editable && guest[Key.Recharge] == host[Key.Recharge] &&
+                guest[Key.Jump] == host[Key.Jump] && guest[Key.Slots] == host[Key.Slots] &&
+                host.Allowed(Key.Stack, 12) == host[Key.Stack], "follow host " + profile.Display());
+        }
+        profile.Reset();
+        Sync();
+        check(all.Display() == "全部禁用" && guest[Key.Slots] == 0, "profile leaves custom rules untouched");
         var props = room.Players[1].CustomProperties;
         string key = props.Keys.Single();
         string raw = props[key];

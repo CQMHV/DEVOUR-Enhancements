@@ -20,6 +20,7 @@ internal sealed partial class Settings
     private readonly ConfigEntry<Policy>[] policies = new ConfigEntry<Policy>[Option.All.Length];
     private readonly ConfigEntry<float>[] fixedValues = new ConfigEntry<float>[Option.All.Length];
     private ConfigEntry<RoomPolicy> overall;
+    private RoomPolicy LocalPolicy => builtIns.ForcesFollow ? RoomPolicy.Follow : Local(overall).Value;
     private readonly record struct Rule(Policy Mode, float? Value);
     private Rule[] remote;
     private bool hostFreeOfferingPickup;
@@ -51,12 +52,12 @@ internal sealed partial class Settings
         int i = (int)key;
         var option = Option.All[i];
         if (!option.HasRule) return option.Normalize(requested);
-        return Resolve(overall.Value, policies[i].Value) switch
+        return Resolve(LocalPolicy, Local(policies[i]).Value) switch
         {
             Policy.Disabled => option.DisabledValue,
-            Policy.Fixed => option.Normalize(fixedValues[i].Value),
+            Policy.Fixed => option.Normalize(Local(fixedValues[i]).Value),
             Policy.Follow => Personal(key),
-            Policy.Cap when option.Cappable => Math.Min(option.Normalize(requested), option.Normalize(fixedValues[i].Value)),
+            Policy.Cap when option.Cappable => Math.Min(option.Normalize(requested), option.Normalize(Local(fixedValues[i]).Value)),
             _ => option.Normalize(requested)
         };
     }
@@ -97,35 +98,39 @@ internal sealed partial class Settings
         var off = Text["rule.off"];
         var follow = Text["rule.follow"];
         var locked = Text["rule.locked"];
-        bool Editable() => remote == null;
-        RoomPolicy All() => remote == null ? overall.Value : receivedOverall;
+        bool Editable() => remote == null && !builtIns.ForcesFollow;
+        RoomPolicy All() => remote == null ? LocalPolicy : receivedOverall;
         bool Individual() => All() == RoomPolicy.Individual;
         var order = new[] { RoomPolicy.Individual, RoomPolicy.Free, RoomPolicy.Follow, RoomPolicy.Disabled };
         page.AddChoice(Text["rule.all"], new[] { Text["rule.individual"], free, follow, Text["rule.offAll"] }, 0,
-            () => Array.IndexOf(order, All()), i => { if (Editable()) overall.Value = order[i]; });
-        page.ConfigureLast(null, Editable, locked);
+            () => Array.IndexOf(order, All()), i => { if (Editable()) Local(overall).Value = order[i]; });
+        bool PresetLocked() => remote == null && builtIns.ForcesFollow;
+        page.ConfigureLast(() => !PresetLocked(), Editable, locked);
+        page.AddChoice(Text["rule.all"], new[] { Text["rule.individual"], free, follow, Text["rule.offAll"] }, 2,
+            () => Array.IndexOf(order, All()), _ => { });
+        page.ConfigureLast(PresetLocked, () => false, Text["preset.locked"]);
         AddCategories((title, build) => page.AddSubpage(title, build, Individual), AddRule);
 
         void AddRule(PageBuilder child, Option o)
         {
             int i = (int)o.Key;
             var label = Text[o.Label];
-            Policy ModeForRow() => remote?[i].Mode ?? policies[i].Value;
+            Policy ModeForRow() => remote?[i].Mode ?? Local(policies[i]).Value;
             LocalizedText[] choices = o.Cappable
                 ? [free, off, follow, Text["rule.fixed"], Text["rule.cap"]]
                 : [free, off, follow, Text["rule.fixed"]];
             child.AddChoice(label, choices,
                 (int)DefaultPolicy, () => (int)ModeForRow(),
-                index => { if (Editable()) policies[i].Value = (Policy)index; });
+                index => { if (Editable()) Local(policies[i]).Value = (Policy)index; });
             child.ConfigureLast(null, Editable, locked);
-            AddValue(child, o, Text.Bind("rule.value", label), () => remote?[i].Value ?? o.Normalize(fixedValues[i].Value),
-                v => { if (Editable()) fixedValues[i].Value = o.Normalize(v); });
+            AddValue(child, o, Text.Bind("rule.value", label), () => remote?[i].Value ?? o.Normalize(Local(fixedValues[i]).Value),
+                v => { if (Editable()) Local(fixedValues[i]).Value = o.Normalize(v); });
             child.ConfigureLast(() => ModeForRow() == Policy.Fixed, Editable, locked);
             if (o.Cappable)
             {
                 AddValue(child, o, Text.Bind("rule.limit", label),
-                    () => remote?[i].Value ?? o.Normalize(fixedValues[i].Value),
-                    v => { if (Editable()) fixedValues[i].Value = o.Normalize(v); });
+                    () => remote?[i].Value ?? o.Normalize(Local(fixedValues[i]).Value),
+                    v => { if (Editable()) Local(fixedValues[i]).Value = o.Normalize(v); });
                 child.ConfigureLast(() => ModeForRow() == Policy.Cap, Editable, locked);
             }
         }
@@ -143,18 +148,18 @@ internal sealed partial class Settings
     private string Snapshot()
     {
         byte[] data = new byte[6 + 2 * RuleOptions.Length];
-        data[0] = (byte)overall.Value;
-        data[^5] = (byte)(freeOfferingPickup.Value ? 1 : 0);
+        data[0] = (byte)LocalPolicy;
+        data[^5] = (byte)(Local(freeOfferingPickup).Value ? 1 : 0);
         BitConverter.TryWriteBytes(data.AsSpan(data.Length - 4), SupplyChannel);
         int offset = 1;
         foreach (var o in RuleOptions)
         {
             int i = (int)o.Key;
-            var mode = Resolve(overall.Value, policies[i].Value);
+            var mode = Resolve(LocalPolicy, Local(policies[i]).Value);
             data[offset] = (byte)mode;
             if (mode is Policy.Follow or Policy.Fixed or Policy.Cap)
             {
-                float v = mode == Policy.Follow ? Personal(o.Key) : o.Normalize(fixedValues[i].Value);
+                float v = mode == Policy.Follow ? Personal(o.Key) : o.Normalize(Local(fixedValues[i]).Value);
                 data[offset + 1] = checked((byte)MathF.Round((v - o.Min) / o.Step));
             }
             offset += 2;
@@ -225,7 +230,7 @@ internal sealed partial class Settings
                 Leave();
                 roomName = room.Name;
                 master = id;
-                scope = "22-" + id + "-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(roomName)).AsSpan(0, 8)) + "-";
+                scope = "23-" + id + "-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(roomName)).AsSpan(0, 8)) + "-";
             }
             if (now < nextPoll) return;
             nextPoll = now + .25f;

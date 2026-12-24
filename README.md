@@ -46,7 +46,7 @@ Missing a dependency prevents the plugin from loading. The settings follow the g
 | Movement settings | Separate movement and sprint multipliers for standing, crouching, vents and downed crawling, plus air control, jump force, flight and noclip |
 | Survival | All unlocked perks, non-instant damage immunity, instant knockout immunity, slowdown immunity, stack limit, backpack slots, inventory retention, co-op self-revive and keyless doors |
 | Environment settings | Boss and minion movement speeds, preventing ritual animals from fleeing, picking up offerings without bait |
-| Presets | Save, apply, undo, import and export Enhancements settings |
+| Presets | Switch profiles and restore the current profile’s defaults |
 
 Each sprint multiplier ranges from 1× to 10× in 0.1× steps and applies to the corresponding movement speed. Standing sprint uses the native sprint action and defaults to 2× including the game’s boost. Hold the mapped sprint button while crouching, moving through vents or crawling when downed. These three multipliers default to 1× for unchanged speed. Downed movement takes priority over vents, then crouching and standing. Purgatory ignores crawl and vent flags. The plugin scales acceleration during each motor calculation. Collisions, inertia and network corrections still affect speed. Light adjustments apply during local camera rendering. UV brightness leaves range and battery use unchanged. **UV drain** separately ranges from no drain to 2× and never replenishes spent energy.
 
@@ -54,12 +54,17 @@ Under **Visual effects → Post-processing by scene**, disable the game's volume
 
 ### Presets
 
-Open **Mod Settings → DEVOUR Enhancements → Presets**. Personal settings are always included. **Include environment settings** and **Include multiplayer rules** are independent switches, both off by default. Each controls saving, applying and exporting. Guests can only apply, save and export personal values. Host restrictions stay in effect. Temporary flight and noclip states are excluded.
+**Built-in preset** cycles through Custom (default), Harmless, Easy, Normal, Hard, Nightmare and End of Days. These labels belong to Enhancements and do not change the difficulty of the game session. Each preset defines 135 settings. A one-sided limit keeps the original control bound on the other side. End of Days locks every setting. Custom leaves controls editable within multiplayer rules and game state restrictions.
 
-1. Select **Save current** to create a timestamped preset. Browse with the arrows and select **Apply**. **Undo** restores the settings affected by the last application once during this session.
-2. To share a saved preset, select it, choose **Export**, then **Open folder** and share the JSON file. Duplicate names create separate copies.
-3. To receive a preset, put its JSON file in that folder, select **Refresh**, choose the file and select **Import**. Import preserves every group without applying changes. **Apply** changes only groups present in the preset and selected in the menu. Use matching builds.
-4. Saved files live in `BepInEx/config/Devour.Enhancements/Presets/`. **Open folder** opens the `Exchange/` subfolder for imports and exports. Go up one level to rename a local preset, keep its `.json` extension and refresh the list.
+Harmless locks progress settings, flight and noclip, all three immunities, stack size and backpack capacity. When the host selects any built-in preset, governed settings follow the host. Switching back to Custom restores personal preferences and the previous room rules.
+
+Easy locks UV drain at 0.25×, recharge at 3×, and disables instant-kill immunity, flight and noclip. Stacks and backpack slots default to 9 and cannot exceed 9. Boss speed starts at 0.4× (0.4–0.8×), and minion speed at 0.6× (0.4–1×). Select Easy and use **Reset current preset** to replace previously saved Easy settings with these defaults.
+
+UV recharge speed scales natural regeneration only. Battery pickups are unchanged. Custom defaults to 1× (0.1×–3×). Harmless defaults to 2× recharge (0.5×–3×) and 0.5× drain (0.1×–2×). Use matching builds for multiplayer with this new setting.
+
+Each profile automatically remembers all personal, environment and multiplayer settings separately across restarts. Unspecified values start at the original mod defaults. Switching profiles ends temporary flight and noclip. Host rules always take priority while connected.
+
+**Reset current preset** restores every local setting in the selected profile to its initial value. It leaves the selection and other profiles unchanged. The reset next to an individual setting restores only that setting. Locked rows show **Locked by preset** or **Locked by host**.
 
 ### Flight and noclip
 
@@ -127,7 +132,7 @@ Solo and host play read the current AI task. In multiplayer, guests need a host 
 
 #### World routes
 
-Open **Entity indicators → World routes** and choose a display mode. The default is **Off**. **Visible only** draws the parts of the route visible in the camera's depth buffer. **Through walls** also reveals segments behind walls and floors. This works independently of highlights, the compass and radar. Only bosses inside the selected range qualify, and the line ends at the range boundary.
+Open **Entity indicators → World routes** and choose a display mode. The default is **Off**. **Visible only** draws the parts of the route visible in the camera's depth buffer. **Through walls** also reveals segments behind walls and floors. This works independently of highlights, the compass and radar. Each segment is clipped to the range around the player. A boss outside the radius can still have a visible path inside it.
 
 | Boss action | Ground marker | Arrow spacing |
 | --- | --- | --- |
@@ -205,7 +210,7 @@ Configure **Multiplayer rules → All settings** before hosting. Choose **Per se
 
 For example, a 50 m Through walls preference limited to 20 m and Clear line of sight becomes 20 m and Clear line of sight. A 10 m Visible on screen preference stays unchanged. The guest sees their personal selection, room limit and effective value. Colors, outline widths, radar orientation and size, route width, opacity and height thresholds stay local.
 
-Use the same Enhancements build on both ends for room rules. This build changes the formats for room rules, inventory, self-revive, progress, routes and pings. The host advertises rules through Photon player properties. Under **Entity indicators**, open the compass, radar or world route group to set pursuit rules. Ordinary marker positions come from the local scene. The optional boss path data is described under [Boss pursuit](#boss-pursuit). Locked settings show **Host**. Joining a room leaves personal configuration intact. Leaving the room or lifting a restriction restores the guest's values. Movement still travels through the game's normal synchronization. Test solo first and agree on settings with your group.
+Use the same Enhancements build on both ends for room rules. This build changes the formats for room rules, inventory, self-revive, progress, routes and pings. The host advertises rules through Photon player properties. Under **Entity indicators**, open the compass, radar or world route group to set pursuit rules. Ordinary marker positions come from the local scene. The optional boss path data is described under [Boss pursuit](#boss-pursuit). Locked settings show **Locked by host**. Joining a room leaves personal configuration intact. Leaving the room or lifting a restriction restores the guest's values. Movement still travels through the game's normal synchronization. Test solo first and agree on settings with your group.
 
 ## Build and test
 

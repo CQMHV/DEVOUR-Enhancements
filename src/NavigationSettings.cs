@@ -18,8 +18,12 @@ internal sealed partial class Settings
         private readonly ConfigEntry<bool>[] toggles = new ConfigEntry<bool>[(int)Detail.Fade + 1];
         internal readonly ConfigEntry<float> Threshold;
 
-        internal ViewStyle(ConfigFile config, List<(ConfigEntryBase, LocalizedText)> entries, string section)
+        private readonly Settings owner;
+        private ConfigEntry<T> Local<T>(ConfigEntry<T> entry) => owner.Local(entry);
+
+        internal ViewStyle(Settings owner, ConfigFile config, List<(ConfigEntryBase, LocalizedText)> entries, string section)
         {
+            this.owner = owner;
             Threshold = config.Bind(section, "HeightThreshold", 2.4f,
                 new ConfigDescription(string.Empty, new AcceptableValueRange<float>(.5f, 5)));
             entries.Add((Threshold, Text["view.height"]));
@@ -33,14 +37,14 @@ internal sealed partial class Settings
             }
         }
 
-        internal float Height => float.IsFinite(Threshold.Value)
-            ? Math.Clamp(MathF.Round(Threshold.Value * 10) / 10, .5f, 5) : 2.4f;
-        internal bool this[Detail key] => toggles[(int)key].Value;
+        internal float Height => float.IsFinite(Local(Threshold).Value)
+            ? Math.Clamp(MathF.Round(Local(Threshold).Value * 10) / 10, .5f, 5) : 2.4f;
+        internal bool this[Detail key] => Local(toggles[(int)key]).Value;
 
         internal void Row(PageBuilder page, Detail key)
         {
             var entry = toggles[(int)key];
-            page.AddToggle(Text["view." + key], true, () => entry.Value, v => entry.Value = v);
+            owner.builtIns.Toggle(page, entry, Text["view." + key]);
         }
 
         internal void Basic(PageBuilder page)
@@ -50,22 +54,22 @@ internal sealed partial class Settings
                 if (toggles[(int)key] == null) continue;
                 Row(page, key);
                 if (key == Detail.Distances)
-                    page.AddSlider(Text["view.height"], .5f, 5, .1f, 2.4f, () => Height,
-                        v => Threshold.Value = MathF.Round(v * 10) / 10, Text["unit.metres"]);
+                    owner.builtIns.Slider(page, Threshold, Text["view.height"], .5f, 5, .1f, 2.4f, () => Height,
+                        v => Local(Threshold).Value = MathF.Round(v * 10) / 10, Text["unit.metres"]);
             }
         }
     }
 
     private ConfigEntry<float> warningRange, bloodRange;
-    internal float WarningRange => float.IsFinite(warningRange.Value) ? Math.Clamp(MathF.Round(warningRange.Value), 1, 100) : 10;
-    internal float BloodRange => Math.Min(WarningRange, float.IsFinite(bloodRange.Value) ? Math.Clamp(MathF.Round(bloodRange.Value), 1, 100) : 5);
+    internal float WarningRange => float.IsFinite(Local(warningRange).Value) ? Math.Clamp(MathF.Round(Local(warningRange).Value), 1, 100) : 10;
+    internal float BloodRange => Math.Min(WarningRange, float.IsFinite(Local(bloodRange).Value) ? Math.Clamp(MathF.Round(Local(bloodRange).Value), 1, 100) : 5);
 
     private void DangerPage(PageBuilder child)
     {
-        child.AddSlider(Text["view.warningRange"], 1, 100, 1, 10, () => WarningRange,
-            v => { warningRange.Value = v; if (bloodRange.Value > v) bloodRange.Value = v; }, Text["unit.metres"]);
-        child.AddSlider(Text["view.bloodRange"], 1, 100, 1, 5, () => BloodRange,
-            v => { bloodRange.Value = v; if (warningRange.Value < v) warningRange.Value = v; }, Text["unit.metres"]);
+        builtIns.Slider(child, warningRange, Text["view.warningRange"], 1, 100, 1, 10, () => WarningRange,
+            v => { Local(warningRange).Value = v; if (Local(bloodRange).Value > v) Local(bloodRange).Value = v; }, Text["unit.metres"]);
+        builtIns.Slider(child, bloodRange, Text["view.bloodRange"], 1, 100, 1, 5, () => BloodRange,
+            v => { Local(bloodRange).Value = v; if (Local(warningRange).Value < v) Local(warningRange).Value = v; }, Text["unit.metres"]);
     }
 
     internal ViewStyle CompassStyle { get; }
@@ -78,25 +82,25 @@ internal sealed partial class Settings
     private ConfigEntry<Corner> corner;
     private ConfigEntry<bool> north, radarDots;
     private ConfigEntry<float> radarScale, opacity, mapRadius;
-    internal float MapRadius => float.IsFinite(mapRadius.Value)
-        ? Math.Clamp(MathF.Round(mapRadius.Value / 5) * 5, 5, 100) : 20;
+    internal float MapRadius => float.IsFinite(Local(mapRadius).Value)
+        ? Math.Clamp(MathF.Round(Local(mapRadius).Value / 5) * 5, 5, 100) : 20;
 
-    internal Corner Position => corner.Value;
-    internal bool RadarDots => radarDots.Value;
-    internal bool NorthUp => north.Value;
-    internal float RadarScalePercent => float.IsFinite(radarScale.Value)
-        ? Math.Clamp(MathF.Round(radarScale.Value / 5) * 5, 25, 250) : 100;
-    internal float Opacity => float.IsFinite(opacity.Value) ? Math.Clamp(opacity.Value, 30, 100) / 100 : .85f;
+    internal Corner Position => Local(corner).Value;
+    internal bool RadarDots => Local(radarDots).Value;
+    internal bool NorthUp => Local(north).Value;
+    internal float RadarScalePercent => float.IsFinite(Local(radarScale).Value)
+        ? Math.Clamp(MathF.Round(Local(radarScale).Value / 5) * 5, 25, 250) : 100;
+    internal float Opacity => float.IsFinite(Local(opacity).Value) ? Math.Clamp(Local(opacity).Value, 30, 100) / 100 : .85f;
 
     private ConfigEntry<bool> pings, pingWalls, pingCompass, pingRadar, sharePings;
     private ConfigEntry<float> pingDuration;
-    internal float PingDuration => float.IsFinite(pingDuration.Value)
-        ? Math.Clamp(MathF.Round(pingDuration.Value), 1, NavigationPings.Unlimited) : NavigationPings.DefaultDuration;
-    internal bool SharePings => sharePings.Value;
-    internal bool Pings => pings.Value;
-    internal bool PingWalls => pingWalls.Value;
-    internal bool PingCompass => pingCompass.Value;
-    internal bool PingRadar => pingRadar.Value;
+    internal float PingDuration => float.IsFinite(Local(pingDuration).Value)
+        ? Math.Clamp(MathF.Round(Local(pingDuration).Value), 1, NavigationPings.Unlimited) : NavigationPings.DefaultDuration;
+    internal bool SharePings => Local(sharePings).Value;
+    internal bool Pings => Local(pings).Value;
+    internal bool PingWalls => Local(pingWalls).Value;
+    internal bool PingCompass => Local(pingCompass).Value;
+    internal bool PingRadar => Local(pingRadar).Value;
 
     private void BindPings(ConfigFile config, List<(ConfigEntryBase, LocalizedText)> entries)
     {
@@ -119,12 +123,12 @@ internal sealed partial class Settings
     private void AddPings(PageBuilder page)
     {
         void Toggle(string key, ConfigEntry<bool> entry) =>
-            page.AddToggle(Text[key], true, () => entry.Value, value => entry.Value = value);
+            builtIns.Toggle(page, entry, Text[key]);
         Toggle("ping.enable", pings);
         Toggle("ping.share", sharePings);
-        page.AddFormattedSlider(Text["ping.duration"], 1, NavigationPings.Unlimited, 1, NavigationPings.DefaultDuration,
-            () => PingDuration, value => pingDuration.Value = value,
-            v => v == NavigationPings.Unlimited ? "∞" : $"{v:0}{Text.Get("unit.seconds")}");
+        builtIns.Slider(page, pingDuration, Text["ping.duration"], 1, NavigationPings.Unlimited, 1, NavigationPings.DefaultDuration,
+            () => PingDuration, value => Local(pingDuration).Value = value,
+            format: v => v == NavigationPings.Unlimited ? "∞" : $"{v:0}{Text.Get("unit.seconds")}");
         Toggle("ping.walls", pingWalls);
         Toggle("ping.compass", pingCompass);
         Toggle("ping.radar", pingRadar);
@@ -154,8 +158,8 @@ internal sealed partial class Settings
     private void AddRadar(PageBuilder page, Action<PageBuilder, Option> row, bool personal)
     {
         row(page, Option.All[(int)Key.Radar]);
-        if (personal) page.AddSlider(Text["radar.mapRadius"], 5, 100, 5, 20, () => MapRadius,
-            value => mapRadius.Value = value, Text["unit.metres"]);
+        if (personal) builtIns.Slider(page, mapRadius, Text["radar.mapRadius"], 5, 100, 5, 20, () => MapRadius,
+            value => Local(mapRadius).Value = value, Text["unit.metres"]);
         row(page, Option.All[(int)Key.RadarDistance]);
         if (personal) page.AddSubpage(Text["page.basic"], AddRadarBasics);
         page.AddSubpage(Text["page.entities"], child =>
@@ -170,15 +174,17 @@ internal sealed partial class Settings
 
         void AddRadarBasics(PageBuilder child)
         {
-            child.AddChoice(Text["radar.orientation"], new[] { Text["radar.rotate"], Text["radar.north"] }, 0,
-                () => NorthUp ? 1 : 0, value => north.Value = value == 1);
-            child.AddChoice(Text["radar.position"], Enum.GetValues<Corner>().Select(c => Text["radar." + c]).ToArray(),
-                (int)DefaultCorner, () => (int)Position, i => corner.Value = (Corner)i);
-            child.AddFormattedSlider(Text["radar.scalePercent"], 25, 250, 5, 100, () => RadarScalePercent,
-                v => radarScale.Value = v, v => $"{v:0}%");
-            child.AddFormattedSlider(Text["view.opacity"], 30, 100, 5, 85, () => Opacity * 100,
-                v => opacity.Value = v, v => $"{v:0}%");
-            child.AddToggle(Text["radar.dots"], false, () => RadarDots, v => radarDots.Value = v);
+            builtIns.ExtraRows(child, north, null, (rule, edit) =>
+                child.AddChoice(Text["radar.orientation"], new[] { Text["radar.rotate"], Text["radar.north"] },
+                    (int)(rule?.Initial ?? 0), () => NorthUp ? 1 : 0, value => { if (edit()) Local(north).Value = value == 1; }));
+            builtIns.ExtraRows(child, corner, null, (rule, edit) =>
+                child.AddChoice(Text["radar.position"], Enum.GetValues<Corner>().Select(c => Text["radar." + c]).ToArray(),
+                    (int)(rule?.Initial ?? (int)DefaultCorner), () => (int)Position, i => { if (edit()) Local(corner).Value = (Corner)i; }));
+            builtIns.Slider(child, radarScale, Text["radar.scalePercent"], 25, 250, 5, 100, () => RadarScalePercent,
+                v => Local(radarScale).Value = v, format: v => $"{v:0}%");
+            builtIns.Slider(child, opacity, Text["view.opacity"], 30, 100, 5, 85, () => Opacity * 100,
+                v => Local(opacity).Value = v, format: v => $"{v:0}%");
+            builtIns.Toggle(child, radarDots, Text["radar.dots"]);
             RadarStyle.Basic(child);
         }
     }
@@ -212,10 +218,10 @@ internal sealed partial class Settings
     internal RouteMode Routes => (RouteMode)(int)this[Key.SceneMode];
     internal bool SceneEnabled => Routes != RouteMode.Off && (Flag(Key.ScenePursuitRoute) ||
         Flag(Key.SceneWanderRoute) || Flag(Key.SceneSearchPoint));
-    internal float RouteWidth => float.IsFinite(routeWidth.Value) ? Math.Clamp(routeWidth.Value, .03f, .2f) : .08f;
-    internal float RouteOpacity => float.IsFinite(routeOpacity.Value) ? Math.Clamp(routeOpacity.Value, 10, 100) / 100 : .7f;
+    internal float RouteWidth => float.IsFinite(Local(routeWidth).Value) ? Math.Clamp(Local(routeWidth).Value, .03f, .2f) : .08f;
+    internal float RouteOpacity => float.IsFinite(Local(routeOpacity).Value) ? Math.Clamp(Local(routeOpacity).Value, 10, 100) / 100 : .7f;
 
-    internal float WanderOpacity => float.IsFinite(wanderOpacity.Value) ? Math.Clamp(wanderOpacity.Value, 10, 100) / 100 : .4f;
+    internal float WanderOpacity => float.IsFinite(Local(wanderOpacity).Value) ? Math.Clamp(Local(wanderOpacity).Value, 10, 100) / 100 : .4f;
 
     private void BindRoutes(ConfigFile config, List<(ConfigEntryBase, LocalizedText)> entries)
     {
@@ -236,12 +242,12 @@ internal sealed partial class Settings
         row(page, Option.All[(int)Key.SceneDistance]);
         if (personal)
         {
-            page.AddFormattedSlider(Text["route.width"], .03f, .2f, .01f, .08f, () => RouteWidth,
-                v => routeWidth.Value = MathF.Round(v * 100) / 100, v => FormattableString.Invariant($"{v:0.00}{Metres}"));
-            page.AddFormattedSlider(Text["route.opacity"], 10, 100, 5, 70, () => RouteOpacity * 100,
-                v => routeOpacity.Value = v, v => $"{v:0}%");
-            page.AddFormattedSlider(Text["route.wanderOpacity"], 10, 100, 5, 40, () => WanderOpacity * 100,
-                v => wanderOpacity.Value = v, v => $"{v:0}%");
+            builtIns.Slider(page, routeWidth, Text["route.width"], .03f, .2f, .01f, .08f, () => RouteWidth,
+                v => Local(routeWidth).Value = MathF.Round(v * 100) / 100, format: v => FormattableString.Invariant($"{v:0.00}{Metres}"));
+            builtIns.Slider(page, routeOpacity, Text["route.opacity"], 10, 100, 5, 70, () => RouteOpacity * 100,
+                v => Local(routeOpacity).Value = v, format: v => $"{v:0}%");
+            builtIns.Slider(page, wanderOpacity, Text["route.wanderOpacity"], 10, 100, 5, 40, () => WanderOpacity * 100,
+                v => Local(wanderOpacity).Value = v, format: v => $"{v:0}%");
         }
         foreach (var option in Option.All.Where(o => o.Page == 8 && o.Toggle)) row(page, option);
     }

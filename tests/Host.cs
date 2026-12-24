@@ -10,6 +10,7 @@ namespace BepInEx.Configuration
     {
         public ConfigFile ConfigFile { get; } = file;
         public (string Section, string Key) Definition { get; set; }
+        public object DefaultValue { get; init; }
         public abstract object BoxedValue { get; set; }
         public Type SettingType => BoxedValue.GetType();
         public ConfigDescription Description { get; } = description;
@@ -22,21 +23,20 @@ namespace BepInEx.Configuration
     public class ConfigFile
     {
         public readonly Dictionary<(string, string), ConfigEntryBase> Entries = [];
+        public Dictionary<(string, string), object> Persisted { get; init; } = [];
         public bool SaveOnConfigSet { get; set; } = true;
         public bool GenerateSettingDescriptions { get; set; } = true;
         public int Saves { get; private set; }
-        public string ConfigFilePath { get; set; } = Path.Combine(Path.GetTempPath(), "Devour-Tests", "test.cfg");
-        public bool FailSave { get; set; }
         public void Save()
         {
-            if (FailSave) throw new IOException("Test write failure");
             Saves++;
         }
         public ConfigEntry<T> Bind<T>(string section, string key, T value, string description) =>
             Bind(section, key, value, new ConfigDescription(description));
         public ConfigEntry<T> Bind<T>(string section, string key, T value, ConfigDescription description)
         {
-            var entry = new ConfigEntry<T>(this, value, description) { Definition = (section, key) };
+            var entry = new ConfigEntry<T>(this, value, description) { Definition = (section, key), DefaultValue = value };
+            if (Persisted.TryGetValue((section, key), out var saved)) entry.BoxedValue = saved;
             Entries.Add((section, key), entry);
             return entry;
         }
@@ -56,6 +56,8 @@ namespace BepInEx.Configuration
     }
     internal class AcceptableValueRange<T>(T min, T max) : AcceptableValueBase(typeof(T)) where T : IComparable<T>
     {
+        public T MinValue => min;
+        public T MaxValue => max;
         public override bool IsValid(object value) => value is T t && t.CompareTo(min) >= 0 && t.CompareTo(max) <= 0;
         public override object Clamp(object value) => IsValid(value) ? value : min;
         public override string ToDescriptionString() => "";
