@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.0
+
+- Choose from six difficulty presets or Custom. Add JSON files to `BepInEx/plugins/Devour.Enhancements/Presets/` and refresh the list. Export effective values separately from locks and limits.
+- Presets appear first. Confirm before resetting a preset or the whole mod.
+- Allow flight and noclip separately, then toggle them locally with F6 and F7. F8 returns to a safe position when available.
+- Adjust UV recharge separately from drain. Flashlight color now follows the game.
+- Keep inventory on knockout optionally. Improve backpack recovery, self-revive timing and medkit handling.
+- Separate movement and knockout protection during restraints. Fix immune boss catches and improve progress, route and ping synchronization.
+- Support shared boss sightings in rooms of up to eight players. All participating peers need the same version for synchronized features.
+
 ## 1.4.0
 
 - Show each compass target on one row with a matching tick and colored distance. Overlapping markers fade without merging. Radar supports individual icons or dots, separate display and detection radii, and 25–250% scaling.

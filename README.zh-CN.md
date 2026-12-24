@@ -4,20 +4,20 @@
 
 Windows x64 桌面版 DEVOUR 的 BepInEx 6 IL2CPP 插件。依赖 [DEVOUR Localization API](https://github.com/CQMHV/DEVOUR-LocalizationAPI) 和 [DEVOUR Mod Settings Menu](https://github.com/CQMHV/DEVOUR-ModSettingsMenu)。对局环境由房主决定，其他选项默认由房客自行设置。联机堆叠与自救需要房主和使用者都安装新版。房主也安装时可同步怪物与受困进度。无需 VRM 模组。
 
-**1.4.0** 请先更新至 Mod Settings Menu 1.1.0。联机规则、路线同步及多槽位物品栏需要房主和使用者安装相同版本的辅助模组。
+**1.5.0** 请先更新至 Mod Settings Menu 1.2.0。联机规则、路线同步及多槽位物品栏需要房主和使用者安装相同版本的辅助模组。
 
 从 1.2.0 升级后，请重新检查直立行走速度、直立奔跑倍率及对应的联机规则。旧版行走和奔跑数值不会自动导入，直立奔跑速度按行走速度乘以奔跑倍率计算。
 
 ## 玩家安装
 
-从 [GitHub Releases](https://github.com/CQMHV/DEVOUR-Enhancements/releases/latest) 下载 Windows x64 压缩包。1.4.0 仅在 GitHub 发布，[Nexus Mods](https://www.nexusmods.com/devour/mods/32) 仍提供较早版本。
+从 [GitHub Releases](https://github.com/CQMHV/DEVOUR-Enhancements/releases/latest) 下载 Windows x64 压缩包。1.5.0 仅在 GitHub 发布，[Nexus Mods](https://www.nexusmods.com/devour/mods/32) 仍提供较早版本。
 
 首次使用模组时，先安装 [Windows x64 版 BepInEx 6 IL2CPP](https://builds.bepinex.dev/projects/bepinex_be)，启动游戏一次后退出。已安装加载器的玩家请先退出游戏。
 
 按顺序安装以下前置模组，已安装的无需重复安装。
 
 1. Localization API（[GitHub Releases](https://github.com/CQMHV/DEVOUR-LocalizationAPI/releases/latest) 或 [Nexus Mods](https://www.nexusmods.com/devour/mods/30)）
-2. Mod Settings Menu 1.1.0（[GitHub Releases](https://github.com/CQMHV/DEVOUR-ModSettingsMenu/releases/latest) 或 [Nexus Mods](https://www.nexusmods.com/devour/mods/31)）
+2. Mod Settings Menu 1.2.0（[GitHub Releases](https://github.com/CQMHV/DEVOUR-ModSettingsMenu/releases/latest)）
 
 将每个压缩包里的 `BepInEx` 文件夹依次合并到 `DEVOUR.exe` 所在目录，最后安装本模组。保留压缩包内的目录结构，每个插件只保留一份。
 

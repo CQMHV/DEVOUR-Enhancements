@@ -2,9 +2,9 @@
 
 [简体中文](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Attribution](NOTICE.md)
 
-**1.4.0 · Windows x64 · BepInEx 6 IL2CPP**
+**1.5.0 · Windows x64 · BepInEx 6 IL2CPP**
 
-Update Mod Settings Menu to 1.1.0 first. Hosts and guests using multiplayer rules, shared routes or extra inventory slots need matching versions of Enhancements.
+Update Mod Settings Menu to 1.2.0 first. Hosts and guests using multiplayer rules, shared routes or extra inventory slots need matching versions of Enhancements.
 
 Adjust flashlight behavior, movement, visual effects, entity indicators, action progress and survival settings in DEVOUR. Most features work locally. A participating host can set rules for guests and share progress data. VRM avatars are optional.
 
@@ -12,14 +12,14 @@ Upgrading from 1.2.0? Recheck standing walk speed, sprint multiplier and the cor
 
 ## Install
 
-Download the Windows x64 ZIP from [GitHub Releases](https://github.com/CQMHV/DEVOUR-Enhancements/releases/latest). Version 1.4.0 is a GitHub-only release. [Nexus Mods](https://www.nexusmods.com/devour/mods/32) offers an older version. No compilation is required.
+Download the Windows x64 ZIP from [GitHub Releases](https://github.com/CQMHV/DEVOUR-Enhancements/releases/latest). Version 1.5.0 is a GitHub-only release. [Nexus Mods](https://www.nexusmods.com/devour/mods/32) offers an older version. No compilation is required.
 
 Install [BepInEx 6 Unity IL2CPP for Windows x64](https://builds.bepinex.dev/projects/bepinex_be) separately. On first setup, start DEVOUR once and exit. Close the game before installing plugins.
 
 Install these prerequisites in order, skipping any already installed.
 
 1. Localization API ([GitHub Releases](https://github.com/CQMHV/DEVOUR-LocalizationAPI/releases/latest) or [Nexus Mods](https://www.nexusmods.com/devour/mods/30))
-2. Mod Settings Menu 1.1.0 ([GitHub Releases](https://github.com/CQMHV/DEVOUR-ModSettingsMenu/releases/latest) or [Nexus Mods](https://www.nexusmods.com/devour/mods/31))
+2. Mod Settings Menu 1.2.0 ([GitHub Releases](https://github.com/CQMHV/DEVOUR-ModSettingsMenu/releases/latest))
 
 Merge the `BepInEx` folder from each ZIP into the folder containing `DEVOUR.exe`. Install this plugin last. Keep the folder structure intact and only one copy of each plugin.
 
