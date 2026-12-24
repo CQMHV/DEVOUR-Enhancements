@@ -40,7 +40,7 @@ internal static class PresetTests
                 settings.Set(opt, before == opt.Min ? opt.Max : opt.Min);
                 check(settings[opt.Key] == before, "Harmless locked " + opt.Key);
             }
-            check(pages[3].Items.Where(r => r.Visible).All(r => !r.Editable && r.Locked.Value == "被预设锁定"),
+            check(pages.Single(p => p.Title.Key == "page.progress").Items.Where(r => r.Visible).All(r => !r.Editable && r.Locked.Value == "被预设锁定"),
                 "Harmless progress reset disabled");
             foreach (var (key, low, initial, high) in new[] { (Key.Drain, .1f, .5f, 2f), (Key.Recharge, .5f, 2f, 3f),
                 (Key.CompassDistance, 20f, 60f, 100f), (Key.SceneDistance, 20f, 100f, 100f),
@@ -54,9 +54,9 @@ internal static class PresetTests
                 check(settings[key] == high, "maximum " + key);
             }
             Page Sub(Page parent, string name) => parent.Items.OfType<SubpageSetting>().Single(r => r.Visible && r.Label.Key == "page." + name).Child;
-            var radarPage = Sub(pages[2], "radar");
-            var compassPage = Sub(pages[2], "compass");
-            var routes = Sub(pages[2], "routes");
+            var radarPage = Sub(pages.Single(p => p.Title.Key == "page.indicators"), "radar");
+            var compassPage = Sub(pages.Single(p => p.Title.Key == "page.indicators"), "compass");
+            var routes = Sub(pages.Single(p => p.Title.Key == "page.indicators"), "routes");
             foreach (var (parent, key, ticks) in new[] { (radarPage, "radar.mapRadius", 16),
                 (Sub(radarPage, "basic"), "view.opacity", 10), (Sub(radarPage, "basic"), "view.height", 24),
                 (Sub(compassPage, "basic"), "view.height", 24), (Sub(compassPage, "danger"), "view.warningRange", 20),
@@ -70,7 +70,7 @@ internal static class PresetTests
             }
             check(settings.MapRadius == 60 && settings.Opacity == .85f && settings.WarningRange == 10 &&
                 settings.BloodRange == 5 && settings.RouteOpacity == .7f && settings.WanderOpacity == .4f, "Harmless resets");
-            ActiveSlider(pages[6], "match.boss").Change(17);
+            ActiveSlider(pages.Single(p => p.Title.Key == "page.environment"), "match.boss").Change(17);
             check(settings.BossSpeed == 1.7f, "editable environment");
             using (var reload = new Settings(new ConfigFile { Persisted = config.Entries.ToDictionary(e => e.Key, e => e.Value.BoxedValue) }))
                 check(reload.MapRadius == 60 && reload.BossSpeed == 1.7f && reload[Key.Recharge] == 3, "Harmless reload");
@@ -96,7 +96,7 @@ internal static class PresetTests
                     settings.BossSpeed == .4f && settings.MinionSpeed == .6f && settings.MapRadius == 60, "Easy extras");
             }
             EasyDefaults();
-            check(pages[3].Items.Where(i => i.Visible).All(i => i.Editable), "Easy progress editable");
+            check(pages.Single(p => p.Title.Key == "page.progress").Items.Where(i => i.Visible).All(i => i.Editable), "Easy progress editable");
             foreach (var o in Option.All)
             {
                 var initial = settings[o.Key];
@@ -112,15 +112,15 @@ internal static class PresetTests
                 (Sub(compassPage, "basic"), "view.height", 45), (Sub(radarPage, "basic"), "view.height", 45),
                 (Sub(compassPage, "danger"), "view.warningRange", 99), (Sub(radarPage, "danger"), "view.bloodRange", 99),
                 (routes, "route.opacity", 18), (routes, "route.wanderOpacity", 18),
-                (pages[6], "match.boss", 4), (pages[6], "match.minion", 6), (pages[5], "option.Stack", 8),
-                (pages[5], "option.Slots", 9) })
+                (pages.Single(p => p.Title.Key == "page.environment"), "match.boss", 4), (pages.Single(p => p.Title.Key == "page.environment"), "match.minion", 6), (pages.Single(p => p.Title.Key == "page.survival"), "option.Stack", 8),
+                (pages.Single(p => p.Title.Key == "page.survival"), "option.Slots", 9) })
             {
                 var slider = ActiveSlider(parent, label);
                 check(slider.Editable && slider.Count == count, "Easy slider " + label);
                 slider.Change(count);
             }
             check(settings.BossSpeed == .8f && settings.MinionSpeed == 1 && settings.MapRadius == 100, "Easy upper limits");
-            foreach (var row in pages[5].Items.Concat(pages[6].Items).Where(r => r.Visible &&
+            foreach (var row in pages.Single(p => p.Title.Key == "page.survival").Items.Concat(pages.Single(p => p.Title.Key == "page.environment").Items).Where(r => r.Visible &&
                 r.Label.Key is "match.doors" or "match.preventOfferingEscape").Cast<ToggleSetting>())
             {
                 row.Advance();
@@ -138,8 +138,8 @@ internal static class PresetTests
             check(selector.Display() == "自定义", "reset selects custom");
             var reset = Row<ActionSetting>("reset");
             check(page.Items.Count == 5 && reset.Enabled && Row<ActionSetting>("folder").Enabled && Row<ActionSetting>("refresh").Enabled && Row<ActionSetting>("export").Enabled, "selector, reset and file actions");
-            var policy = pages[7].Items.OfType<ChoiceSetting>().First();
-            var flashlightRules = Sub(pages[7], "flashlight");
+            var policy = pages.Single(p => p.Title.Key == "rule.title").Items.OfType<ChoiceSetting>().First();
+            var flashlightRules = Sub(pages.Single(p => p.Title.Key == "rule.title"), "flashlight");
             var brightnessRule = flashlightRules.Items.OfType<ChoiceSetting>().First();
             var brightnessValue = flashlightRules.Items.OfType<SliderSetting>().First();
             void FixedBrightness(int tick)
@@ -149,7 +149,7 @@ internal static class PresetTests
             }
             FixedBrightness(19);
             check(settings.Allowed(Key.Brightness, 4) == 2, "custom fixed policy");
-            var speed = (SliderSetting)pages[6].Items.First();
+            var speed = (SliderSetting)pages.Single(p => p.Title.Key == "page.environment").Items.First();
             var map = (SliderSetting)radarPage.Items.Single(r => r.Visible && r.Label.Key == "radar.mapRadius");
             void Jump(float value) => settings.Set(Option.All[(int)Key.Jump], value);
             Jump(7);
@@ -165,7 +165,7 @@ internal static class PresetTests
                 settings.MapRadius == 60 && settings[Key.Jump] == 1.1f && settings[Key.Stack] == 3,
                 "reset uses preset values and keeps current selection");
             selector.Advance();
-            ActiveSlider(pages[6], "match.boss").Change(3);
+            ActiveSlider(pages.Single(p => p.Title.Key == "page.environment"), "match.boss").Change(3);
             Jump(6);
             var defaults = new (float jump, float max, float boss, float map, float recharge, float ping, float height)[]
             {
@@ -181,10 +181,10 @@ internal static class PresetTests
                 check(settings[Key.Jump] == d.jump && settings.BossSpeed == d.boss && settings.MapRadius == d.map &&
                     settings[Key.Recharge] == d.recharge && settings.RadarDots && settings.CompassStyle.Height == d.height,
                     "full profile defaults " + name);
-                var all = pages[7].Items.OfType<ChoiceSetting>().Single(r => r.Visible);
+                var all = pages.Single(p => p.Title.Key == "rule.title").Items.OfType<ChoiceSetting>().Single(r => r.Visible);
                 check(!all.Editable && all.Display() == "跟随房主" &&
                     settings.Allowed(Key.Brightness, 4) == settings[Key.Brightness], "forced follow " + name);
-                var duration = ActiveSlider(Sub(pages[2], "pings"), "ping.duration");
+                var duration = ActiveSlider(Sub(pages.Single(p => p.Title.Key == "page.indicators"), "pings"), "ping.duration");
                 duration.Change(duration.Count);
                 check(settings.PingDuration == d.ping, "ping maximum " + name);
                 var height = ActiveSlider(Sub(compassPage, "basic"), "view.height");
@@ -202,8 +202,8 @@ internal static class PresetTests
                 }
                 if (name == "终末")
                 {
-                    check(Sub(pages[2], "colors").Items.Where(i => i.Visible).All(item => item is ReadoutSetting), "locked palette");
-                    check(!height.Editable && !duration.Editable && !ActiveSlider(pages[6], "match.boss").Editable, "locked extras");
+                    check(Sub(pages.Single(p => p.Title.Key == "page.indicators"), "colors").Items.Where(i => i.Visible).All(item => item is ReadoutSetting), "locked palette");
+                    check(!height.Editable && !duration.Editable && !ActiveSlider(pages.Single(p => p.Title.Key == "page.environment"), "match.boss").Editable, "locked extras");
                     foreach (var o in Option.All)
                     {
                         var value = settings[o.Key];
@@ -228,7 +228,7 @@ internal static class PresetTests
             using var restored = new Settings(new ConfigFile { Persisted = config.Entries.ToDictionary(e => e.Key, e => e.Value.BoxedValue) });
             using var handle = restored.Register("profile.reload");
             var restoredPages = SettingsMenu.Mods.Single(m => m.Id == "profile.reload").Pages;
-            var select = restoredPages.Last().Items.OfType<ChoiceSetting>().Single();
+            var select = restoredPages.First().Items.OfType<ChoiceSetting>().Single();
             select.Advance();
             check(restored[Key.Recharge] == 2, "reset persisted");
             select.Advance();
@@ -237,7 +237,7 @@ internal static class PresetTests
             {
                 select.Advance();
                 check(restored[Key.Jump] == d.max && restored.BossSpeed == d.boss && restored.MapRadius == d.map &&
-                    restoredPages[7].Items.OfType<ChoiceSetting>().Single(r => r.Visible).Display() == "跟随房主",
+                    restoredPages.Single(p => p.Title.Key == "rule.title").Items.OfType<ChoiceSetting>().Single(r => r.Visible).Display() == "跟随房主",
                     "reload independent profile " + select.Display());
             }
             EditableTests(check);
@@ -265,8 +265,8 @@ internal static class PresetTests
         var profiles = settings.Profiles.ToArray();
         using var handle = settings.Register("catalog.tests");
         var pages = SettingsMenu.Mods.Single(m => m.Id == "catalog.tests").Pages;
-        var select = pages.Last().Items.OfType<ChoiceSetting>().Single();
-        var reset = pages.Last().Items.OfType<ActionSetting>().Single(i => i.Label.Key == "preset.reset");
+        var select = pages.First().Items.OfType<ChoiceSetting>().Single();
+        var reset = pages.First().Items.OfType<ActionSetting>().Single(i => i.Label.Key == "preset.reset");
         check(profiles.Length == 6, "six built-in profiles");
         for (int i = 0; i < profiles.Length; i++)
         {
@@ -318,9 +318,9 @@ internal static class PresetTests
         using var settings = new Settings(file, profiles);
         using var handle = settings.Register("editable.tests");
         var mod = SettingsMenu.Mods.Single(m => m.Id == "editable.tests");
-        var page = mod.Pages.Last();
+        var page = mod.Pages.First();
         var choice = page.Items.OfType<ChoiceSetting>().Single();
-        SliderSetting Slider(Key key) => mod.Pages[4].Items.OfType<SliderSetting>()
+        SliderSetting Slider(Key key) => mod.Pages.Single(p => p.Title.Key == "page.movement").Items.OfType<SliderSetting>()
             .Single(s => s.Visible && s.Label.Key == "option." + key);
         void Set(Key key, float value) => settings.Set(Option.All[(int)key], value);
         Set(Key.Jump, 8);
@@ -338,7 +338,7 @@ internal static class PresetTests
         jump.Reset();
         walk.Reset();
         check(settings[Key.Jump] == 2 && settings[Key.StandingWalk] == 2, "row reset uses preset default");
-        var highlights = mod.Pages[2].Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.highlights").Child;
+        var highlights = mod.Pages.Single(p => p.Title.Key == "page.indicators").Items.OfType<SubpageSetting>().Single(s => s.Label.Key == "page.highlights").Child;
         var mode = highlights.Items.OfType<ChoiceSetting>().Single(s => s.Visible && s.Label.Key == "option.Items");
         mode.Advance();
         check(settings.Mode(Key.Items) == HighlightMode.VisibleOnly, "limited choices wrap within range");
@@ -358,7 +358,7 @@ internal static class PresetTests
             Persisted = file.Entries.ToDictionary(pair => pair.Key, pair => pair.Value.BoxedValue) };
         using var loaded = new Settings(replay, profiles);
         using var loadedHandle = loaded.Register("loaded.tests");
-        var loadedChoice = SettingsMenu.Mods.Single(m => m.Id == "loaded.tests").Pages.Last().Items.OfType<ChoiceSetting>().Single();
+        var loadedChoice = SettingsMenu.Mods.Single(m => m.Id == "loaded.tests").Pages.First().Items.OfType<ChoiceSetting>().Single();
         check(loaded[Key.Jump] == 1.5f && loaded[Key.StandingWalk] == 4.5f, "reload selected preset values");
         loadedChoice.Advance();
         check(loaded[Key.Jump] == 5 && loaded[Key.StandingWalk] == 1, "reload independent second preset");

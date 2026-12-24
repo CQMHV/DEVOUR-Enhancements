@@ -55,13 +55,13 @@ internal static class RuleTests
         check(environment.Title.Value == "环境设置" && rules.Title.Value == "联机规则" && all.Display() == "逐项设置", "rules page default");
         var groups = rows.OfType<SubpageSetting>().ToArray();
         check(groups.Length == 6 && groups.All(g => g.Visible) &&
-            groups.Select(g => g.Label.Key).SequenceEqual(mod.Pages.SkipLast(3).Select(p => p.Title.Key)),
-            "rule links mirror the first six home pages in order");
+            groups.Select(g => g.Label.Key).SequenceEqual(mod.Pages.Skip(1).SkipLast(2).Select(p => p.Title.Key)),
+            "rule links mirror the six governed home pages in order");
         var governed = Option.All.Where(o => o.HasRule).ToArray();
         static Page Sub(Page page, string name) =>
             page.Items.OfType<SubpageSetting>().Single(it => it.Label.Key == name).Child;
         var effects = groups[0].Child;
-        check(effects.Items.Select(s => s.Label.Key).SequenceEqual(mod.Pages[0].Items.Take(2).Select(s => s.Label.Key)),
+        check(effects.Items.Select(s => s.Label.Key).SequenceEqual(mod.Pages.Single(p => p.Title.Key == "page.effects").Items.Take(2).Select(s => s.Label.Key)),
             "visual rules follow personal groups without scene-only switches");
         var indicators = groups[2].Child;
         check(indicators.Items.Select(s => s.Label.Key).SequenceEqual(
@@ -177,16 +177,16 @@ internal static class RuleTests
             using (limited.Register("guest.cap"))
             {
                 var menu = SettingsMenu.Mods.Single(m => m.Id == "guest.cap");
-                menu.Pages.Last().Items.OfType<ChoiceSetting>().Single().Advance();
+                menu.Pages.First().Items.OfType<ChoiceSetting>().Single().Advance();
                 limited.PollRules(time++);
-                var view = Sub(Sub(menu.Pages[2], "page.compass"), "page.entities");
+                var view = Sub(Sub(menu.Pages.Single(p => p.Title.Key == "page.indicators"), "page.compass"), "page.entities");
                 var mode = view.Items.OfType<ChoiceSetting>().Single(s => s.Visible && s.Label.Key == "option.Bosses");
                 check(mode.Editable && mode.Display() == "全向无遮挡", "preset choice displays effective host cap");
                 mode.Advance();
                 check(mode.Display() == "视野内可见", "preset choice wraps at host cap");
                 mode.Advance();
                 check(mode.Display() == "全向无遮挡", "preset choice retains its lower limit");
-                var range = Sub(menu.Pages[2], "page.compass").Items.OfType<SliderSetting>().Single(s =>
+                var range = Sub(menu.Pages.Single(p => p.Title.Key == "page.indicators"), "page.compass").Items.OfType<SliderSetting>().Single(s =>
                     s.Visible && s.Label.Key == "option.CompassDistance");
                 check(!range.Editable && range.Display(range.Tick) == "20 米" && range.Locked.Value == "被房主锁定",
                     "host cap below preset minimum displays the true value");
@@ -297,9 +297,9 @@ internal static class RuleTests
         using (overlay.Register("guest.overlay"))
         {
             var menu = SettingsMenu.Mods.Single(m => m.Id == "guest.overlay");
-            var selection = menu.Pages.Last().Items.OfType<ChoiceSetting>().Single();
+            var selection = menu.Pages.First().Items.OfType<ChoiceSetting>().Single();
             selection.Advance();
-            SliderSetting Active(Key k) => menu.Pages[4].Items.OfType<SliderSetting>().Single(s =>
+            SliderSetting Active(Key k) => menu.Pages.Single(p => p.Title.Key == "page.movement").Items.OfType<SliderSetting>().Single(s =>
                 s.Visible && s.Label.Key == "option." + k);
             overlay.PollRules(time++);
             foreach (var k in new[] { Key.StandingWalk, Key.Jump })
@@ -321,7 +321,7 @@ internal static class RuleTests
             !guest.CompassView.Enabled && !guest.RadarView.Enabled && !guest.SceneEnabled &&
             !guest.AnyEffects && !guest.AnyLight && guest[Key.StandingSprint] == 2 && guest[Key.StandingWalk] == 1 && guest[Key.VentSpeed] == 1 && guest[Key.CrawlSpeed] == 1, "all disabled");
         check(Option.All.Where(o => o.OutlineWidth).All(o => guest[o.Key] == o.Max), "disable all preserves local widths");
-        var profile = mod.Pages.Last().Items.OfType<ChoiceSetting>().Single();
+        var profile = mod.Pages.First().Items.OfType<ChoiceSetting>().Single();
         profile.Advance();
         Sync();
         var forced = rows.Single(r => r.Visible);

@@ -44,7 +44,7 @@ internal static class TravelTests
             check(motor.m_UseGravity && motor.m_StickToGround && motor.m_DetectHorizontalCollisions &&
                 motor.m_DetectVerticalCollisions && !Player.ApplyFlight(motor), "travel step restored");
         }
-        var page = mod.Pages[4].Items.OfType<SubpageSetting>().Single().Child;
+        var page = mod.Pages.Single(p => p.Title.Key == "page.movement").Items.OfType<SubpageSetting>().Single().Child;
         var fly = page.Items.OfType<ToggleSetting>().Single(t => t.Label.Key == "flight.start");
         var clip = page.Items.OfType<ToggleSetting>().Single(t => t.Label.Key == "noclip.start");
         Frame();

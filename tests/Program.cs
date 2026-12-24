@@ -71,17 +71,17 @@ config.SaveOnConfigSet = false;
 LocalizationApi.Publish("english");
 Check(config.Saves == 2 && sprint.Description.Description.Contains("Standing sprint multiplier"), "manual save honored");
 mod.Reset();
-Check(mod.Pages.Select(p => p.Title.Key).SequenceEqual(["page.effects", "page.flashlight", "page.indicators",
-    "page.progress", "page.movement", "page.survival", "page.environment", "rule.title", "preset.title"]) &&
-    mod.Pages.Select(p => p.Items.Count(i => i.Visible)).SequenceEqual([3, 6, 6, 6, 11, 10, 4, 7, 5]), "menu sections");
+Check(mod.Pages.Select(p => p.Title.Key).SequenceEqual(["preset.title", "page.effects", "page.flashlight", "page.indicators",
+    "page.progress", "page.movement", "page.survival", "page.environment", "rule.title"]) &&
+    mod.Pages.Select(p => p.Items.Count(i => i.Visible)).SequenceEqual([5, 3, 6, 6, 6, 11, 10, 4, 7]), "menu sections");
 var environment = mod.Pages.Single(page => page.Title.Key == "page.environment");
 Check(environment.Title.Value == "Environment settings" &&
     environment.Items.Where(row => row.Visible).Select(row => row.Label.Key).SequenceEqual(new[] { "match.boss", "match.minion", "match.preventOfferingEscape", "match.freeOfferingPickup" }) &&
     mod.Pages.Count(page => page.Title.Key == "rule.title") == 1, "environment and multiplayer rules are independent pages");
 var environmentRows = environment.Items.Where(row => row.Visible).ToArray();
-MatchTests.Run(settings, (ToggleSetting)mod.Pages[5].Items.Last(row => row.Visible), (SliderSetting)environmentRows[0],
+MatchTests.Run(settings, (ToggleSetting)mod.Pages.Single(p => p.Title.Key == "page.survival").Items.Last(row => row.Visible), (SliderSetting)environmentRows[0],
     (SliderSetting)environmentRows[1], (ToggleSetting)environmentRows[2], (ToggleSetting)environmentRows[3], Check);
-var visuals = mod.Pages[0].Items.Cast<SubpageSetting>().Select(s => s.Child).ToArray();
+var visuals = mod.Pages.Single(p => p.Title.Key == "page.effects").Items.Cast<SubpageSetting>().Select(s => s.Child).ToArray();
 Check(visuals.Select(p => p.Title.Key).SequenceEqual(["page.tone", "page.individualEffects", "shot.page"]) &&
     visuals.Select(p => p.Items.Count(i => i.Visible)).SequenceEqual([4, 7, 7]) &&
     visuals[0].Items.All(s => s is SliderSetting) && visuals.Skip(1).All(p => p.Items.All(s => s is ToggleSetting)),
@@ -132,7 +132,7 @@ Check(settings.AnyLight && !settings.AnyEffects, "UV alone activates light contr
 mod.Reset();
 foreach (var option in Option.All)
 {
-    var item = (option.Travel ? mod.Pages[4].Items.OfType<SubpageSetting>().Single().Child : option.Indicator ? IndicatorPage(option) : option.Page == 3 ? outlines :
+    var item = (option.Travel ? mod.Pages.Single(p => p.Title.Key == "page.movement").Items.OfType<SubpageSetting>().Single().Child : option.Indicator ? IndicatorPage(option) : option.Page == 3 ? outlines :
         option.Page == 2 ? visuals[option.Toggle ? 1 : 0] : mod.Pages.Single(p => p.Title.Key == TestCategory.Title(option))).Items.Single(it => it.Visible && it.Label.Key == option.Label);
     LocalizationApi.Publish("english");
     var english = item.Label.Value;
@@ -207,7 +207,7 @@ foreach (var option in Option.All)
         Check(toggle.Display() == "开" && entry.Value, "progress starts on " + option.Key);
         toggle.Advance();
         LocalizationApi.Publish("english");
-        Check(!entry.Value && toggle.Display() == "Off" && mod.Pages[3].Title.Value == "Action progress",
+        Check(!entry.Value && toggle.Display() == "Off" && mod.Pages.Single(p => p.Title.Key == "page.progress").Title.Value == "Action progress",
             "progress translation and state " + option.Key);
     }
     else if (option.Toggle && (option.Page == 5 || option.Travel))
@@ -267,7 +267,7 @@ foreach (var option in Option.All)
 }
 
 var progress = Option.All.Where(o => o.Progress).ToArray();
-Check(progress.Length == 5 && settings.AnyProgress && mod.Pages[3].Items.OfType<ToggleSetting>().Count(i => i.Visible) == 5,
+Check(progress.Length == 5 && settings.AnyProgress && mod.Pages.Single(p => p.Title.Key == "page.progress").Items.OfType<ToggleSetting>().Count(i => i.Visible) == 5,
     "five independent progress toggles");
 for (int bits = 0; bits < 32; bits++)
 {

@@ -27,7 +27,7 @@ internal static class PresetFileTests
         });
         using var registration = source.Register("file.tests");
         var mod = SettingsMenu.Mods.Single(m => m.Id == "file.tests");
-        var page = mod.Pages.Last();
+        var page = mod.Pages.First();
         var selector = page.Items.OfType<ChoiceSetting>().Single();
         ActionSetting Action(string name) => page.Items.OfType<ActionSetting>().Single(i => i.Label.Key == "preset." + name);
         var refresh = Action("refresh");
@@ -46,7 +46,7 @@ internal static class PresetFileTests
             Settings.WriteValues(path, bytes);
             using var target = new Settings(new ConfigFile(), directory: directory);
             using var targetMenu = target.Register("file.target");
-            var choice = SettingsMenu.Mods.Single(m => m.Id == "file.target").Pages.Last().Items.OfType<ChoiceSetting>().Single();
+            var choice = SettingsMenu.Mods.Single(m => m.Id == "file.target").Pages.First().Items.OfType<ChoiceSetting>().Single();
             for (int j = 0; j < 7; j++) choice.Advance();
             check(choice.Display() == "练习" && bytes.SequenceEqual(target.ExportValues()), "round trip " + selector.Display());
             selector.Advance();
@@ -67,15 +67,15 @@ internal static class PresetFileTests
         selector.Advance();
         check(selector.Display() == "练习" && source.RadarDots && source.MapRadius == 40 &&
             source.Position == Settings.Corner.BottomLeft && source[Key.Jump] == 2, "named profile");
-        check(mod.Pages[7].Items.OfType<ChoiceSetting>().Single(c => c.Visible).Editable, "independent room policy");
-        var palette = mod.Pages[2].Items.OfType<SubpageSetting>().Single(p => p.Label.Key == "page.colors").Child;
+        check(mod.Pages.Single(p => p.Title.Key == "rule.title").Items.OfType<ChoiceSetting>().Single(c => c.Visible).Editable, "independent room policy");
+        var palette = mod.Pages.Single(p => p.Title.Key == "page.indicators").Items.OfType<SubpageSetting>().Single(p => p.Label.Key == "page.colors").Child;
         check(palette.Items.Count(i => i.Visible && i is ReadoutSetting) == 1 &&
             palette.Items.Count(i => i.Visible && i is ColorSetting) == 6, "individual palette locks");
-        var danger = mod.Pages[2].Items.OfType<SubpageSetting>().Single(p => p.Label.Key == "page.compass")
+        var danger = mod.Pages.Single(p => p.Title.Key == "page.indicators").Items.OfType<SubpageSetting>().Single(p => p.Label.Key == "page.compass")
             .Child.Items.OfType<SubpageSetting>().Single(p => p.Label.Key == "page.danger").Child;
         danger.Items.OfType<SliderSetting>().Single(s => s.Visible && s.Label.Key == "view.warningRange").Change(0);
         check(source.WarningRange == 7 && source.BloodRange == 7, "linked slider respects locked threshold");
-        var jump = mod.Pages[4].Items.OfType<SliderSetting>().Single(t => t.Visible && t.Label.Key == "option.Jump");
+        var jump = mod.Pages.Single(p => p.Title.Key == "page.movement").Items.OfType<SliderSetting>().Single(t => t.Visible && t.Label.Key == "option.Jump");
         jump.Change(jump.Count);
         check(source[Key.Jump] == 3, "dynamic upper limit");
         jump.Reset();
@@ -115,6 +115,11 @@ internal static class PresetFileTests
         export.Run();
         check(!refresh.Enabled && !export.Enabled, "one dialog at a time");
         source.PollPresetFile();
+        source.Set(Option.All[(int)Key.Jump], 3);
+        selector.Select(1);
+        mod.Reset();
+        check(mod.Pages.First().Title.Key == "preset.title" && selector.Selected == 0 && source[Key.Jump] == 3,
+            "reset all switches profiles last and preserves personal settings after a refresh");
         check(export.Status == "已导出" && File.ReadAllBytes(path).SequenceEqual(custom), "export to disk");
     }
 }

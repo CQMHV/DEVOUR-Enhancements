@@ -208,12 +208,13 @@ internal sealed partial class Settings : IDisposable
 
     private void BuildMenu(string id, ModBuilder mod)
     {
+        var presets = mod.AddPage(Text["preset.title"]);
+        presets.ResetLast = true;
+        builtIns.Build(presets);
+        AddFileActions(presets, id);
         AddCategories((title, build) => build(mod.AddPage(title)));
         AddEnvironment(mod.AddPage(Text["page.environment"]));
         AddRules(mod.AddPage(Text["rule.title"]));
-        var presets = mod.AddPage(Text["preset.title"]);
-        builtIns.Build(presets);
-        AddFileActions(presets, id);
     }
 
     // Both menus walk the same tree. A rule page replaces each personal

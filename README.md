@@ -39,6 +39,7 @@ Missing a dependency prevents the plugin from loading. The settings follow the g
 
 | Category | Controls |
 | --- | --- |
+| Presets | Switch profiles and restore the current profile’s defaults |
 | Visual effects | Adjust shadow lift, highlight compression, local adaptation and detail protection independently (0–200%, all off by default). Under **Brightness and detail**, try all four at 100% as a starting point. Shadow lift protects near-black detail before grading and brightens shadows again afterward. Highlight compression protects the brightest RGB channel before grading and limits bright areas again after grading, before the HUD. At 200%, they substantially flatten contrast. Local adaptation samples brightness at two distances and reduces extra lift in uniform shadows. Detail protection softens faint dark grain and enhances texture while avoiding strong edges. These adjustments also cover intro, execution and ending cameras. Menus, previews, UI and reflections are excluded. Under **Individual effects**, disable grain, chromatic aberration, depth of field, distortion, vignette, bloom or radial blur individually |
 | Flashlight | Brightness, range, angle, UV brightness and UV drain |
 | Entity indicators | Highlights, tactical compass, radar minimap, world routes and seven shared colors |
@@ -46,7 +47,6 @@ Missing a dependency prevents the plugin from loading. The settings follow the g
 | Movement settings | Separate movement and sprint multipliers for standing, crouching, vents and downed crawling, plus air control, jump force, flight and noclip |
 | Survival | All unlocked perks, non-instant damage immunity, instant knockout immunity, slowdown immunity, stack limit, backpack slots, inventory retention, co-op self-revive and keyless doors |
 | Environment settings | Boss and minion movement speeds, preventing ritual animals from fleeing, picking up offerings without bait |
-| Presets | Switch profiles and restore the current profile’s defaults |
 
 Each sprint multiplier ranges from 1× to 10× in 0.1× steps and applies to the corresponding movement speed. Standing sprint uses the native sprint action and defaults to 2× including the game’s boost. Hold the mapped sprint button while crouching, moving through vents or crawling when downed. These three multipliers default to 1× for unchanged speed. Downed movement takes priority over vents, then crouching and standing. Purgatory ignores crawl and vent flags. The plugin scales acceleration during each motor calculation. Collisions, inertia and network corrections still affect speed. Light adjustments apply during local camera rendering. UV brightness leaves range and battery use unchanged. **UV drain** separately ranges from no drain to 2× and never replenishes spent energy.
 
