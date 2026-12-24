@@ -29,74 +29,103 @@ internal sealed partial class Settings
         internal Dictionary<(string Section, string Key), PresetValue> Extras { get; } = new();
     }
 
-    private static readonly BuiltIn[] Catalog = CreateCatalog();
     private readonly BuiltIns builtIns;
+    internal IReadOnlyList<BuiltIn> Profiles => builtIns.Profiles;
 
     private ConfigEntry<T> Local<T>(ConfigEntry<T> entry) => builtIns.Local(entry);
 
-    private sealed class BuiltIns
+    private sealed partial class BuiltIns
     {
         private readonly ConfigFile config;
         private readonly Action endTravel;
-        private readonly Dictionary<ConfigEntryBase, ConfigEntryBase>[] extras;
+        private readonly HashSet<ConfigEntryBase> bindings = new();
         private ConfigEntryBase[] custom;
-        private readonly BuiltIn[] profiles;
-        internal bool ForcesFollow => index != 0;
-        internal ConfigEntry<T> Local<T>(ConfigEntry<T> entry) =>
-            index == 0 ? entry : (ConfigEntry<T>)extras[index][entry];
-
+        private (ConfigEntryBase Entry, LocalizedText Label)[] shared;
+        private sealed record Layer(BuiltIn Profile, ConfigFile Storage, Slot[] Slots,
+            Dictionary<ConfigEntryBase, ConfigEntryBase> Extras, bool External);
+        private readonly List<Layer> layers = new() { null };
+        internal IReadOnlyList<BuiltIn> Profiles => layers.Skip(1).Select(l => l.Profile).ToArray();
+        private Layer ActiveLayer => layers[index];
+        internal bool ForcesFollow => ActiveLayer is { External: false };
+        internal ConfigEntryBase Current(ConfigEntryBase entry) => index == 0 ? entry : ActiveLayer.Extras[entry];
+        internal ConfigEntry<T> Local<T>(ConfigEntry<T> entry) => (ConfigEntry<T>)Current(entry);
         internal bool IsLocked(ConfigEntryBase entry) => ExtraRule(index, entry)?.Locked == true;
+        private PresetValue ExtraRule(int profile, ConfigEntryBase entry) => layers[profile]?.Profile.Extras
+            .GetValueOrDefault((entry.Definition.Section, entry.Definition.Key));
 
-        private PresetValue ExtraRule(int profile, ConfigEntryBase entry) => profile == 0 ? null :
-            profiles[profile - 1].Extras.GetValueOrDefault((entry.Definition.Section, entry.Definition.Key));
-
-        internal void BindExtras(ConfigFile config, List<(ConfigEntryBase, LocalizedText)> entries)
+        internal void BindExtras(List<(ConfigEntryBase, LocalizedText)> entries, BuiltIn[] catalog)
         {
             custom = entries.Select(e => e.Item1).ToArray();
-            var sharedDefinitions = entries.Where(e => !bindings.Contains(e.Item1)).ToArray();
-            for (int i = 1; i < ids.Length; i++)
+            shared = entries.Where(e => !bindings.Contains(e.Item1)).ToArray();
+            foreach (var (entry, _) in shared)
+                if (entry.Definition.Section is not ("HostRules" or "HostValues"))
+                    fields.Add(entry.Definition.Section + "." + entry.Definition.Key, entry);
+
+            foreach (var profile in catalog ?? Bundled.Select(LoadResource).ToArray())
             {
-                var scoped = extras[i] = new();
-                foreach (var (entry, label) in sharedDefinitions)
-                {
-                    var range = ExtraRule(i, entry);
-                    var limits = entry.Description.AcceptableValues;
-                    if (range?.Min != null || range?.Max != null)
-                    {
-                        var original = (AcceptableValueRange<float>)limits;
-                        float low = range.Min ?? original.MinValue, high = range.Max ?? original.MaxValue;
-                        if (low < original.MinValue || high > original.MaxValue || low >= high ||
-                            range.Initial < low || range.Initial > high)
-                            throw new ArgumentException($"Invalid limits for {ids[i]}/{entry.Definition.Key}");
-                        limits = new AcceptableValueRange<float>(low, high);
-                    }
-                    ConfigEntryBase Bind<T>(T value) => config.Bind("Preset." + ids[i] + "." + entry.Definition.Section,
-                        entry.Definition.Key, value, new ConfigDescription(string.Empty, limits));
-                    var local = entry.DefaultValue switch
-                    {
-                        bool flag => Bind(range == null ? flag : range.Initial != 0),
-                        float value => Bind(range?.Initial ?? value),
-                        Corner corner => Bind(range == null ? corner : (Corner)(int)range.Initial),
-                        string color => Bind(range == null ? color : $"#{(int)range.Initial:X6}"),
-                        Policy mode => Bind(mode),
-                        RoomPolicy policy => Bind(policy),
-                        _ => throw new InvalidOperationException(entry.Definition.Key)
-                    };
-                    if (range?.Locked == true) local.BoxedValue = local.DefaultValue;
-                    scoped.Add(entry, local);
-                    entries.Add((local, label));
-                }
+                if (string.IsNullOrWhiteSpace(profile.Id) || profile.Id == Custom || layers.Skip(1).Any(l => l.Profile.Id == profile.Id))
+                    throw new ArgumentException("Invalid preset ID.");
+                var layer = BindLayer(profile, config, false);
+                layers.Add(layer);
+                foreach (var (entry, label) in shared) entries.Add((layer.Extras[entry], label));
+                foreach (var option in Option.All)
+                    if (layer.Slots[(int)option.Key]?.Entry is { } setting) entries.Add((setting, Text[option.Label]));
             }
+            Refresh();
+        }
+
+        private Layer BindLayer(BuiltIn profile, ConfigFile storage, bool external)
+        {
+            var slots = new Slot[Option.All.Length];
+            foreach (var option in Option.All)
+            {
+                var key = option.Key;
+                if (!profile.Values.TryGetValue(key, out var rule))
+                {
+                    if (key is Key.Flight or Key.NoClip) continue;
+                    rule = PresetValue.Adjustable(option.Default);
+                }
+                slots[(int)key] = new Slot(storage, profile.Id, option, rule);
+            }
+            var scoped = new Dictionary<ConfigEntryBase, ConfigEntryBase>();
+            foreach (var (entry, _) in shared)
+            {
+                var def = entry.Definition;
+                var range = profile.Extras.GetValueOrDefault((def.Section, def.Key));
+                var limits = entry.Description.AcceptableValues;
+                if (range?.Min != null || range?.Max != null)
+                {
+                    var original = (AcceptableValueRange<float>)limits;
+                    float low = range.Min ?? original.MinValue, high = range.Max ?? original.MaxValue;
+                    if (low >= high) throw new InvalidDataException(def.Key);
+                    limits = new AcceptableValueRange<float>(low, high);
+                }
+                ConfigEntryBase Bind<T>(T value) => storage.Bind("Preset." + profile.Id + "." + def.Section,
+                    def.Key, value, new ConfigDescription(string.Empty, limits));
+                var local = entry.DefaultValue switch
+                {
+                    bool flag => Bind(range == null ? flag : range.Initial != 0),
+                    float value => Bind(range?.Initial ?? value),
+                    Corner corner => Bind(range == null ? corner : (Corner)(int)range.Initial),
+                    string color => Bind(range == null ? color : $"#{(int)range.Initial:X6}"),
+                    Policy mode => Bind(mode),
+                    RoomPolicy policy => Bind(policy),
+                    _ => throw new InvalidOperationException(def.Key)
+                };
+                if (range?.Locked == true) local.BoxedValue = local.DefaultValue;
+                scoped.Add(entry, local);
+            }
+            return new Layer(profile, storage, slots, scoped, external);
         }
 
         // The menu binds fixed reset values and slider grids, so select one row per distinct rule.
         internal void ExtraRows(PageBuilder page, ConfigEntryBase entry, Func<bool> editable,
             Action<PresetValue, Func<bool>> build)
         {
-            var rules = Enumerable.Range(0, ids.Length).Select(i => ExtraRule(i, entry)).ToArray();
+            var rules = Enumerable.Range(0, layers.Count).Select(i => ExtraRule(i, entry)).ToArray();
             foreach (var rule in rules.Distinct())
             {
-                bool Active() => (editable != null && !editable() ? null : rules[index]) == rule;
+                bool Active() => (editable != null && !editable() ? null : ExtraRule(index, entry)) == rule;
                 bool CanEdit() => Active() && rule?.Locked != true && (editable == null || editable());
                 build(rule, CanEdit);
                 page.ConfigureLast(Active, CanEdit, Text[rule?.Locked == true ? "preset.locked" : "rule.locked"]);
@@ -128,8 +157,6 @@ internal sealed partial class Settings
         }
 
         private const string Custom = "Custom";
-        private readonly string[] ids;
-        private readonly LocalizedText[] labels;
         private sealed class Slot
         {
             internal readonly PresetValue Rule;
@@ -154,95 +181,55 @@ internal sealed partial class Settings
             internal float Normalize(float value) => float.IsFinite(value) ? Range.Normalize(value) : Rule.Initial;
         }
 
-        private readonly Slot[][] layers;
-        private readonly HashSet<ConfigEntryBase> bindings = new();
-        private readonly bool[] available = new bool[Option.All.Length];
         internal readonly ConfigEntry<string> Selection;
         private int index;
 
-        internal BuiltIns(ConfigFile config, BuiltIn[] catalog, Action endTravel)
+        internal BuiltIns(ConfigFile config, string directory, Action endTravel)
         {
             this.config = config;
-            profiles = catalog;
+            DirectoryPath = directory;
             this.endTravel = endTravel;
-            extras = new Dictionary<ConfigEntryBase, ConfigEntryBase>[catalog.Length + 1];
-            ids = [Custom, .. catalog.Select(p => p.Id)];
-            if (ids.Any(string.IsNullOrWhiteSpace) || ids.Distinct(StringComparer.OrdinalIgnoreCase).Count() != ids.Length)
-                throw new ArgumentException("Built-in preset IDs must be unique and non-empty.");
-            labels = [Text["preset.custom"], .. catalog.Select(p => Text[p.Label])];
-            layers = new Slot[ids.Length][];
-            for (int i = 1; i < ids.Length; i++)
-            {
-                layers[i] = new Slot[Option.All.Length];
-                var definitions = catalog[i - 1].Values;
-                foreach (var (key, value) in definitions)
-                {
-                    if (!Enum.IsDefined(typeof(Key), key) || value == null)
-                        throw new ArgumentException($"Invalid preset setting {ids[i]}/{key}.");
-                }
-                foreach (var option in Option.All)
-                {
-                    var key = option.Key;
-                    if (!definitions.TryGetValue(key, out var rule))
-                    {
-                        // Flight and noclip are live session state, never persisted.
-                        if (key is Key.Flight or Key.NoClip) continue;
-                        rule = PresetValue.Adjustable(option.Default);
-                    }
-                    layers[i][(int)key] = new Slot(config, ids[i], option, rule);
-                    available[(int)key] = true;
-                }
-            }
-            Selection = config.Bind("Presets", "BuiltIn", Custom, string.Empty);
-            index = Array.IndexOf(ids, Selection.Value);
-            if (index < 0) Select(0);
+            Selection = config.Bind("Presets", "Selection", Custom, string.Empty);
         }
 
         private void Select(int next)
         {
             if (index != next) endTravel();
-            Selection.Value = ids[next];
+            Selection.Value = next == 0 ? Custom : layers[next].Profile.Id;
             index = next;
         }
 
         internal void Build(PageBuilder page)
         {
-            page.AddChoice(Text["preset.builtin"], labels, 0, () => index, Select);
+            page.AddDynamicChoice(Text["preset.selection"], () => layers.Count,
+                i => i == 0 ? Text.Get("preset.custom") : layers[i].External
+                    ? layers[i].Profile.Label : Text.Get(layers[i].Profile.Label), 0, () => index, Select);
             page.AddAction(Text["preset.reset"], ResetCurrent, () => "", () => true);
         }
 
         private void ResetCurrent()
         {
-            bool auto = config.SaveOnConfigSet;
-            config.SaveOnConfigSet = false;
+            var storage = ActiveLayer?.Storage ?? config;
+            bool auto = storage.SaveOnConfigSet;
+            storage.SaveOnConfigSet = false;
             try
             {
                 endTravel();
-                IEnumerable<ConfigEntryBase> entries = index == 0 ? custom : extras[index].Values;
+                IEnumerable<ConfigEntryBase> entries = index == 0 ? custom : ActiveLayer.Extras.Values;
                 foreach (var entry in entries) entry.BoxedValue = entry.DefaultValue;
                 if (index != 0)
-                    foreach (var slot in layers[index])
+                    foreach (var slot in ActiveLayer.Slots)
                         if (slot?.Entry is { } entry) entry.Value = slot.Rule.Initial;
-                if (auto) config.Save();
+                if (auto) storage.Save();
             }
-            finally { config.SaveOnConfigSet = auto; }
+            finally { storage.SaveOnConfigSet = auto; }
         }
 
         internal void Bind(ConfigEntryBase entry) => bindings.Add(entry);
 
-        internal IEnumerable<(ConfigEntryBase, LocalizedText)> Descriptions()
-        {
-            for (int i = 1; i < layers.Length; i++)
-                foreach (var option in Option.All)
-                    if (layers[i][(int)option.Key]?.Entry is { } entry)
-                        yield return (entry, Text[option.Label]);
-        }
-
-        private Slot Active(Key key) => layers[index]?[(int)key];
-        internal bool CanCover(Key key) => available[(int)key];
+        private Slot Active(Key key) => ActiveLayer?.Slots[(int)key];
         internal float? Value(Key key) => Active(key)?.Value;
-        // Each distinct editable range has its own slider grid and reset value.
-        internal IEnumerable<PresetValue> Editors(Key key) => layers.Skip(1).Select(l => l[(int)key]?.Rule)
+        internal IEnumerable<PresetValue> Editors(Key key) => layers.Skip(1).Select(l => l.Slots[(int)key]?.Rule)
             .Where(rule => rule != null).Distinct();
         internal PresetValue Editor(Key key) => Active(key)?.Rule;
 

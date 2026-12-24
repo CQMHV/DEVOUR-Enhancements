@@ -67,9 +67,19 @@ internal sealed partial class Settings
     private void DangerPage(PageBuilder child)
     {
         builtIns.Slider(child, warningRange, Text["view.warningRange"], 1, 100, 1, 10, () => WarningRange,
-            v => { Local(warningRange).Value = v; if (Local(bloodRange).Value > v) Local(bloodRange).Value = v; }, Text["unit.metres"]);
+            v =>
+            {
+                var blood = Local(bloodRange);
+                if (!builtIns.IsLocked(bloodRange) && blood.Value > v) blood.Value = v;
+                Local(warningRange).Value = Math.Max(v, blood.Value);
+            }, Text["unit.metres"]);
         builtIns.Slider(child, bloodRange, Text["view.bloodRange"], 1, 100, 1, 5, () => BloodRange,
-            v => { Local(bloodRange).Value = v; if (Local(warningRange).Value < v) Local(warningRange).Value = v; }, Text["unit.metres"]);
+            v =>
+            {
+                var warning = Local(warningRange);
+                if (!builtIns.IsLocked(warningRange) && warning.Value < v) warning.Value = v;
+                Local(bloodRange).Value = Math.Min(v, warning.Value);
+            }, Text["unit.metres"]);
     }
 
     internal ViewStyle CompassStyle { get; }

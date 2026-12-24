@@ -349,7 +349,7 @@ internal static class RuleTests
         string raw = props[key];
         props[key] = raw[..^3];
         Poll(false);
-        check(Option.All.All(o => guest[o.Key] == o.Max), "invalid ignored");
+        check(Option.All.All(o => guest[o.Key] == o.Max), "invalid snapshot leaves custom values untouched");
         props[key] = raw;
         Poll(false);
         client.CurrentRoom = new Room(22) { Players = { [1] = room.Players[1], [2] = room.Players[2] } };

@@ -14,12 +14,13 @@ internal static class PresetTests
         {
             BoltNetwork.IsRunning = false;
             VerifyCatalog(check);
+            PresetFileTests.Run(check);
             var config = new ConfigFile();
             using var settings = new Settings(config);
             using var registration = settings.Register("preset.tests");
             var page = SettingsMenu.Mods.Single(m => m.Id == "preset.tests").Pages.Single(p => p.Title.Key == "preset.title");
             T Row<T>(string name) where T : Setting => (T)page.Items.Single(i => i.Label.Key == "preset." + name);
-            var selector = Row<ChoiceSetting>("builtin");
+            var selector = Row<ChoiceSetting>("selection");
             foreach (string label in new[] { "自定义", "无害", "简单", "普通", "困难", "梦魇", "终末" })
             {
                 check(selector.Display() == label, "built-in preset order " + label);
@@ -136,7 +137,7 @@ internal static class PresetTests
             selector.Reset();
             check(selector.Display() == "自定义", "reset selects custom");
             var reset = Row<ActionSetting>("reset");
-            check(page.Items.Count == 2 && reset.Enabled, "only profile selector and reset");
+            check(page.Items.Count == 5 && reset.Enabled && Row<ActionSetting>("folder").Enabled && Row<ActionSetting>("refresh").Enabled && Row<ActionSetting>("export").Enabled, "selector, reset and file actions");
             var policy = pages[7].Items.OfType<ChoiceSetting>().First();
             var flashlightRules = Sub(pages[7], "flashlight");
             var brightnessRule = flashlightRules.Items.OfType<ChoiceSetting>().First();
@@ -201,7 +202,7 @@ internal static class PresetTests
                 }
                 if (name == "终末")
                 {
-                    check(Sub(pages[2], "colors").Items.All(item => item is ReadoutSetting), "locked palette");
+                    check(Sub(pages[2], "colors").Items.Where(i => i.Visible).All(item => item is ReadoutSetting), "locked palette");
                     check(!height.Editable && !duration.Editable && !ActiveSlider(pages[6], "match.boss").Editable, "locked extras");
                     foreach (var o in Option.All)
                     {
@@ -256,15 +257,16 @@ internal static class PresetTests
 
     private static void VerifyCatalog(Action<bool, string> check)
     {
-        var profiles = Settings.CreateCatalog();
+
         int[] locks = [17, 9, 14, 26, 63, 135];
         int[] clamps = [14, 4, 37, 46, 36, 0];
         var config = new ConfigFile();
-        using var settings = new Settings(config, profiles);
+        using var settings = new Settings(config);
+        var profiles = settings.Profiles.ToArray();
         using var handle = settings.Register("catalog.tests");
         var pages = SettingsMenu.Mods.Single(m => m.Id == "catalog.tests").Pages;
         var select = pages.Last().Items.OfType<ChoiceSetting>().Single();
-        var reset = pages.Last().Items.OfType<ActionSetting>().Single();
+        var reset = pages.Last().Items.OfType<ActionSetting>().Single(i => i.Label.Key == "preset.reset");
         check(profiles.Length == 6, "six built-in profiles");
         for (int i = 0; i < profiles.Length; i++)
         {

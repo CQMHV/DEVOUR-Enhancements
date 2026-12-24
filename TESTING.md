@@ -6,9 +6,11 @@ Run the Release builds and tests in the [build guide](README.md#build-and-test).
 
 Check the order Custom, Harmless, Easy, Normal, Hard, Nightmare and End of Days. Switch languages while a profile is selected. Check that reset selects Custom and that the lobby difficulty stays unchanged. The offline suite injects two test profiles to check adjustable, clamped and locked settings, per-profile reloads, resets, host overrides, choice cycling under a host cap, hotkeys and profile isolation. Keep test profiles out of the shipped catalog.
 
+Export to a Unicode path, cancel a save and check the overwrite prompt. Open the presets directory and refresh after adding, editing and deleting files. Check sorting, per-file edits after restart, updated limits, skipped invalid files and return to Custom when the selected file disappears. Check host overrides and that successful selection ends temporary flight and noclip.
+
 Cycle all six presets and check that the host forces Follow for each, then switch to Custom and verify the old policy returns. Test UV recharge against a timed baseline and verify that a battery pickup still adds the native amount. With a boss outside the world route radius, check both a crossing path and a path entirely outside the radius.
 
-Check that only the selector and Reset current preset remain. Edit personal settings, environment and individual room rules in two profiles. Restart and verify both profiles, including keys omitted from the preset definition. Reset one profile and verify the selection and other profiles remain intact.
+Check the selector, reset, export, refresh and open-folder actions. Edit personal settings, environment and individual room rules in two profiles. Restart and verify both profiles, including keys omitted from the preset definition. Reset one profile and verify the selection and other profiles remain intact.
 
 ## Flight and noclip
 

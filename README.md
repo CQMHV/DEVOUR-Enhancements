@@ -54,9 +54,25 @@ Under **Visual effects → Post-processing by scene**, disable the game's volume
 
 ### Presets
 
-**Built-in preset** cycles through Custom (default), Harmless, Easy, Normal, Hard, Nightmare and End of Days. These labels belong to Enhancements and do not change the difficulty of the game session. Each preset defines 135 settings. A one-sided limit keeps the original control bound on the other side. End of Days locks every setting. Custom leaves controls editable within multiplayer rules and game state restrictions.
+Choose **Export** to save the current effective values to a JSON file using the Windows file dialog. Files omit the preset name, locks, limits, multiplayer rules and temporary flight and noclip states. Guests neither export nor change host environment settings.
 
-Harmless locks progress settings, flight and noclip, all three immunities, stack size and backpack capacity. When the host selects any built-in preset, governed settings follow the host. Switching back to Custom restores personal preferences and the previous room rules.
+Choose **Open presets folder**, place JSON files in `BepInEx/plugins/Devour.Enhancements/Presets/`, then choose **Refresh preset list**. The list also loads at startup. Files appear after the six difficulty presets in filename order. Refresh after exporting to this folder. Install the matching ModSettingsMenu build.
+
+Each filename identifies a profile. Personal edits are stored separately. Refresh updates untouched values and applies new limits to edited values. Reset uses the file defaults. Missing fields use mod defaults. Removing, renaming or invalidating the selected file returns you to Custom on refresh. Files over 64 KiB or with unknown, duplicate or invalid settings are skipped and logged.
+
+You can edit a file to specify limits and locks. This example allows free adjustment of walking speed, limits the sprint multiplier to 1–4× and locks jump strength at 1.5×.
+
+```json
+{
+    "StandingWalk": 1.2,
+    "StandingSprint": { "value": 3, "min": 1, "max": 4 },
+    "Jump": { "value": 1.5, "locked": true }
+}
+```
+
+**Preset selection** cycles through Custom (default), Harmless, Easy, Normal, Hard, Nightmare and End of Days. These labels belong to Enhancements and do not change the difficulty of the game session. Each preset defines 135 settings. A one-sided limit keeps the original control bound on the other side. End of Days locks every setting. Custom leaves controls editable within multiplayer rules and game state restrictions.
+
+Harmless locks progress settings, flight and noclip, all three immunities, stack size and backpack capacity. When the host selects any of the six difficulty presets, governed settings follow the host. Switching back to Custom restores personal preferences and the previous room rules.
 
 Easy locks UV drain at 0.25×, recharge at 3×, and disables instant-kill immunity, flight and noclip. Stacks and backpack slots default to 9 and cannot exceed 9. Boss speed starts at 0.4× (0.4–0.8×), and minion speed at 0.6× (0.4–1×). Select Easy and use **Reset current preset** to replace previously saved Easy settings with these defaults.
 

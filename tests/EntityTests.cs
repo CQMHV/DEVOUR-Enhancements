@@ -12,11 +12,11 @@ internal static class EntityTests
         for (int i = 0; i < expected.Length; i++)
         {
             var key = Settings.Categories[i];
-            var picker = (ColorSetting)colors.Items[i];
+            var picker = colors.Items.OfType<ColorSetting>().ElementAt(i);
             check(picker.Initial.ToString() == expected[i] && picker.Current == picker.Initial, "palette " + key);
             picker.Save(new Rgb(1, 2, 3));
             check(settings.Tint(key) == new Color(1 / 255f, 2 / 255f, 3 / 255f, 1) &&
-                colors.Items.Cast<ColorSetting>().Count(c => c.Current != c.Initial) == 1, "single color edit " + key);
+                colors.Items.OfType<ColorSetting>().Count(c => c.Current != c.Initial) == 1, "single color edit " + key);
             picker.Reset();
         }
         var mask = EntityMask.Union(default, new EntityMask().With(Key.Bosses).With(Key.Offerings),

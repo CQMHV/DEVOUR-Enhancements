@@ -6,22 +6,48 @@ using Opsive.UltimateCharacterController.Camera;
 
 namespace BepInEx.Configuration
 {
+    public static class TomlTypeConverter
+    {
+        public static string ConvertToString(object value, Type _) =>
+            Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture);
+    }
     public abstract class ConfigEntryBase(ConfigFile file, ConfigDescription description)
     {
         public ConfigFile ConfigFile { get; } = file;
         public (string Section, string Key) Definition { get; set; }
         public object DefaultValue { get; init; }
         public abstract object BoxedValue { get; set; }
+        public string GetSerializedValue() => TomlTypeConverter.ConvertToString(BoxedValue, SettingType);
         public Type SettingType => BoxedValue.GetType();
         public ConfigDescription Description { get; } = description;
     }
     public class ConfigEntry<T>(ConfigFile file, T initial, ConfigDescription description) : ConfigEntryBase(file, description)
     {
-        public T Value = initial;
+        private T value = initial;
+        public T Value
+        {
+            get => value;
+            set
+            {
+                this.value = value;
+                if (ConfigFile.Disk && ConfigFile.SaveOnConfigSet) ConfigFile.Save();
+            }
+        }
         public override object BoxedValue { get => Value; set => Value = (T)value; }
     }
     public class ConfigFile
     {
+        private static readonly Dictionary<string, Dictionary<(string, string), object>> files = new();
+        public string ConfigFilePath { get; } = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "test.cfg");
+        public bool Disk { get; }
+        public ConfigFile() { }
+        public ConfigFile(string path, bool saveOnInit)
+        {
+            Disk = true;
+            ConfigFilePath = path;
+            if (files.TryGetValue(path, out var entries)) Persisted = entries;
+            if (saveOnInit) Save();
+        }
         public readonly Dictionary<(string, string), ConfigEntryBase> Entries = [];
         public Dictionary<(string, string), object> Persisted { get; init; } = [];
         public bool SaveOnConfigSet { get; set; } = true;
@@ -30,6 +56,7 @@ namespace BepInEx.Configuration
         public void Save()
         {
             Saves++;
+            if (Disk) files[ConfigFilePath] = Entries.ToDictionary(p => p.Key, p => p.Value.BoxedValue);
         }
         public ConfigEntry<T> Bind<T>(string section, string key, T value, string description) =>
             Bind(section, key, value, new ConfigDescription(description));

@@ -73,7 +73,7 @@ Check(config.Saves == 2 && sprint.Description.Description.Contains("Standing spr
 mod.Reset();
 Check(mod.Pages.Select(p => p.Title.Key).SequenceEqual(["page.effects", "page.flashlight", "page.indicators",
     "page.progress", "page.movement", "page.survival", "page.environment", "rule.title", "preset.title"]) &&
-    mod.Pages.Select(p => p.Items.Count(i => i.Visible)).SequenceEqual([3, 6, 6, 6, 11, 10, 4, 7, 2]), "menu sections");
+    mod.Pages.Select(p => p.Items.Count(i => i.Visible)).SequenceEqual([3, 6, 6, 6, 11, 10, 4, 7, 5]), "menu sections");
 var environment = mod.Pages.Single(page => page.Title.Key == "page.environment");
 Check(environment.Title.Value == "Environment settings" &&
     environment.Items.Where(row => row.Visible).Select(row => row.Label.Key).SequenceEqual(new[] { "match.boss", "match.minion", "match.preventOfferingEscape", "match.freeOfferingPickup" }) &&
@@ -115,7 +115,7 @@ Check(settings.RouteWidth == .2f && settings.RouteOpacity == .1f && settings.Opa
 routeWidth.Reset();
 routeOpacity.Reset();
 Check(settings.RouteWidth == .08f && settings.RouteOpacity == .7f, "world route style reset");
-Check(outlines.Items.Count(it => it.Visible) == 11 && colors.Items.Count == 7, "independent outline and color pages");
+Check(outlines.Items.Count(it => it.Visible) == 11 && colors.Items.Count(it => it.Visible) == 7, "independent outline and color pages");
 void Set(Key key, float value) => settings.Set(Option.All[(int)key], value);
 foreach (var key in Enum.GetValues<Key>())
 {

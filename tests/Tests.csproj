@@ -6,13 +6,14 @@
         <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     </PropertyGroup>
     <ItemGroup>
+        <EmbeddedResource Include="../src/Presets/*.json" LogicalName="Presets.%(Filename)%(Extension)" />
         <EmbeddedResource Include="../shader/devour.tone" LogicalName="devour.tone"/>
         <EmbeddedResource Include="../shader/devour.route" LogicalName="devour.route"/>
         <Compile Include="../src/TonePass.cs"/>
         <Compile Include="../src/Match*.cs"/>
         <None Include="../src/Devour.Enhancements.Localization.json;../../DEVOUR-ModSettingsMenu/src/Devour.ModSettingsMenu.Localization.json" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
         <Compile Include="../../DEVOUR-LocalizationAPI/src/LocalizationApi.cs;../../DEVOUR-LocalizationAPI/src/ModLocalizer.cs;../../DEVOUR-LocalizationAPI/src/ConfigDescriptions.cs"/>
-        <Compile Include="../src/HostRules.cs;../src/Supplies.cs;../src/Options.cs;../src/Settings.cs;../src/BuiltIns.cs;../src/PresetCatalog.cs;../src/ClientFeatures.cs;../src/Player.cs;../src/PlayerTravel.cs;../src/Beam.cs;../src/Effects.cs;../src/ViewContext.cs"/>
+        <Compile Include="../src/HostRules.cs;../src/Supplies.cs;../src/Options.cs;../src/Settings.cs;../src/BuiltIns.cs;../src/PresetCatalog.cs;../src/PresetDialog.cs;../src/PresetFiles.cs;../src/ClientFeatures.cs;../src/Player.cs;../src/PlayerTravel.cs;../src/Beam.cs;../src/Effects.cs;../src/ViewContext.cs"/>
         <Compile Include="../../DEVOUR-ModSettingsMenu/src/SettingsMenu.cs"/>
         <Compile Include="../../DEVOUR-ModSettingsMenu/src/ColorValue.cs"/>
         <Compile Include="../src/Entity*.cs"/>

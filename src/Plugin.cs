@@ -29,7 +29,7 @@ public sealed class Plugin : BasePlugin
     public override void Load()
     {
         logger = Log;
-        Options = new Settings(Config);
+        Options = new Settings(Config, directory: Path.Combine(Paths.PluginPath, "Devour.Enhancements", "Presets"));
         try
         {
             harmony.Patch(AccessTools.DeclaredMethod(typeof(CharacterLocomotion), "UpdatePosition", Type.EmptyTypes),
@@ -130,6 +130,7 @@ public sealed class Driver(IntPtr ptr) : MonoBehaviour(ptr)
         if (stopped) return;
         features ??= new ClientFeatures();
         Plugin.Options.PollRules(Time.unscaledTime);
+        Plugin.Options.PollPresetFile();
         if (!playerFailed)
         {
             try

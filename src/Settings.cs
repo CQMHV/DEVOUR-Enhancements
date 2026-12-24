@@ -17,16 +17,16 @@ internal sealed partial class Settings : IDisposable
     private readonly ConfigEntry<CalmHintMode> hint;
     private readonly Dictionary<ShotKind, ConfigEntry<bool>> disabledShots = new();
     internal bool Suppress(ShotKind shot) => Local(disabledShots[shot]).Value;
-    public Settings(ConfigFile config) : this(config, Catalog) { }
-
-    internal Settings(ConfigFile config, BuiltIn[] catalog)
+    internal Settings(ConfigFile config, BuiltIn[] catalog = null, string directory = null,
+        Func<string, string, Task<string>> chooseFile = null)
     {
+        this.chooseFile = chooseFile ?? PresetDialog.Choose;
         var entries = new List<(ConfigEntryBase, LocalizedText)>();
         bool auto = config.SaveOnConfigSet;
         config.SaveOnConfigSet = false;
         try
         {
-            builtIns = new BuiltIns(config, catalog, EndTravel);
+            builtIns = new BuiltIns(config, directory, EndTravel);
             foreach (var option in Option.All)
             {
                 int i = (int)option.Key;
@@ -107,9 +107,8 @@ internal sealed partial class Settings : IDisposable
             BindPings(config, entries);
             BindRoutes(config, entries);
             BindRules(config, entries);
-            builtIns.BindExtras(config, entries);
-            entries.Add((builtIns.Selection, Text["preset.builtin"]));
-            entries.AddRange(builtIns.Descriptions());
+            builtIns.BindExtras(entries, catalog);
+            entries.Add((builtIns.Selection, Text["preset.selection"]));
         }
         finally { config.SaveOnConfigSet = auto; }
         descriptions = ConfigDescriptions.Bind(entries.ToArray());
@@ -192,13 +191,17 @@ internal sealed partial class Settings : IDisposable
     }
 
     public IDisposable Register(string id) =>
-        SettingsMenu.Register(id, Text["mod.name"], mod =>
-        {
-            AddCategories((title, build) => build(mod.AddPage(title)));
-            AddEnvironment(mod.AddPage(Text["page.environment"]));
-            AddRules(mod.AddPage(Text["rule.title"]));
-            builtIns.Build(mod.AddPage(Text["preset.title"]));
-        });
+        SettingsMenu.Register(id, Text["mod.name"], mod => BuildMenu(id, mod));
+
+    private void BuildMenu(string id, ModBuilder mod)
+    {
+        AddCategories((title, build) => build(mod.AddPage(title)));
+        AddEnvironment(mod.AddPage(Text["page.environment"]));
+        AddRules(mod.AddPage(Text["rule.title"]));
+        var presets = mod.AddPage(Text["preset.title"]);
+        builtIns.Build(presets);
+        AddFileActions(presets, id);
+    }
 
     // Both menus walk the same tree. A rule page replaces each personal
     // control with its policy and leaves out presentation-only branches.
@@ -286,7 +289,7 @@ internal sealed partial class Settings : IDisposable
             }
             float? initial = editor == null ? null : Math.Min(editor.Initial, range.Max);
             AddValue(page, range, Text[o.Label], Read, Change, initial);
-            page.ConfigureLast(builtIns.CanCover(o.Key) ? Visible : null,
+            page.ConfigureLast(Visible,
                 () => Visible() && !HostLock(o.Key) && editor?.Locked != true,
                 editor?.Locked == true ? Text["preset.locked"] : Text["rule.locked"]);
         }

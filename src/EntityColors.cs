@@ -43,19 +43,19 @@ internal sealed partial class Settings
 
     private void AddColorPages(PageBuilder page)
     {
-        // The color picker has no disabled state. Show readouts for the locked palette.
-        bool Locked() => builtIns.IsLocked(colors[Key.Bosses]);
         page.AddSubpage(Text["page.colors"], child =>
         {
             foreach (var key in Categories)
+            {
+                bool Locked() => builtIns.IsLocked(colors[key]);
                 child.AddColor(Text["option." + key], DefaultColor(key), () => ReadColor(key),
-                    value => { if (!builtIns.IsLocked(colors[key])) Local(colors[key]).Value = value.ToString(); },
+                    value => { if (!Locked()) Local(colors[key]).Value = value.ToString(); },
                     ColorSample.Outline | ColorSample.Marker);
-        }, () => !Locked());
-        page.AddSubpage(Text["page.colors"], child =>
-        {
-            foreach (var key in Categories)
-                child.AddReadout(Text["option." + key], () => $"{ReadColor(key)}  {Text.Get("preset.locked")}");
-        }, Locked);
+                child.SetLastColorDefault(() => Rgb.TryParse((string)Local(colors[key]).DefaultValue, out var rgb)
+                    ? rgb : DefaultColor(key));
+                child.ConfigureLast(() => !Locked(), () => !Locked(), Text["preset.locked"]);
+                child.AddReadout(Text["option." + key], () => $"{ReadColor(key)}  {Text.Get("preset.locked")}", Locked);
+            }
+        });
     }
 }
