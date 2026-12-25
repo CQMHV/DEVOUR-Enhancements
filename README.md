@@ -12,7 +12,7 @@ Upgrading from 1.2.0? Recheck standing walk speed, sprint multiplier and the cor
 
 ## Install
 
-Download the Windows x64 ZIP from [GitHub Releases](https://github.com/CQMHV/DEVOUR-Enhancements/releases/latest). Version 1.5.0 is a GitHub-only release. [Nexus Mods](https://www.nexusmods.com/devour/mods/32) offers an older version. No compilation is required.
+Download the Windows x64 ZIP from [GitHub Releases](https://github.com/CQMHV/DEVOUR-Enhancements/releases/latest) or [Nexus Mods](https://www.nexusmods.com/devour/mods/32). Both sites offer the same manual installation package.
 
 Install [BepInEx 6 Unity IL2CPP for Windows x64](https://builds.bepinex.dev/projects/bepinex_be) separately. On first setup, start DEVOUR once and exit. Close the game before installing plugins.
 
